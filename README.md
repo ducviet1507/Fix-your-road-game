@@ -15,7 +15,9 @@ Each level gives a few one-use tools. Lift tiles and rebuild the road so the car
 | Raise / Lower | Change a tile's height (ramps join levels) |
 
 ## Content
-- 15 levels in 4 worlds: Meadow, Winter, Desert, Autumn
+- 55 levels in 4 worlds (Meadow, Winter, Desert, Autumn): 15 handmade + 40 generated
+- 5 difficulty tiers (Easy to Master) with a per-level countdown timer
+- Loading screen, scrollable level select
 - Lift-and-place controls with target markers, undo, restart, level select
 - Procedural island terrain, themed grass/snow/sand/leaf patterns, water tiles
 - Sound effects, procedural engine sound, haptics, settings
@@ -24,7 +26,9 @@ Each level gives a few one-use tools. Lift tiles and rebuild the road so the car
 1. Open the folder with Unity **6000.4** or newer.
 2. Open `Assets/Scenes/Puzzle Scene.unity` and press Play (set the Game view to a portrait size, e.g. 1080×2400).
 
-Levels are defined as text in `Assets/RoadPuzzle/Scripts/LevelLibrary.cs`; themes live in `Assets/RoadPuzzle/Themes/`.
+Levels are defined as text in `Assets/RoadPuzzle/Scripts/LevelLibrary.cs` (handmade) and `GeneratedLevels.cs` (generated via *RoadPuzzle > Generate Levels*); themes live in `Assets/RoadPuzzle/Themes/`.
+
+See [HANDOFF.md](HANDOFF.md) for the current state and how to continue work on another machine.
 
 ## Credits
 - 3D models, icons and sound effects: [Kenney](https://kenney.nl) (CC0)

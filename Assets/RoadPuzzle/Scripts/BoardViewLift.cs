@@ -15,21 +15,65 @@ namespace RoadPuzzle
     public partial class BoardView
     {
         public UiSkin icons;
-        public const float LiftHeight = 1.75f;
+        public const float LiftHeight = 2.1f;
 
         class LiftFx { public GameObject shadow, line; public float height; public bool settled; }
         readonly Dictionary<Vector2Int, LiftFx> lifted = new Dictionary<Vector2Int, LiftFx>();
         readonly List<GameObject> markers = new List<GameObject>();
-        Material shadowMat, dashMat, markerMat;
-        Texture2D roundTex;
+        GameObject hover;
+        readonly List<Transform> billboards = new List<Transform>();   // marker icons kept upright as the view turns
+
+        static float CameraYaw => Camera.main ? Camera.main.transform.eulerAngles.y : 45f;
+        Material shadowMat, dashMat, markerMat, frameMat, fillMat, iconMat, badMat;
+        Texture2D roundTex, frameTex;
+        Color accent = Color.white;
 
         void EnsureFxMats()
         {
             if (shadowMat) return;
             roundTex = MakeRoundTex(64, 16);
+            frameTex = MakeFrameTex(64, 14, 5);
+            var overlay = Shader.Find("RoadPuzzle/Overlay");
+            if (!overlay) overlay = Shader.Find("Sprites/Default");
             shadowMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = roundTex, color = new Color(0f, 0f, 0f, 0.3f) };
-            dashMat = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, 1f, 1f, 0.9f) };
-            markerMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = roundTex, color = new Color(0.04f, 0.08f, 0.12f, 0.42f) };
+            dashMat = new Material(overlay);
+            dashMat.SetFloat("_HiddenAlpha", 0f);   // guide lines stop at the floating tile instead of showing through it
+            markerMat = new Material(overlay) { mainTexture = roundTex };
+            fillMat = new Material(overlay) { mainTexture = roundTex };
+            frameMat = new Material(overlay) { mainTexture = frameTex };
+            iconMat = new Material(overlay);
+            badMat = new Material(overlay) { mainTexture = frameTex, color = new Color(1f, 0.32f, 0.32f, 0.95f) };
+            SetAccent(accent);
+        }
+
+        /// <summary>Colour of the active tool: tints selection frames, guide lines and target markers.</summary>
+        public void SetAccent(Color c)
+        {
+            accent = c;
+            if (!shadowMat) return;
+            var bright = Color.Lerp(c, Color.white, 0.25f);
+            dashMat.color = new Color(bright.r, bright.g, bright.b, 0.95f);
+            markerMat.color = new Color(c.r, c.g, c.b, 0.78f);
+            fillMat.color = new Color(c.r, c.g, c.b, 0.42f);
+            frameMat.color = new Color(bright.r, bright.g, bright.b, 1f);
+        }
+
+        /// <summary>Rounded-rectangle outline (transparent inside).</summary>
+        static Texture2D MakeFrameTex(int size, int radius, int thickness)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float cx = Mathf.Clamp(x + 0.5f, radius, size - radius), cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
+                    float outer = Mathf.Clamp01(radius - d + 0.5f);
+                    float inner = Mathf.Clamp01(radius - thickness - d + 0.5f);
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(outer - inner) * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return tex;
         }
 
         static Texture2D MakeRoundTex(int size, int radius)
@@ -62,26 +106,35 @@ namespace RoadPuzzle
             return q;
         }
 
+        /// <summary>
+        /// Selection guide under a lifted tile, like the original: dashed lines dropping straight down from the
+        /// floating tile's four corners, each ending in a small diamond on the ground.
+        /// </summary>
         GameObject DashedLine(Vector3 basePos, float fromY, float toY)
         {
             var root = new GameObject("DashLine");
             root.transform.SetParent(transform, false);
             root.transform.localPosition = basePos;
-            const float dash = 0.07f, gap = 0.07f;
-            for (float y = fromY; y + dash <= toY; y += dash + gap)
+            const float dash = 0.08f, gap = 0.07f, corner = 0.44f;
+            for (int i = 0; i < 4; i++)
             {
-                var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(c.GetComponent<Collider>());
-                c.transform.SetParent(root.transform, false);
-                c.transform.localPosition = new Vector3(0f, y + dash * 0.5f, 0f);
-                c.transform.localScale = new Vector3(0.035f, dash, 0.035f);
-                var r = c.GetComponent<Renderer>();
-                r.sharedMaterial = dashMat;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var off = new Vector3((i & 1) == 0 ? -corner : corner, 0f, (i & 2) == 0 ? -corner : corner);
+                for (float y = fromY; y + dash <= toY; y += dash + gap)
+                {
+                    var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(c.GetComponent<Collider>());
+                    c.transform.SetParent(root.transform, false);
+                    c.transform.localPosition = off + new Vector3(0f, y + dash * 0.5f, 0f);
+                    c.transform.localScale = new Vector3(0.03f, dash, 0.03f);
+                    var r = c.GetComponent<Renderer>();
+                    r.sharedMaterial = dashMat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                var diamond = FlatQuad("Diamond", root.transform, dashMat, 0.09f);
+                diamond.transform.localPosition = off + new Vector3(0f, fromY + 0.01f, 0f);
+                diamond.transform.localRotation = Quaternion.Euler(90f, 45f, 0f);
             }
-            // little ring on the ground
-            var ring = FlatQuad("Dot", root.transform, shadowMat, 0.16f);
-            ring.transform.localPosition = new Vector3(0f, fromY + 0.01f, 0f);
             return root;
         }
 
@@ -144,7 +197,15 @@ namespace RoadPuzzle
             }
             ReleaseLift(p);
             SpawnPoof(CellPos(p) + Vector3.up * (TopY(board[p]) + 0.05f), new Color(1f, 1f, 1f), 0.9f);
+            LandDust(p);
             MergeBack(p);
+        }
+
+        /// <summary>Dust ring spreading over the neighbours when a tile lands.</summary>
+        void LandDust(Vector2Int p)
+        {
+            if (!board.InBounds(p)) return;
+            SpawnRing(CellPos(p) + Vector3.up * (TopY(board[p]) + 0.04f), new Color(1f, 1f, 1f, 0.75f), 2.2f, 0.45f);
         }
 
         public IEnumerator DropAll()
@@ -163,9 +224,17 @@ namespace RoadPuzzle
                 var v = views[kv.Key.x, kv.Key.y];
                 if (v) v.transform.localPosition = CellPos(kv.Key) + Vector3.up * (kv.Value.height + Mathf.Sin(t * 3f) * 0.05f);
             }
-            float pulse = 1f + Mathf.Sin(t * 5f) * 0.05f;
+            // targets bob gently above their tiles so they read as "tap here"
+            float bob = (Mathf.Sin(t * 4f) * 0.5f + 0.5f) * 0.08f;
             foreach (var m in markers)
-                if (m) m.transform.GetChild(0).localScale = new Vector3(0.82f * pulse, 0.82f * pulse, 1f);
+                if (m) m.transform.GetChild(0).localPosition = Vector3.up * (MarkerFloat + bob);
+
+            billboards.RemoveAll(b => !b);
+            if (billboards.Count > 0)
+            {
+                var face = Quaternion.Euler(90f, CameraYaw, 0f);
+                foreach (var b in billboards) b.localRotation = face;
+            }
         }
 
         void ClearLiftFx()
@@ -173,6 +242,7 @@ namespace RoadPuzzle
             foreach (var fx in lifted.Values) { if (fx.shadow) Destroy(fx.shadow); if (fx.line) Destroy(fx.line); }
             lifted.Clear();
             ClearMarkers();
+            ShowHover(null, null, true);
         }
 
         // ------------------------------------------------------------ destroy shards
@@ -273,10 +343,12 @@ namespace RoadPuzzle
             float t = depth / Mathf.Max(0.2f, -dir.y);
             var offset = new Vector3(dir.x * t, 0f, dir.z * t);
             var root = new GameObject("IslandShadow");
+            islandShadow = root;
             root.transform.SetParent(transform, false);
             root.transform.localPosition = BoardCenter + offset + Vector3.down * depth;
             var q = FlatQuad("Shadow", root.transform, islandShadowMat, 1f);
-            q.transform.localScale = new Vector3(board.W + 2.2f, board.H + 2.2f, 1f);
+            float ring = borderH.Count > 0 ? 2f * BorderRing : 0f;
+            q.transform.localScale = new Vector3(board.W + ring + 2.2f, board.H + ring + 2.2f, 1f);
         }
 
         // ------------------------------------------------------------ markers
@@ -285,45 +357,92 @@ namespace RoadPuzzle
             public Vector2Int pos;
             public Sprite icon;
             public float yaw;
-            public MarkerSpec(Vector2Int pos, Sprite icon, float yaw = 0f) { this.pos = pos; this.icon = icon; this.yaw = yaw; }
+            /// <param name="yaw">World yaw for direction icons (push arrows); NaN keeps the icon upright towards the camera.</param>
+            public MarkerSpec(Vector2Int pos, Sprite icon, float yaw = float.NaN) { this.pos = pos; this.icon = icon; this.yaw = yaw; }
+        }
+
+        const float MarkerFloat = 0.18f;
+
+        float SurfaceY(Vector2Int p) => board.InBounds(p)
+            ? TopY(board[p]) + (board[p].isRamp ? HeightUnit * 0.5f : 0f) + 0.03f
+            : HeightUnit + 0.05f;
+
+        /// <summary>Tool-coloured target tile with a white icon, floating just above a cell.</summary>
+        GameObject TargetTile(string name, Vector2Int p, Sprite icon, float yaw, Material tileMat, Material edgeMat, float iconSize = 0.5f)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(transform, false);
+            root.transform.localPosition = CellPos(p) + Vector3.up * SurfaceY(p);
+            var lift = new GameObject("Float").transform;
+            lift.SetParent(root.transform, false);
+            lift.localPosition = Vector3.up * MarkerFloat;
+            if (tileMat) FlatQuad("Tile", lift, tileMat, 0.78f);
+            if (edgeMat)
+            {
+                var edge = FlatQuad("Frame", lift, edgeMat, 0.86f);
+                edge.transform.localPosition = Vector3.up * 0.005f;
+            }
+            if (icon)
+            {
+                var iconGo = new GameObject("Icon");
+                iconGo.transform.SetParent(lift, false);
+                iconGo.transform.localPosition = Vector3.up * 0.01f;
+                if (float.IsNaN(yaw)) { billboards.Add(iconGo.transform); yaw = CameraYaw; }
+                iconGo.transform.localRotation = Quaternion.Euler(90f, yaw, 0f);
+                var sr = iconGo.AddComponent<SpriteRenderer>();
+                sr.sharedMaterial = iconMat;
+                sr.sprite = icon;
+                sr.color = Color.white;
+                float units = icon.rect.width / icon.pixelsPerUnit;
+                iconGo.transform.localScale = Vector3.one * (iconSize / Mathf.Max(0.01f, units));
+            }
+            // soft contact shadow on the tile under the floating marker
+            var dot = FlatQuad("Contact", root.transform, shadowMat, 0.7f);
+            dot.transform.localPosition = Vector3.up * 0.005f;
+            return root;
         }
 
         public void ShowMarkers(IEnumerable<MarkerSpec> specs)
         {
             ClearMarkers();
             EnsureFxMats();
-            foreach (var s in specs)
+            // many targets (swap/copy can reach most of the map): lighter, smaller markers so the map stays readable
+            var list = new List<MarkerSpec>(specs);
+            bool compact = list.Count > 6;
+            foreach (var s in list)
             {
-                float y = board.InBounds(s.pos)
-                    ? TopY(board[s.pos]) + (board[s.pos].isRamp ? HeightUnit * 0.5f : 0f) + 0.03f
-                    : HeightUnit + 0.05f;
-                var root = new GameObject($"Marker_{s.pos.x}_{s.pos.y}");
-                root.transform.SetParent(transform, false);
-                root.transform.localPosition = CellPos(s.pos) + Vector3.up * y;
-                var tile = FlatQuad("Tile", root.transform, markerMat, 0.82f);
-                if (s.icon)
-                {
-                    var iconGo = new GameObject("Icon");
-                    iconGo.transform.SetParent(root.transform, false);
-                    iconGo.transform.localPosition = Vector3.up * 0.01f;
-                    iconGo.transform.localRotation = Quaternion.Euler(90f, s.yaw, 0f);
-                    var sr = iconGo.AddComponent<SpriteRenderer>();
-                    sr.sprite = s.icon;
-                    sr.color = new Color(1f, 1f, 1f, 0.95f);
-                    float units = s.icon.rect.width / s.icon.pixelsPerUnit;
-                    iconGo.transform.localScale = Vector3.one * (0.52f / Mathf.Max(0.01f, units));
-                }
+                var root = TargetTile($"Marker_{s.pos.x}_{s.pos.y}", s.pos, s.icon, s.yaw,
+                    compact ? fillMat : markerMat, compact ? null : frameMat, compact ? 0.32f : 0.5f);
                 var col = root.AddComponent<BoxCollider>();
-                col.size = new Vector3(0.95f, 0.3f, 0.95f);
+                col.center = Vector3.up * MarkerFloat;
+                col.size = new Vector3(0.95f, 0.4f, 0.95f);
                 root.AddComponent<MarkerRef>().pos = s.pos;
                 markers.Add(root);
             }
+        }
+
+        public bool HasMarker(Vector2Int p)
+        {
+            foreach (var m in markers) if (m && m.GetComponent<MarkerRef>().pos == p) return true;
+            return false;
         }
 
         public void ClearMarkers()
         {
             foreach (var m in markers) if (m) Destroy(m);
             markers.Clear();
+        }
+
+        /// <summary>Touch-down preview (the original shows this on mouse hover): tool tile on a valid cell, red frame otherwise.</summary>
+        public void ShowHover(Vector2Int? p, Sprite icon, bool valid, float yaw = float.NaN)
+        {
+            if (hover) Destroy(hover);
+            hover = null;
+            if (!p.HasValue || !board.InBounds(p.Value)) return;
+            EnsureFxMats();
+            hover = valid
+                ? TargetTile("Hover", p.Value, icon, yaw, markerMat, frameMat)
+                : TargetTile("Hover", p.Value, null, float.NaN, null, badMat);
         }
 
         // ------------------------------------------------------------ tool animations (lift → act → drop)
@@ -420,6 +539,7 @@ namespace RoadPuzzle
             }
             SpawnPoof(CellPos(a) + Vector3.up * 0.6f, Color.white, 0.9f);
             SpawnPoof(CellPos(b) + Vector3.up * 0.6f, Color.white, 0.9f);
+            LandDust(a); LandDust(b);
             RebuildAll();
         }
 
@@ -444,6 +564,7 @@ namespace RoadPuzzle
             }
             Destroy(line);
             SpawnPoof(CellPos(dst) + Vector3.up * 0.6f, new Color(0.3f, 1f, 0.9f), 1.0f);
+            LandDust(dst);
             yield return new WaitForSeconds(0.05f);
             Destroy(ghost);
             RebuildAll();

@@ -67,9 +67,88 @@ namespace RoadPuzzle
         public Bounds GetBounds()
         {
             float top = board.MaxGroundHeight() * HeightUnit + 0.6f; // include most of the trees
+            float ring = borderH.Count > 0 ? BorderRing : 0f;
             var b = new Bounds();
-            b.SetMinMax(new Vector3(-0.55f, TerrainBuilder.Bottom, -0.55f), new Vector3(board.W - 0.45f, top, board.H - 0.45f));
+            b.SetMinMax(new Vector3(-0.55f - ring, TerrainBuilder.Bottom, -0.55f - ring), new Vector3(board.W - 0.45f + ring, top, board.H - 0.45f + ring));
             return b;
+        }
+
+        // ------------------------------------------------------------ decorative border (forest around the playable area)
+        const int BorderRing = 1;
+        readonly Dictionary<Vector2Int, int> borderH = new Dictionary<Vector2Int, int>();
+        readonly Dictionary<Vector2Int, GameObject> borderViews = new Dictionary<Vector2Int, GameObject>();
+        int levelSeed, borderSeed = int.MinValue;
+
+        /// <summary>Set once per level so the border looks the same after undo/restart.</summary>
+        public void SetLevelSeed(int seed) => levelSeed = seed;
+
+        /// <summary>
+        /// A ring of non-playable cells around the board, like the original's forest edges: same height as the
+        /// board cell next to it (so the island reads as one piece), corners sometimes missing for a rounder shape.
+        /// </summary>
+        void BuildBorderHeights()
+        {
+            borderSeed = levelSeed;
+            borderH.Clear();
+            var rnd = new System.Random(levelSeed * 9176 + 17);
+            for (int x = -BorderRing; x < board.W + BorderRing; x++)
+                for (int y = -BorderRing; y < board.H + BorderRing; y++)
+                {
+                    var p = new Vector2Int(x, y);
+                    if (board.InBounds(p)) continue;
+                    bool corner = (x < 0 || x >= board.W) && (y < 0 || y >= board.H);
+                    if (corner && rnd.NextDouble() < 0.5) continue;
+                    var n = new Vector2Int(Mathf.Clamp(x, 0, board.W - 1), Mathf.Clamp(y, 0, board.H - 1));
+                    borderH[p] = Mathf.Max(1, board[n].height);
+                }
+        }
+
+        bool IsBorder(Vector2Int p) => borderH.ContainsKey(p);
+
+        /// <summary>The object that draws a cell: playable cell view or border decor.</summary>
+        public GameObject ViewAt(Vector2Int p)
+        {
+            if (board.InBounds(p)) return views[p.x, p.y];
+            return borderViews.TryGetValue(p, out var v) ? v : null;
+        }
+
+        GameObject CreateBorderCell(Vector2Int p, int h)
+        {
+            var root = new GameObject($"Border_{p.x}_{p.y}");
+            root.transform.SetParent(transform, false);
+            root.transform.localPosition = CellPos(p);
+            float top = h * HeightUnit;
+            var rnd = new System.Random(levelSeed * 131 + p.x * 7919 + p.y * 104729);
+            var trees = theme && theme.trees != null && theme.trees.Length > 0 ? theme.trees : set.trees;
+            var small = theme && theme.smallDecor != null && theme.smallDecor.Length > 0 ? theme.smallDecor : set.smallDecor;
+
+            // dense little forest and a boulder now and then — but kept low next to a road leaving the board
+            int roadDist = RoadDistance(p);
+            if (roadDist >= 2 && set.lockedDecor != null && set.lockedDecor.Length > 0 && rnd.NextDouble() < 0.22)
+            {
+                var rock = Spawn(set.lockedDecor[rnd.Next(set.lockedDecor.Length)], root.transform,
+                    new Vector3((float)rnd.NextDouble() * 0.4f - 0.2f, top, (float)rnd.NextDouble() * 0.4f - 0.2f), rnd.Next(360));
+                if (rock) rock.transform.localScale = Vector3.one * (0.9f + (float)rnd.NextDouble() * 0.6f);
+            }
+            if (roadDist >= 2 && trees != null && trees.Length > 0)
+                SpawnTrees(root.transform, top, rnd, trees, roadDist, 3, 3);
+            if (small != null && small.Length > 0 && rnd.NextDouble() < 0.6)
+            {
+                var s = Spawn(small[rnd.Next(small.Length)], root.transform,
+                    new Vector3((float)rnd.NextDouble() * 0.6f - 0.3f, top, (float)rnd.NextDouble() * 0.6f - 0.3f), rnd.Next(360));
+                if (s) { s.transform.localScale = Vector3.one * (0.7f + (float)rnd.NextDouble() * 0.3f); Recolor(s); }
+            }
+            if (theme && theme.bladesPerCell > 0)
+            {
+                var blades = new GameObject("Blades", typeof(MeshFilter), typeof(MeshRenderer));
+                blades.transform.SetParent(root.transform, false);
+                blades.transform.localPosition = new Vector3(0f, top, 0f);
+                blades.GetComponent<MeshFilter>().sharedMesh = BladeMesh(rnd.Next(1 << 20));
+                var mr = blades.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = terrainMat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            return root;
         }
 
         // ------------------------------------------------------------ build
@@ -81,6 +160,9 @@ namespace RoadPuzzle
             detached.Clear();
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
             for (int i = 0; i < highlights.Length; i++) highlights[i] = null;
+            foreach (var s in rowSlabs) if (s) Destroy(s.GetComponent<MeshFilter>().sharedMesh);
+            rowSlabs.Clear();
+            pieces.Clear();
 
             var terrainGo = new GameObject("Terrain", typeof(MeshFilter), typeof(MeshRenderer));
             terrainGo.transform.SetParent(transform, false);
@@ -94,6 +176,10 @@ namespace RoadPuzzle
                 for (int y = 0; y < b.H; y++)
                     views[x, y] = CreateCell(new Vector2Int(x, y));
 
+            if (borderSeed != levelSeed || borderH.Count == 0) BuildBorderHeights();
+            borderViews.Clear();
+            foreach (var kv in borderH) borderViews[kv.Key] = CreateBorderCell(kv.Key, kv.Value);
+
             RebuildTerrain();
             CreateIslandShadow();
         }
@@ -102,7 +188,7 @@ namespace RoadPuzzle
 
         int ShownHeight(Vector2Int p)
         {
-            if (!shown.InBounds(p)) return -1;
+            if (!shown.InBounds(p)) return borderH.TryGetValue(p, out var bh) ? bh : -1;
             if (detached.Contains(p)) return 0;
             return Mathf.Max(0, shown[p].height);
         }
@@ -112,6 +198,7 @@ namespace RoadPuzzle
             for (int x = 0; x < shown.W; x++)
                 for (int y = 0; y < shown.H; y++)
                     yield return new Vector2Int(x, y);
+            foreach (var p in borderH.Keys) yield return p;
         }
 
         void RebuildTerrain()
@@ -197,14 +284,36 @@ namespace RoadPuzzle
             }
         }
 
-        bool NextToRoad(Vector2Int p)
+        /// <summary>Chebyshev distance (diagonals count as 1) from p to the nearest road cell; 3 means "3 or more".</summary>
+        int RoadDistance(Vector2Int p)
         {
-            for (int i = 0; i < 4; i++)
+            int best = 3;
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dy = -2; dy <= 2; dy++)
+                {
+                    var q = new Vector2Int(p.x + dx, p.y + dy);
+                    if (q == p || !board.InBounds(q)) continue;
+                    var c = board[q];
+                    if (c.HasRoad || c.isStart || c.isGoal) best = Mathf.Min(best, Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)));
+                }
+            return best;
+        }
+
+        /// <summary>Trees for one cell, smaller and fewer the closer the road is (roadDist 2 = one short tree).</summary>
+        void SpawnTrees(Transform parent, float top, System.Random rnd, GameObject[] trees, int roadDist, int minCount = 2, int maxExtra = 3)
+        {
+            bool nearRoad = roadDist <= 2;
+            int count = nearRoad ? 1 : minCount + rnd.Next(maxExtra);
+            float spread = nearRoad ? 0.4f : 0.76f;
+            for (int i = 0; i < count; i++)
             {
-                var n = p + DirUtil.Delta[i];
-                if (board.InBounds(n) && board[n].HasRoad) return true;
+                var pos = new Vector3((float)rnd.NextDouble() * spread - spread * 0.5f, top, (float)rnd.NextDouble() * spread - spread * 0.5f);
+                var t = Spawn(trees[rnd.Next(trees.Length)], parent, pos, rnd.Next(360));
+                if (!t) continue;
+                float s = nearRoad ? 0.42f + (float)rnd.NextDouble() * 0.15f : 0.58f + (float)rnd.NextDouble() * 0.37f;
+                t.transform.localScale = Vector3.one * s;
+                Recolor(t);
             }
-            return false;
         }
 
         GameObject CreateCell(Vector2Int p)
@@ -262,20 +371,13 @@ namespace RoadPuzzle
             }
             else if (!c.isStart && !c.isGoal)
             {
-                float density = theme ? theme.treeDensity : 0.4f;
-                bool nearRoad = NextToRoad(p);
+                // forests stay away from the road so it is always the clearest thing on the map:
+                // nothing tall right beside it, a single small tree one cell further, full clusters beyond
+                float density = Mathf.Min(0.8f, (theme ? theme.treeDensity : 0.4f) + 0.1f);
+                int roadDist = RoadDistance(p);
                 double r = rnd.NextDouble();
-                if (!nearRoad && r < density && trees != null && trees.Length > 0)
-                {
-                    // a small cluster of trees, like the forests on the original maps
-                    int count = 1 + rnd.Next(3);
-                    for (int i = 0; i < count; i++)
-                    {
-                        var pos = new Vector3((float)rnd.NextDouble() * 0.7f - 0.35f, top, (float)rnd.NextDouble() * 0.7f - 0.35f);
-                        var t = Spawn(trees[rnd.Next(trees.Length)], root.transform, pos, rnd.Next(360));
-                        if (t) { t.transform.localScale = Vector3.one * (0.65f + (float)rnd.NextDouble() * 0.35f); Recolor(t); }
-                    }
-                }
+                if (roadDist >= 2 && r < density && trees != null && trees.Length > 0)
+                    SpawnTrees(root.transform, top, rnd, trees, roadDist);
                 else if (r < density + 0.3 && small != null && small.Length > 0)
                 {
                     var pos = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, top, (float)rnd.NextDouble() * 0.5f - 0.25f);
@@ -479,6 +581,57 @@ namespace RoadPuzzle
             var mat = MakeFlatMat(color);
             s.GetComponent<Renderer>().sharedMaterial = mat;
             StartCoroutine(PoofRoutine(s, mat, size));
+        }
+
+        static Texture2D ringTex;
+
+        static Texture2D RingTex()
+        {
+            if (ringTex) return ringTex;
+            const int n = 64;
+            ringTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n * 0.5f, n * 0.5f)) / (n * 0.5f);
+                    float a = Mathf.Clamp01(1f - Mathf.Abs(d - 0.82f) / 0.14f);   // soft band near the edge
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * a * 255));
+                }
+            ringTex.SetPixels32(px); ringTex.Apply();
+            return ringTex;
+        }
+
+        /// <summary>Flat ring that expands and fades: dust when a tile lands, a shockwave for the explosion.</summary>
+        public void SpawnRing(Vector3 localPos, Color color, float size, float duration = 0.4f)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(q.GetComponent<Collider>());
+            q.name = "Ring";
+            q.transform.SetParent(transform, false);
+            q.transform.localPosition = localPos;
+            q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var r = q.GetComponent<Renderer>();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            var mat = new Material(Shader.Find("Sprites/Default")) { mainTexture = RingTex(), color = color };
+            r.sharedMaterial = mat;
+            StartCoroutine(RingRoutine(q, mat, size, duration));
+        }
+
+        IEnumerator RingRoutine(GameObject q, Material mat, float size, float duration)
+        {
+            var c = mat.color;
+            for (float k = 0f; k < 1f && q;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / duration);
+                float e = 1f - (1f - k) * (1f - k);
+                q.transform.localScale = Vector3.one * Mathf.Lerp(0.6f, size, e);
+                mat.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
+                yield return null;
+            }
+            if (q) Destroy(q);
+            Destroy(mat);
         }
 
         IEnumerator PoofRoutine(GameObject s, Material mat, float size)

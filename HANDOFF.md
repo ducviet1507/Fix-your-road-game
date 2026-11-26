@@ -13,40 +13,96 @@ _Last updated: 2026-11-26_
    ```
 3. Open the folder in Unity Hub. The first import takes a while (Library is not committed).
 4. Open `Assets/Scenes/Puzzle Scene.unity`. Set the Game view to portrait **1080x2400**, then press Play.
-5. Optional (to keep working with Claude in the Unity editor): the `com.coplaydev.unity-mcp` package is already in `Packages/manifest.json`. Open *Window > MCP for Unity* and connect your Claude client.
+5. Optional (to keep working with Claude in the Unity editor):
+   - The `com.coplaydev.unity-mcp` package is already in `Packages/manifest.json`.
+   - Install `uv` (e.g. `winget install astral-sh.uv`).
+   - Register the server in Claude Code as a **stdio** server for this project:
+     ```
+     claude mcp add -s local -t stdio unityMCP -- <path-to>/uvx.exe --from mcpforunityserver==10.1.0 mcp-for-unity --transport stdio
+     ```
+   - Keep the Unity Editor open. The server finds the Editor's bridge port by itself via `~/.unity-mcp/` (it was 64000 on the last machine).
+6. On first open, Unity may generate pipeline settings: `Assets/UniversalRenderPipelineGlobalSettings.asset`, `Assets/HDRPDefaultResources/`, `Assets/DefaultVolumeProfile.asset`, plus small `ProjectSettings/*` changes. These are not committed yet, so a new machine will regenerate them; that is harmless.
 
-## Current state (commit 1470e3a + this handoff)
+## Current state
 - **Platform:** Android, portrait only. UI is built in code at 1080x1920 reference (`GameUI.cs`).
-- **Tools:** Push, Rotate, Swap, Copy, Destroy, Raise, Lower. Lift-and-place steps with in-world markers.
+- **Tools:** Push, Rotate, Swap, Copy, Destroy, Raise, Lower.
 - **Levels:** 55 total.
   - 1–15 are handmade (`LevelLibrary.cs`).
   - 16–55 are generated (`GeneratedLevels.cs`) by `Editor/LevelGenerator.cs` (menu *RoadPuzzle > Generate Levels*, seed 20261126).
   - `Editor/LevelSolver.cs` is a brute-force checker.
-- **Difficulty:** Easy / Normal / Hard / Expert / Master, shown as a colored badge.
-- **Timer:** per-level countdown via `LevelDef.TimeLimit`.
-  - Pauses while panels are open. Undo gives no time back; Restart resets the clock.
-  - At 0 a TIME'S UP panel appears with Retry.
-- **Loading screen:** shown on launch (~1.8 s), with title, bouncing tool tiles, a progress bar and tips.
-- **Audio/haptics:** `SoundSet_Kenney.asset`, a procedural toy engine (`EngineSynth.cs`) and Android vibration (`Haptics.cs`). Settings has Sound, Vibration and Reset Progress.
-- **Progress:** stored in PlayerPrefs (`RP_*` keys). `RoadGameManager.startLevel` should stay `-1` for normal play.
+- **Difficulty / timer / loading:** colored difficulty badge, per-level countdown (`LevelDef.TimeLimit`), loading splash on launch.
+- **Audio/haptics:** `SoundSet_Kenney.asset`, procedural engine (`EngineSynth.cs`), Android vibration (`Haptics.cs`).
+- **Progress:** PlayerPrefs (`RP_*` keys). `RoadGameManager.startLevel` should stay `-1` for normal play.
+
+### UI/UX (reworked after studying the original "Please, Fix The Road")
+- **Bottom bar:** Undo (left) · tool buttons · Restart (right).
+  - Each tool shows a chunky round **count badge**. The selected tool's badge uses the tool colour; it turns grey "0" when used up.
+- **Top bar:** Levels · level title · Settings, with ⟲ ⟳ map-rotate buttons beside the difficulty/timer row.
+- **Step hint** above the bar: tool chip + instruction + step pips (for 2-step tools). A ✕ button puts a lifted tile back.
+- **Selecting a tile** (Push/Swap/Copy):
+  - The tile lifts high (`BoardView.LiftHeight` = 2.1) with a ground shadow.
+  - Tool-coloured **dashed lines** drop straight down from its 4 corners, ending in small diamonds. No colour frames.
+- **Targets (step 2):** tool-coloured marker tiles with the tool icon, gently bobbing. They become lighter and smaller when there are more than 6.
+- **Touch-down preview:** a tool tile on a valid cell, a red frame on an invalid one.
+- **Overlay shader** `Resources/RoadPuzzleOverlay.shader`: markers stay faintly visible through trees. Dashed lines do not show through the lifted tile.
+- **Background:** spotlight in `Shaders/Backdrop.shader`, so the map is bright and the screen edges are darker.
+
+### Map view and visuals
+- **Map rotation (yaw only, pitch fixed):**
+  - Drag horizontally, twist with two fingers, or tap the ⟲ ⟳ buttons.
+  - On release it snaps to the nearest diagonal (45° + k·90°). It resets on level load and restart.
+  - Marker icons stay upright; push arrows keep their world direction.
+- **Forest border:** one ring of non-playable cells around the board (`BoardView.borderH` / `borderViews`), with dense trees and boulders.
+  - Some corners are dropped for a rounder island.
+  - The border is fixed per level via `SetLevelSeed`, so it stays the same after undo/restart.
+- **Roads come first:** trees are placed by distance to the nearest road (`RoadDistance`, Chebyshev).
+  - 1 cell from a road: no trees.
+  - 2 cells: at most one small tree.
+  - 3 or more: full clusters.
+  - Rocks appear only on the border, because on playable cells a rock means "locked".
+
+### Level transitions (`BoardViewTransition.cs`)
+- **4 styles from the original**, cycling by level index (`RoadGameManager.StyleFor`):
+  - **Rows:** strips slide along their length.
+  - **Vortex:** tiles whirl out and shrink.
+  - **Wave:** a diagonal sink, then the new tiles rise like piano keys.
+  - **Rain:** tiles tumble down; new tiles drop from the sky with a dust ring.
+- **Overlapped morph** (`RoadGameManager.TransitionTo`):
+  - The old `BoardView` is cut into pieces and a new `BoardView` is built in the first frame.
+  - The new island starts arriving 0.3 s after the old one starts leaving.
+  - Camera pose, sky gradient, sun and ambient light blend over 1.1 s. The old view is then destroyed.
+- Used for Next (after a win), level select, and the first island after the loading splash. Restart/Retry reload instantly.
+
+### FX
+- Dust ring when a tile lands (drop, swap, copy).
+- Sparkle trail behind the launched car.
+- Explosion with a bright flash, a shockwave ring and sparks.
 
 ## Key files
 | File | Purpose |
 |---|---|
-| `Scripts/RoadGameManager.cs` | Game flow, input, tools, undo, timer, win sequence, camera fit |
-| `Scripts/GameUI.cs` | All UI (top bar, toolbar, panels, level select, loading) |
+| `Scripts/RoadGameManager.cs` | Game flow, input (tap / swipe-push / spin / twist), tools, undo, timer, win sequence, transitions, camera fit + view rotation |
+| `Scripts/GameUI.cs` | All UI (top bar, tool bar with badges, step hint, panels, level select, loading) |
 | `Scripts/Board.cs` | Board model and tool rules |
-| `Scripts/BoardView*.cs`, `TerrainBuilder.cs` | Rendering and animations |
+| `Scripts/BoardView.cs` | Island mesh, cell decor, forest border, road-aware tree placement, FX rings/poofs |
+| `Scripts/BoardViewLift.cs` | Lift/drop, dashed guides, markers, hover preview, tool animations |
+| `Scripts/BoardViewTransition.cs` | Split/join into pieces and the 4 transition styles |
+| `Scripts/TerrainBuilder.cs` | Builds the flat-shaded island mesh from a height grid |
 | `Scripts/LevelLibrary.cs`, `GeneratedLevels.cs` | Level data. Token: `<height><road>[A/B/L]`; rows north to south |
+| `Resources/RoadPuzzleOverlay.shader`, `Shaders/Backdrop.shader` | Overlay markers; sky gradient with spotlight |
 | `Editor/LevelGenerator.cs`, `Editor/LevelSolver.cs` | Level tools |
 
 ## Known notes / ideas for next steps
-- Generated levels are verified solvable. On large maps they may have a shorter solution than intended, so play-test and hand-tune them if needed.
-- Possible next features:
+- **Build risk:** `Backdrop`, `Water` and `VertexColorLit` shaders are loaded with `Shader.Find` but are not in `Resources` or *Always Included Shaders*. Fix this before the Android build (the overlay shader is already in `Resources`).
+- **Untested on a real phone:** touch rotation, the two-finger twist and transition smoothness have only been checked in the Editor.
+- **Win sequence:** the car still launches straight up from the goal tile. In the original it drives off the edge of the map first, then flies away.
+- **Push off the edge:** the tile slides into the forest border and sinks, and can clip through border trees.
+- **Generated levels** are verified solvable. On large maps they may have a shorter solution than intended, so play-test and hand-tune them if needed.
+- **Possible next features:**
   - Star rating by time left
   - Background music
   - Hint button
   - App icon and splash
   - Android build and signing
   - Ads / IAP
-- Unity MCP screenshots of Screen Space Overlay UI can look washed out (an alpha artifact), but the game itself renders fine.
+- Unity MCP screenshots of the Screen Space Overlay UI can look washed out or come back black; `ScreenCapture.CaptureScreenshot` into `Temp/` is more reliable.

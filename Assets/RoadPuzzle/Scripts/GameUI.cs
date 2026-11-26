@@ -13,7 +13,8 @@ namespace RoadPuzzle
     /// </summary>
     public class GameUI : MonoBehaviour
     {
-        public const float BarHeight = 230f;
+        public const float BarHeight = 210f;
+        const float BarSide = 150f;   // width reserved for Undo (left) and Restart (right) in the tool bar
 
         RoadGameManager gm;
         UiSkin skin;
@@ -24,13 +25,16 @@ namespace RoadPuzzle
         Text levelNumber, levelSmall, levelTitle, hintText, toastText;
         RectTransform hintBubble, bar, toolRow, toast;
         Image soundIcon;
+        // step hint: [tool chip] text [step pips] [cancel]
+        Image hintChip, hintChipIcon;
+        RectTransform hintPips, hintCancel;
+        readonly List<Image> pipImages = new List<Image>();
 
         class ToolSlot
         {
-            public RectTransform root, body, dots;
-            public Image tile, icon, underline;
-            public Text name, more, count;
-            public Image badge;
+            public RectTransform root, body, badge;
+            public Image tile, icon, underline, badgeFace, badgeShade;
+            public Text count;
             public int lastCount = -1;
         }
         readonly Dictionary<ToolType, ToolSlot> slots = new Dictionary<ToolType, ToolSlot>();
@@ -116,20 +120,14 @@ namespace RoadPuzzle
             levels.anchorMin = levels.anchorMax = new Vector2(0, 1); levels.pivot = new Vector2(0, 1);
             levels.anchoredPosition = new Vector2(margin, top);
 
-            // right: undo, restart, settings
+            // right: settings (undo / restart live in the tool bar, within thumb reach)
             var settings = IconButton(safe, "Btn_Settings", skin.iconSettings ? skin.iconSettings : skin.iconLevels, size, () => { SfxPlayer.Play(Sfx.UIButton); ShowSettings(); });
             settings.anchorMin = settings.anchorMax = new Vector2(1, 1); settings.pivot = new Vector2(1, 1);
             settings.anchoredPosition = new Vector2(-margin, top);
-            var restart = IconButton(safe, "Btn_Restart", skin.iconRestart, size, () => gm.Restart());
-            restart.anchorMin = restart.anchorMax = new Vector2(1, 1); restart.pivot = new Vector2(1, 1);
-            restart.anchoredPosition = new Vector2(-(margin + size + gap), top);
-            var undo = IconButton(safe, "Btn_Undo", skin.iconUndo, size, () => gm.Undo());
-            undo.anchorMin = undo.anchorMax = new Vector2(1, 1); undo.pivot = new Vector2(1, 1);
-            undo.anchoredPosition = new Vector2(-(margin + 2f * (size + gap)), top);
 
-            // level title plate between the left button and the right group
+            // level title plate between the left and right buttons
             float left = margin + size + gap;
-            float right = margin + 3f * size + 3f * gap;
+            float right = margin + size + gap;
             float plateW = 1080f - left - right;
             var plate = Chunky(safe, "TitlePlate", new Vector2(plateW, size), skin.paper, skin.paperShade, 10, out var plateFace, out _, false);
             plate.anchorMin = plate.anchorMax = new Vector2(0, 1); plate.pivot = new Vector2(0, 1);
@@ -163,6 +161,17 @@ namespace RoadPuzzle
             timerPill.rectTransform.sizeDelta = new Vector2(190, 58); timerPill.raycastTarget = false;
             timerText = Label("T", timerPill.transform, "2:00", 36, Color.white, TextAnchor.MiddleCenter);
             Stretch(timerText.rectTransform);
+
+            // turn the map a quarter turn (drag or twist with two fingers works too)
+            const float rot = 88f;
+            float rotY = top - size - 14f;
+            var turnL = IconButton(safe, "Btn_TurnLeft", skin.iconRotate, rot, () => gm.RotateView(-1));
+            turnL.anchorMin = turnL.anchorMax = new Vector2(0, 1); turnL.pivot = new Vector2(0, 1);
+            turnL.anchoredPosition = new Vector2(margin + (size - rot) * 0.5f, rotY);
+            var turnR = IconButton(safe, "Btn_TurnRight", skin.iconRotate, rot, () => gm.RotateView(1));
+            turnR.anchorMin = turnR.anchorMax = new Vector2(1, 1); turnR.pivot = new Vector2(1, 1);
+            turnR.anchoredPosition = new Vector2(-margin - (size - rot) * 0.5f, rotY);
+            turnR.Find("Face/Icon").localScale = new Vector3(-1, 1, 1);   // mirrored = clockwise
         }
 
         // ------------------------------------------------------------ bottom bar (like the original)
@@ -178,26 +187,38 @@ namespace RoadPuzzle
             line.rectTransform.anchorMin = new Vector2(0, 1); line.rectTransform.anchorMax = new Vector2(1, 1);
             line.rectTransform.pivot = new Vector2(0.5f, 1); line.rectTransform.sizeDelta = new Vector2(0, 3); line.rectTransform.anchoredPosition = Vector2.zero;
 
-            // tool row fills the rest
+            // undo (left) and restart (right), flat white icons like the original's bar
+            BarButton(bar, "Btn_Undo", skin.iconUndo, "UNDO", 0f, () => gm.Undo());
+            BarButton(bar, "Btn_Restart", skin.iconRestart, "RESTART", 1f, () => gm.Restart());
+            for (int i = 0; i < 2; i++)
+            {
+                var sep = Img("Sep" + i, bar, null, new Color(1f, 1f, 1f, 0.12f));
+                sep.raycastTarget = false;
+                Anchor(sep.rectTransform, new Vector2(i, 0.5f), new Vector2(i, 0.5f), new Vector2(i == 0 ? BarSide : -BarSide, 0), new Vector2(3, BarHeight * 0.55f));
+            }
+
+            // tool row between them
             toolRow = Rect("Tools", bar);
             toolRow.anchorMin = new Vector2(0, 0); toolRow.anchorMax = new Vector2(1, 1);
-            toolRow.offsetMin = new Vector2(16, 12); toolRow.offsetMax = new Vector2(-16, -10);
+            toolRow.offsetMin = new Vector2(BarSide + 8, 8); toolRow.offsetMax = new Vector2(-BarSide - 8, -6);
             var hl = toolRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             hl.spacing = 8; hl.childAlignment = TextAnchor.MiddleCenter;
             hl.childControlWidth = hl.childControlHeight = false; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
         }
 
-        void BarButton(Transform parent, string name, Sprite icon, string label, Vector2 pos, Action onClick)
+        void BarButton(Transform parent, string name, Sprite icon, string label, float side, Action onClick)
         {
             var r = Rect(name, parent);
-            r.anchorMin = r.anchorMax = new Vector2(0, 0.5f);
-            r.sizeDelta = new Vector2(100, 130); r.anchoredPosition = pos;
+            r.anchorMin = r.anchorMax = new Vector2(side, 0.5f);
+            r.pivot = new Vector2(side, 0.5f);
+            r.sizeDelta = new Vector2(BarSide, BarHeight - 20f); r.anchoredPosition = Vector2.zero;
             var hit = r.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0.001f);
-            var ic = Icon(r, icon, 62, new Color(1f, 1f, 1f, 0.92f));
-            ic.rectTransform.anchoredPosition = new Vector2(0, 14);
-            var t = Label("L", r, label, 22, new Color(1f, 1f, 1f, 0.6f), TextAnchor.MiddleCenter);
-            Anchor(t.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 16), new Vector2(0, 30));
+            var ic = Icon(r, icon, 70, new Color(1f, 1f, 1f, 0.92f));
+            ic.rectTransform.anchoredPosition = new Vector2(0, 16);
+            var t = Label("L", r, label, 24, new Color(1f, 1f, 1f, 0.6f), TextAnchor.MiddleCenter);
+            Anchor(t.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 28), new Vector2(0, 30));
             var b = r.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
             b.targetGraphic = hit;
             b.onClick.AddListener(() => onClick());
             r.gameObject.AddComponent<PressScale>();
@@ -210,15 +231,54 @@ namespace RoadPuzzle
             hintBubble.pivot = new Vector2(0.5f, 0);
             hintBubble.anchoredPosition = new Vector2(0, BarHeight + 22);
             var bg = hintBubble.gameObject.AddComponent<Image>();
-            bg.sprite = rounded; bg.type = Image.Type.Sliced; bg.color = new Color(0.05f, 0.07f, 0.12f, 0.78f);
+            bg.sprite = rounded; bg.type = Image.Type.Sliced; bg.color = new Color(0.05f, 0.07f, 0.12f, 0.8f);
             bg.raycastTarget = false;
             var lg = hintBubble.gameObject.AddComponent<HorizontalLayoutGroup>();
-            lg.padding = new RectOffset(40, 40, 14, 16);
+            lg.padding = new RectOffset(12, 30, 10, 10);
+            lg.spacing = 18; lg.childAlignment = TextAnchor.MiddleLeft;
             lg.childControlWidth = lg.childControlHeight = true;
+            lg.childForceExpandWidth = lg.childForceExpandHeight = false;
             var fit = hintBubble.gameObject.AddComponent<ContentSizeFitter>();
             fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            hintText = Label("Text", hintBubble, "", 32, Color.white, TextAnchor.MiddleCenter);
+
+            // tool chip: the active tool's colour + icon, so the hint visibly belongs to it
+            hintChip = Img("Chip", hintBubble, circle, Color.white);
+            hintChip.raycastTarget = false;
+            Fixed(hintChip.gameObject, 64, 64);
+            hintChipIcon = Icon(hintChip.transform, null, 40, Color.white);
+
+            hintText = Label("Text", hintBubble, "", 32, Color.white, TextAnchor.MiddleLeft);
             hintText.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            // step pips (● ○) for two-step tools
+            hintPips = Rect("Pips", hintBubble);
+            var pl = hintPips.gameObject.AddComponent<HorizontalLayoutGroup>();
+            pl.spacing = 8; pl.childAlignment = TextAnchor.MiddleCenter;
+            pl.childControlWidth = pl.childControlHeight = false; pl.childForceExpandWidth = pl.childForceExpandHeight = false;
+            Fixed(hintPips.gameObject, 2 * 18 + 8, 64);
+            for (int i = 0; i < 2; i++)
+            {
+                var pip = Img("Pip" + i, hintPips, circle, Color.white);
+                pip.rectTransform.sizeDelta = new Vector2(18, 18); pip.raycastTarget = false;
+                pipImages.Add(pip);
+            }
+
+            // ✕ puts a lifted tile back
+            hintCancel = Rect("Cancel", hintBubble);
+            Fixed(hintCancel.gameObject, 64, 64);
+            var cancelBg = hintCancel.gameObject.AddComponent<Image>();
+            cancelBg.sprite = circle; cancelBg.color = new Color(1f, 1f, 1f, 0.16f);
+            Icon(hintCancel, skin.iconClose, 34, Color.white);
+            var cb = hintCancel.gameObject.AddComponent<Button>();
+            cb.transition = Selectable.Transition.None; cb.targetGraphic = cancelBg;
+            cb.onClick.AddListener(() => gm.CancelPick());
+            hintCancel.gameObject.AddComponent<PressScale>();
+        }
+
+        static void Fixed(GameObject go, float w, float h)
+        {
+            var le = go.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = w; le.minHeight = le.preferredHeight = h;
         }
 
         void BuildArrows()
@@ -310,10 +370,29 @@ namespace RoadPuzzle
             loadingPanel.SetActive(false);
         }
 
-        public void SetHint(string text)
+        /// <summary>Step hint above the tool bar: tool chip, instruction, "step n of m" pips and a cancel button.</summary>
+        public void SetStep(ToolType? tool, int step, int steps, string text, bool canCancel)
         {
             hintText.text = text;
             hintBubble.gameObject.SetActive(!string.IsNullOrEmpty(text));
+            hintChip.gameObject.SetActive(tool.HasValue);
+            if (tool.HasValue)
+            {
+                hintChip.color = ToolInfo.Color(tool.Value);
+                hintChipIcon.sprite = ToolIcon(tool.Value);
+                hintChipIcon.rectTransform.localScale = tool.Value == ToolType.Rotate ? new Vector3(-1, 1, 1) : Vector3.one;
+            }
+            hintPips.gameObject.SetActive(steps > 1);
+            var accent = tool.HasValue ? Color.Lerp(ToolInfo.Color(tool.Value), Color.white, 0.2f) : Color.white;
+            for (int i = 0; i < pipImages.Count; i++)
+            {
+                bool done = i < step;
+                pipImages[i].color = done ? accent : new Color(1f, 1f, 1f, 0.25f);
+                pipImages[i].rectTransform.sizeDelta = Vector2.one * (i == step - 1 ? 20f : 14f);
+            }
+            hintCancel.gameObject.SetActive(canCancel);
+            hintBubble.GetComponent<HorizontalLayoutGroup>().padding.left = tool.HasValue ? 12 : 36;
+            LayoutRebuilder.MarkLayoutForRebuild(hintBubble);
         }
 
         public void Toast(string text, float seconds = 1.6f)
@@ -330,48 +409,52 @@ namespace RoadPuzzle
         {
             foreach (Transform c in toolRow) Destroy(c.gameObject);
             slots.Clear();
-            float avail = 1080f - 32f;
-            float w = Mathf.Min(160f, (avail - 8f * (order.Count - 1)) / Mathf.Max(1, order.Count));
+            float avail = 1080f - 2f * (BarSide + 8f);
+            float w = Mathf.Min(150f, (avail - 8f * (order.Count - 1)) / Mathf.Max(1, order.Count));
             foreach (var t in order)
             {
                 var tool = t;
                 var root = Rect("Tool_" + t, toolRow);
-                root.sizeDelta = new Vector2(w, 200);
+                root.sizeDelta = new Vector2(w, BarHeight - 14f);
                 var body = Rect("Body", root); Stretch(body);
 
-                // selection underline (like the original's active-tool bar)
-                var underline = Img("Underline", body, rounded, skin.highlight);
-                Anchor(underline.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(w * 0.62f, 9));
-                underline.type = Image.Type.Simple; underline.raycastTarget = false;
-
                 // tile behind the icon: filled with the tool colour when selected
-                float tileSize = Mathf.Min(w - 12f, 118f);
+                float tileSize = Mathf.Min(w - 22f, 108f);
                 var tile = Img("Tile", body, rounded, new Color(1, 1, 1, 0.08f));
-                Anchor(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 6), new Vector2(tileSize, tileSize));
-
-                var icon = Icon(tile.transform, ToolIcon(t), tileSize * 0.56f, Color.white);
+                Anchor(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(tileSize, tileSize));
+                var icon = Icon(tile.transform, ToolIcon(t), tileSize * 0.58f, Color.white);
                 if (t == ToolType.Rotate) icon.rectTransform.localScale = new Vector3(-1, 1, 1);
 
-                // uses-left badge in the tile's bottom-right corner
-                var badge = Img("CountBadge", tile.transform, circle, Color.white);
-                Anchor(badge.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-2, 2), new Vector2(50, 50));
-                badge.raycastTarget = false;
-                var bsh = badge.gameObject.AddComponent<Shadow>(); bsh.effectColor = new Color(0, 0, 0, 0.35f); bsh.effectDistance = new Vector2(0, -3);
-                var count = Label("Count", badge.transform, "1", 30, skin.ink, TextAnchor.MiddleCenter);
+                // uses left: a chunky round badge on the tile's top-right corner, same style as the game's buttons
+                const float bs = 54f;
+                var badge = Rect("CountBadge", tile.transform);
+                Anchor(badge, new Vector2(1, 1), new Vector2(1, 1), new Vector2(14, 12), new Vector2(bs, bs + 5f));
+                var bShade = Img("Shade", badge, circle, skin.paperShade);
+                Anchor(bShade.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(bs, bs));
+                bShade.rectTransform.pivot = new Vector2(0.5f, 0);
+                var bFace = Img("Face", badge, circle, Color.white);
+                Anchor(bFace.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(bs, bs));
+                bFace.rectTransform.pivot = new Vector2(0.5f, 1);
+                bShade.raycastTarget = bFace.raycastTarget = false;
+                var count = Label("Count", bFace.transform, "1", 34, skin.ink, TextAnchor.MiddleCenter);
                 Stretch(count.rectTransform);
-                var dots = Rect("Dots", body);
-                var more = Label("More", body, "", 1, Color.clear, TextAnchor.MiddleCenter);
+                count.rectTransform.offsetMin = new Vector2(0, 1);
+                var slot = new ToolSlot();
 
-                var name = Label("Name", body, ToolInfo.Name(t), 22, Color.white, TextAnchor.MiddleCenter);
-                Anchor(name.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 26), new Vector2(0, 28));
-                name.horizontalOverflow = HorizontalWrapMode.Overflow;
+                // selection underline in the tool colour (the original's active-tool bar)
+                var underline = Img("Underline", body, rounded, ToolInfo.Color(t));
+                Anchor(underline.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(tileSize * 0.6f, 8));
+                underline.type = Image.Type.Simple; underline.raycastTarget = false;
 
                 var btn = root.gameObject.AddComponent<Button>();
                 var hit = root.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0.001f);
                 btn.targetGraphic = hit;
+                btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => gm.SelectTool(tool));
                 root.gameObject.AddComponent<PressScale>();
-                slots[t] = new ToolSlot { root = root, body = body, dots = dots, tile = tile, icon = icon, underline = underline, name = name, more = more, badge = badge, count = count };
+                slot.root = root; slot.body = body; slot.tile = tile; slot.icon = icon; slot.underline = underline;
+                slot.badge = badge; slot.badgeFace = bFace; slot.badgeShade = bShade; slot.count = count;
+                slots[t] = slot;
             }
         }
 
@@ -385,18 +468,26 @@ namespace RoadPuzzle
                 var s = kv.Value;
                 var col = ToolInfo.Color(kv.Key);
 
-                s.tile.color = sel ? col : new Color(1f, 1f, 1f, n > 0 ? 0.1f : 0.04f);
-                s.icon.color = new Color(1f, 1f, 1f, n == 0 ? 0.25f : sel ? 1f : any ? 0.55f : 0.9f);
+                s.tile.color = sel ? col : new Color(1f, 1f, 1f, n > 0 ? 0.1f : 0.03f);
+                s.icon.color = new Color(1f, 1f, 1f, n == 0 ? 0.22f : sel ? 1f : any ? 0.6f : 0.9f);
                 s.underline.enabled = sel;
-                s.name.enabled = false; // icons only, like the original
-                s.name.color = Color.Lerp(col, Color.white, 0.45f);
-                s.body.localScale = Vector3.one * (sel ? 1.12f : 1f);
-                s.body.anchoredPosition = new Vector2(0, sel ? 10f : 0f);
+                s.body.localScale = Vector3.one * (sel ? 1.08f : 1f);
+                s.body.anchoredPosition = new Vector2(0, sel ? 6f : 0f);
 
-                // count badge
+                // count badge: white with the tool colour when selected, ink otherwise, flat grey once used up
                 s.count.text = n.ToString();
-                s.badge.color = n == 0 ? new Color(0.62f, 0.65f, 0.72f, 0.9f) : Color.white;
-                s.count.color = sel ? Color.Lerp(col, Color.black, 0.25f) : skin.ink;
+                s.badgeFace.color = n == 0 ? new Color32(150, 158, 176, 255) : Color.white;
+                s.badgeShade.color = n == 0 ? new Color32(104, 112, 130, 255) : sel ? Shade(col) : skin.paperShade;
+                s.count.color = n == 0 ? Color.white : sel ? Color.Lerp(col, Color.black, 0.15f) : skin.ink;
+
+                // used up a charge: quick pop on the badge
+                if (s.lastCount >= 0 && n < s.lastCount)
+                {
+                    var pop = s.badge.GetComponent<PopIn>();
+                    if (!pop) pop = s.badge.gameObject.AddComponent<PopIn>();
+                    pop.enabled = false; pop.enabled = true;   // OnEnable restarts the pop
+                }
+                s.lastCount = n;
             }
         }
 
@@ -496,7 +587,7 @@ namespace RoadPuzzle
                 Anchor(strip.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(70, 10));
                 var btn = b.gameObject.AddComponent<Button>();
                 btn.transition = Selectable.Transition.None; btn.targetGraphic = faceImg; btn.interactable = open;
-                btn.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); levelPanel.SetActive(false); gm.LoadLevel(idx); });
+                btn.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); levelPanel.SetActive(false); gm.GoToLevel(idx); });
             }
             levelPanel.SetActive(true);
             levelPanel.transform.SetAsLastSibling();

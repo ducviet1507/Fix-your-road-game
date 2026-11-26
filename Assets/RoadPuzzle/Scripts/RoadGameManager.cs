@@ -70,12 +70,18 @@ namespace RoadPuzzle
                 if (tileSet) cam.backgroundColor = tileSet.background;
             }
 
-            view = new GameObject("Board").AddComponent<BoardView>();
-            view.Init(tileSet);
-            view.icons = uiSkin;
+            view = CreateBoardView();
             CreateBackdrop();
             ui = gameObject.AddComponent<GameUI>();
             ui.Build(this, uiSkin);
+        }
+
+        BoardView CreateBoardView()
+        {
+            var v = new GameObject("Board").AddComponent<BoardView>();
+            v.Init(tileSet);
+            v.icons = uiSkin;
+            return v;
         }
 
         void Start()
@@ -101,15 +107,152 @@ namespace RoadPuzzle
             ui.SetLoadingProgress(1f);
             yield return new WaitForSecondsRealtime(0.15f);
             loading = false;
-            yield return ui.HideLoading();
+            // the first island slides in while the splash fades
+            transitioning = busy = true;
+            view.PrepareIntro(StyleFor(LevelIndex));
+            StartCoroutine(ui.HideLoading());
+            yield return new WaitForSeconds(0.2f);
+            yield return view.AnimateIn();
+            transitioning = busy = false;
             SfxPlayer.Play(Sfx.LevelStart);
             ShowIntroIfNeeded();
         }
 
         // ------------------------------------------------------------ levels
+        bool transitioning;
+        BoardView leavingView;   // previous island while it animates away
+
+        /// <summary>Instant (re)load: restart, retry, reset progress.</summary>
         public void LoadLevel(int index)
         {
             StopAllCoroutines();
+            if (leavingView) { Destroy(leavingView.gameObject); leavingView = null; }
+            transitioning = false;
+            SetupLevel(index);
+            if (!loading) { SfxPlayer.Play(Sfx.LevelStart); ShowIntroIfNeeded(); }
+        }
+
+        /// <summary>Each level arrives in one of the original's transition styles, cycling so consecutive levels differ.</summary>
+        static TransitionStyle StyleFor(int levelIndex) => (TransitionStyle)(levelIndex % System.Enum.GetValues(typeof(TransitionStyle)).Length);
+
+        /// <summary>Animated level change (next level, level select): old island leaves, theme fades, new island arrives.</summary>
+        public void GoToLevel(int index)
+        {
+            if (transitioning) return;
+            StopAllCoroutines();
+            StartCoroutine(TransitionTo(index));
+        }
+
+        IEnumerator TransitionTo(int index)
+        {
+            transitioning = busy = true;
+            SfxPlayer.EngineStop();
+            SfxPlayer.LaunchStop();
+            ClearPicks();
+            ui.HideOverlays();
+            ui.SetToolbarVisible(false);
+            ui.SetStep(null, 0, 0, "", false);
+            SfxPlayer.Play(Sfx.Push);
+            var style = StyleFor(index);
+
+            // Both islands live side by side for the whole change so the old one can still be leaving while the
+            // new one arrives (one continuous morph instead of out → pause → in). All the heavy building happens
+            // in this first frame; after that every frame only moves pieces.
+            var oldView = leavingView = view;
+            oldView.BeginOut(style);                       // cut with the old theme's colours still active
+            car = null;                                    // the old car rides out with its island
+            var look0 = CaptureLook();
+            var cam0 = CaptureCamera();
+
+            view = CreateBoardView();
+            SetupLevel(index);                             // new island, theme, camera fit
+            transitioning = busy = true;
+            view.PrepareIntro(style);
+            var look1 = CaptureLook();
+            var cam1 = CaptureCamera();
+            ApplyLook(look0);
+            ApplyCamera(cam0);
+
+            const float overlap = 0.3f;                    // new island starts arriving this long after the old one starts leaving
+            const float blend = 1.1f;
+            StartCoroutine(Blend(blend, k => { ApplyLook(LerpLook(look0, look1, k)); ApplyCamera(LerpCamera(cam0, cam1, k)); }));
+            var leaving = StartCoroutine(oldView.RunOut());
+            yield return new WaitForSeconds(overlap);
+            SfxPlayer.Play(Sfx.Swap);
+            yield return view.AnimateIn();
+            yield return leaving;
+            Destroy(oldView.gameObject);
+            leavingView = null;
+            ApplyLook(look1);
+            ApplyCamera(cam1);
+
+            SfxPlayer.Play(Sfx.ToolLand);
+            transitioning = busy = false;
+            SfxPlayer.Play(Sfx.LevelStart);
+            ShowIntroIfNeeded();
+        }
+
+        // ------------------------------------------------------------ transition blending (theme look + camera)
+        struct Look { public Color bgBottom, bgTop, sun, sky, equator, ground; public float sunIntensity; }
+        struct CamPose { public Vector3 pos; public Quaternion rot; public float size; }
+
+        Light Sun => RenderSettings.sun ? RenderSettings.sun : FindAnyObjectByType<Light>();
+
+        Look CaptureLook()
+        {
+            var s = Sun;
+            return new Look
+            {
+                bgBottom = bgBottom, bgTop = bgTop,
+                sun = s ? s.color : Color.white, sunIntensity = s ? s.intensity : 1f,
+                sky = RenderSettings.ambientSkyColor, equator = RenderSettings.ambientEquatorColor, ground = RenderSettings.ambientGroundColor,
+            };
+        }
+
+        void ApplyLook(Look l)
+        {
+            SetBackdrop(l.bgBottom, l.bgTop);
+            var s = Sun;
+            if (s) { s.color = l.sun; s.intensity = l.sunIntensity; }
+            RenderSettings.ambientSkyColor = l.sky; RenderSettings.ambientEquatorColor = l.equator; RenderSettings.ambientGroundColor = l.ground;
+        }
+
+        static Look LerpLook(Look a, Look b, float k) => new Look
+        {
+            bgBottom = Color.Lerp(a.bgBottom, b.bgBottom, k), bgTop = Color.Lerp(a.bgTop, b.bgTop, k),
+            sun = Color.Lerp(a.sun, b.sun, k), sunIntensity = Mathf.Lerp(a.sunIntensity, b.sunIntensity, k),
+            sky = Color.Lerp(a.sky, b.sky, k), equator = Color.Lerp(a.equator, b.equator, k), ground = Color.Lerp(a.ground, b.ground, k),
+        };
+
+        CamPose CaptureCamera() => cam ? new CamPose { pos = cam.transform.position, rot = cam.transform.rotation, size = cam.orthographicSize } : default;
+
+        void ApplyCamera(CamPose p)
+        {
+            if (!cam) return;
+            cam.transform.SetPositionAndRotation(p.pos, p.rot);
+            cam.orthographicSize = p.size;
+            float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
+            if (backdrop) backdrop.localScale = new Vector3(p.size * 2f * aspect * BackdropOverscan, p.size * 2f * BackdropOverscan, 1f);
+        }
+
+        static CamPose LerpCamera(CamPose a, CamPose b, float k) => new CamPose
+        {
+            pos = Vector3.Lerp(a.pos, b.pos, k), rot = Quaternion.Slerp(a.rot, b.rot, k), size = Mathf.Lerp(a.size, b.size, k),
+        };
+
+        /// <summary>Calls step(k) every frame with k eased 0 → 1 over the duration.</summary>
+        static IEnumerator Blend(float duration, System.Action<float> step)
+        {
+            for (float t = 0f; t < duration;)
+            {
+                t += Time.deltaTime;
+                step(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / duration)));
+                yield return null;
+            }
+        }
+
+        void SetupLevel(int index)
+        {
             SfxPlayer.EngineStop();
             SfxPlayer.LaunchStop();
             index = Mathf.Clamp(index, 0, LevelLibrary.Levels.Length - 1);
@@ -129,8 +272,10 @@ namespace RoadPuzzle
             timeLeft = def.TimeLimit;
 
             ApplyTheme(FindTheme(def.theme));
+            view.SetLevelSeed(index + 1);
             view.Build(Board);
             SpawnCar();
+            ResetView();
             FitCamera();
             ui.HideOverlays();
             ui.SetToolbarVisible(true);
@@ -141,7 +286,6 @@ namespace RoadPuzzle
             activeTool = toolOrder.Count > 0 ? toolOrder[0] : (ToolType?)null;
             ClearPicks();
             RefreshUI();
-            if (!loading) { SfxPlayer.Play(Sfx.LevelStart); ShowIntroIfNeeded(); }
         }
 
         void ShowIntroIfNeeded()
@@ -159,7 +303,7 @@ namespace RoadPuzzle
 
         void TickTimer()
         {
-            if (Board == null || won || timeUp || loading || ui.AnyOverlayOpen) return;
+            if (Board == null || won || timeUp || loading || transitioning || ui.AnyOverlayOpen) return;
             timeLeft -= Time.deltaTime;
             ui.SetTimer(timeLeft);
             if (timeLeft <= 0f) TimeUp();
@@ -209,11 +353,21 @@ namespace RoadPuzzle
             RefreshUI();
         }
 
+        /// <summary>Puts a lifted tile back without using the tool (the ✕ next to the step hint).</summary>
+        public void CancelPick()
+        {
+            if (busy || !firstPick.HasValue) return;
+            SfxPlayer.Play(Sfx.UIButton);
+            ClearPicks();
+            RefreshUI();
+        }
+
         void ClearPicks(bool dropLifted = true)
         {
             if (dropLifted && firstPick.HasValue && view.IsLifted(firstPick.Value)) StartCoroutine(view.Drop(firstPick.Value));
             firstPick = null; pushCell = null;
             view.ClearMarkers();
+            view.ShowHover(null, null, true);
             view.SetHighlight(0, null);
             view.SetHighlight(1, null);
             ui.HidePushArrows();
@@ -234,24 +388,46 @@ namespace RoadPuzzle
             }
         }
 
+        static int StepCount(ToolType t) => t == ToolType.Push || t == ToolType.Swap || t == ToolType.Copy ? 2 : 1;
+
         void RefreshUI()
         {
             ui.RefreshTools(toolsLeft, activeTool);
-            if (!activeTool.HasValue) { ui.SetHint(FirstAvailableTool().HasValue ? "Pick a tool" : "Out of tools – Undo or Restart"); return; }
+            if (!activeTool.HasValue)
+            {
+                ui.SetStep(null, 0, 0, FirstAvailableTool().HasValue ? "Pick a tool" : "Out of tools – Undo or Restart", false);
+                return;
+            }
             var t = activeTool.Value;
+            view.SetAccent(ToolInfo.Color(t));
             string step;
             if (firstPick.HasValue)
                 step = t == ToolType.Swap ? "Tap a marked tile to swap with"
                      : t == ToolType.Copy ? "Tap a marked tile to paste the copy"
                      : "Tap an arrow (or swipe) to push";
             else
-                step = t == ToolType.Rotate ? "Tap a tile to lift & rotate it"
+                step = t == ToolType.Rotate ? "Tap a road tile to turn it"
                      : t == ToolType.Destroy ? "Tap a tile to blow it up"
                      : t == ToolType.Raise ? "Tap a tile to raise it"
                      : t == ToolType.Lower ? "Tap a tile to lower it"
+                     : t == ToolType.Copy ? "Tap the tile to copy"
                      : "Tap a tile to lift it up";
-            var col = ColorUtility.ToHtmlStringRGB(Color.Lerp(ToolInfo.Color(t), Color.white, 0.3f));
-            ui.SetHint($"<color=#{col}>{ToolInfo.Name(t)}</color>   {step}");
+            ui.SetStep(t, firstPick.HasValue ? 2 : 1, StepCount(t), step, firstPick.HasValue);
+        }
+
+        /// <summary>Touch-down feedback on the cell under the finger, before the tap is committed.</summary>
+        void PreviewCell(Vector2Int? cell)
+        {
+            if (!cell.HasValue || !activeTool.HasValue) { view.ShowHover(null, null, true); return; }
+            var t = activeTool.Value; var p = cell.Value;
+            if (firstPick.HasValue)
+            {
+                // step 2: valid targets already carry a marker; only flag a miss
+                bool ok = p == firstPick.Value || view.HasMarker(p);
+                view.ShowHover(ok ? (Vector2Int?)null : p, null, false);
+                return;
+            }
+            view.ShowHover(p, ToolSprite(t), Board.CanPick(t, p, false));
         }
 
         void OnTapCell(Vector2Int? cell)
@@ -298,7 +474,7 @@ namespace RoadPuzzle
             firstPick = p;
             if (tool == ToolType.Push) pushCell = p;
             SfxPlayer.Play(Sfx.TileSelect);
-            StartCoroutine(view.Lift(p, tool == ToolType.Push ? 0.3f : BoardView.LiftHeight));
+            StartCoroutine(view.Lift(p));
             var specs = new List<BoardView.MarkerSpec>();
             if (tool == ToolType.Push)
             {
@@ -313,7 +489,7 @@ namespace RoadPuzzle
                     for (int y = 0; y < Board.H; y++)
                     {
                         var q = new Vector2Int(x, y);
-                        if (q != p && Board.CanPick(tool, q, true)) specs.Add(new BoardView.MarkerSpec(q, icon, cameraEuler.y));
+                        if (q != p && Board.CanPick(tool, q, true)) specs.Add(new BoardView.MarkerSpec(q, icon));
                     }
             }
             view.ShowMarkers(specs);
@@ -450,7 +626,7 @@ namespace RoadPuzzle
             busy = true; won = true;
             ClearPicks();
             ui.SetToolbarVisible(false);
-            ui.SetHint("The road is fixed!");
+            ui.SetStep(null, 0, 0, "The road is fixed!", false);
             yield return new WaitForSeconds(0.3f);
 
             if (car)
@@ -483,12 +659,19 @@ namespace RoadPuzzle
                 // celebratory launch ... and boom
                 SfxPlayer.EngineRpm(4200f, 0.6f);            // light happy rev as it takes off
                 var start = car.transform.localPosition;
-                float k = 0f;
+                float k = 0f, nextTrail = 0f;
                 while (k < 1f)
                 {
                     k += Time.deltaTime / 0.9f;
                     car.transform.localPosition = start + Vector3.up * (k * k * 4f);
                     car.transform.Rotate(new Vector3(520f, 260f, 90f) * Time.deltaTime, Space.Self);
+                    // sparkle trail behind the flying car, like the original
+                    if (Time.time >= nextTrail)
+                    {
+                        nextTrail = Time.time + 0.035f;
+                        var jitter = Random.insideUnitSphere * 0.12f;
+                        view.SpawnPoof(car.transform.localPosition + jitter, Random.value < 0.7f ? Color.white : new Color(1f, 0.85f, 0.4f), 0.22f + Random.value * 0.12f);
+                    }
                     yield return null;
                 }
                 Explode(car.transform.position);
@@ -498,7 +681,7 @@ namespace RoadPuzzle
             yield return new WaitForSeconds(1.1f);
             bool last = LevelIndex >= LevelLibrary.Levels.Length - 1;
             SfxPlayer.Play(last ? Sfx.AllComplete : Sfx.Win);
-            ui.ShowWin(last, () => LoadLevel(last ? 0 : LevelIndex + 1));
+            ui.ShowWin(last, () => GoToLevel(last ? 0 : LevelIndex + 1));
         }
 
         void Explode(Vector3 worldPos)
@@ -506,8 +689,13 @@ namespace RoadPuzzle
             SfxPlayer.LaunchStop();
             SfxPlayer.EngineStop();
             SfxPlayer.Play(Sfx.CarExplode);
-            view.SpawnPoof(view.transform.InverseTransformPoint(worldPos), new Color(1f, 0.55f, 0.15f), 1.6f);
-            view.SpawnPoof(view.transform.InverseTransformPoint(worldPos), new Color(1f, 0.9f, 0.3f), 1.0f);
+            var local = view.transform.InverseTransformPoint(worldPos);
+            view.SpawnPoof(local, new Color(1f, 1f, 0.9f), 2.6f);                     // bright flash
+            view.SpawnPoof(local, new Color(1f, 0.55f, 0.15f), 1.6f);
+            view.SpawnPoof(local, new Color(1f, 0.9f, 0.3f), 1.0f);
+            view.SpawnRing(local, new Color(1f, 0.85f, 0.5f, 0.9f), 5f, 0.5f);       // shockwave
+            for (int i = 0; i < 8; i++)                                                // sparks
+                view.SpawnPoof(local + Random.onUnitSphere * 0.8f, new Color(1f, 0.8f, 0.3f), 0.3f);
             if (tileSet.debris == null) return;
             for (int i = 0; i < 9 && tileSet.debris.Length > 0; i++)
             {
@@ -527,12 +715,93 @@ namespace RoadPuzzle
             PlayerPrefs.Save();
         }
 
+        // ------------------------------------------------------------ view rotation (yaw only; the camera keeps its pitch)
+        float viewYaw, targetYaw, yawVel;
+        bool spinning, twisting;
+        float lastSpinX, lastTwist;
+
+        /// <summary>Degrees of yaw for a drag across the full screen width.</summary>
+        const float SpinPerScreen = 270f;
+
+        /// <summary>Nearest diagonal view (45° + k·90°), the angle the levels are designed for.</summary>
+        float SnapYaw(float yaw) => Mathf.Round((yaw - cameraEuler.y) / 90f) * 90f + cameraEuler.y;
+
+        /// <summary>Turns the map a quarter turn: +1 clockwise, -1 counter-clockwise (as seen on screen).</summary>
+        public void RotateView(int dir)
+        {
+            if (ui.AnyOverlayOpen || loading) return;
+            SfxPlayer.Play(Sfx.UIButton);
+            targetYaw = SnapYaw(targetYaw) - dir * 90f;
+        }
+
+        void ResetView()
+        {
+            viewYaw = targetYaw = cameraEuler.y;
+            yawVel = 0f; spinning = twisting = false;
+        }
+
+        void EaseViewYaw()
+        {
+            if (spinning || Mathf.Approximately(viewYaw, targetYaw)) return;
+            viewYaw = Mathf.SmoothDampAngle(viewYaw, targetYaw, ref yawVel, 0.12f);
+            if (Mathf.Abs(Mathf.DeltaAngle(viewYaw, targetYaw)) < 0.05f) { viewYaw = targetYaw; yawVel = 0f; }
+            FitCamera();
+        }
+
+        void EndSpin()
+        {
+            spinning = twisting = false;
+            targetYaw = SnapYaw(viewYaw);
+        }
+
+        void Spin(float degrees)
+        {
+            viewYaw += degrees;
+            targetYaw = viewYaw;
+            FitCamera();
+        }
+
+        /// <summary>Two-finger twist rotates the map. Returns true while it owns the input.</summary>
+        bool HandleTwist()
+        {
+            if (Input.touchCount >= 2)
+            {
+                var a = Input.GetTouch(0).position; var b = Input.GetTouch(1).position;
+                float ang = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+                if (!twisting)
+                {
+                    twisting = spinning = true; tracking = false;
+                    view.ShowHover(null, null, true);
+                }
+                else Spin(Mathf.DeltaAngle(lastTwist, ang));   // fingers turn counter-clockwise → map follows
+                lastTwist = ang;
+                return true;
+            }
+            if (twisting) { EndSpin(); return true; }
+            return false;
+        }
+
         // ------------------------------------------------------------ input
         void Update()
         {
             if (Screen.width != lastW || Screen.height != lastH) { FitCamera(); }
             TickTimer();
-            if (busy || Board == null || ui.AnyOverlayOpen) { tracking = false; return; }
+            EaseViewYaw();
+            if (Board == null || ui.AnyOverlayOpen || loading) { tracking = false; if (spinning) EndSpin(); return; }
+            if (HandleTwist()) return;
+
+            // dragging (anywhere but a Push swipe) spins the map, also while a tool animation plays
+            if (spinning)
+            {
+                if (Input.GetMouseButton(0))
+                {
+                    Spin((Input.mousePosition.x - lastSpinX) * SpinPerScreen / Mathf.Max(1, Screen.width));
+                    lastSpinX = Input.mousePosition.x;
+                }
+                else { EndSpin(); tracking = false; }
+                return;
+            }
+            if (busy) { tracking = false; return; }
 
             if (Input.GetMouseButtonDown(0))
             {
@@ -540,6 +809,7 @@ namespace RoadPuzzle
                 tracking = true;
                 downPos = Input.mousePosition;
                 downCell = RaycastCell(downPos);
+                PreviewCell(downCell);
             }
             if (!tracking) return;
 
@@ -551,12 +821,23 @@ namespace RoadPuzzle
                 && Board.CanPick(ToolType.Push, downCell.Value, false))
             {
                 tracking = false;
+                view.ShowHover(null, null, true);
                 DoPush(downCell.Value, ScreenToGridDir(downCell.Value, delta));
+                return;
+            }
+            // any other drag turns into a spin
+            if (Input.GetMouseButton(0) && delta.magnitude > swipeMin)
+            {
+                tracking = false;
+                spinning = true;
+                lastSpinX = Input.mousePosition.x;
+                view.ShowHover(null, null, true);
                 return;
             }
             if (Input.GetMouseButtonUp(0))
             {
                 tracking = false;
+                view.ShowHover(null, null, true);
                 if (delta.magnitude < swipeMin) OnTapCell(downCell);
             }
         }
@@ -637,6 +918,8 @@ namespace RoadPuzzle
         // ------------------------------------------------------------ themes
         Transform backdrop;
         Mesh backdropMesh;
+        Material backdropMat;
+        const float BackdropOverscan = 1.2f;
 
         MapTheme FindTheme(string name)
         {
@@ -654,27 +937,36 @@ namespace RoadPuzzle
             go.transform.SetParent(cam.transform, false);
             backdropMesh = new Mesh { name = "Backdrop" };
             backdropMesh.SetVertices(new List<Vector3> { new Vector3(-0.5f, -0.5f, 0), new Vector3(-0.5f, 0.5f, 0), new Vector3(0.5f, 0.5f, 0), new Vector3(0.5f, -0.5f, 0) });
+            backdropMesh.SetUVs(0, new List<Vector2> { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) });
             backdropMesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
             go.GetComponent<MeshFilter>().sharedMesh = backdropMesh;
             var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = new Material(Shader.Find("RoadPuzzle/Backdrop"));
+            backdropMat = new Material(Shader.Find("RoadPuzzle/Backdrop"));
+            mr.sharedMaterial = backdropMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             backdrop = go.transform;
+        }
+
+        Color bgBottom, bgTop;
+
+        void SetBackdrop(Color bottom, Color top)
+        {
+            bgBottom = bottom; bgTop = top;
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            if (backdropMesh)
+            {
+                Color b = linear ? bottom.linear : bottom, tp = linear ? top.linear : top;
+                backdropMesh.SetColors(new List<Color> { b, tp, tp, b });
+            }
+            if (cam) cam.backgroundColor = bottom;
         }
 
         void ApplyTheme(MapTheme t)
         {
             view.SetTheme(t);
             if (!t) return;
-            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
-            if (backdropMesh)
-            {
-                Color bottom = linear ? t.backgroundBottom.linear : t.backgroundBottom;
-                Color top = linear ? t.backgroundTop.linear : t.backgroundTop;
-                backdropMesh.SetColors(new List<Color> { bottom, top, top, bottom });
-            }
-            if (cam) cam.backgroundColor = t.backgroundBottom;
+            SetBackdrop(t.backgroundBottom, t.backgroundTop);
             var sun = RenderSettings.sun ? RenderSettings.sun : FindAnyObjectByType<Light>();
             if (sun) { sun.color = t.sunColor; sun.intensity = t.sunIntensity; sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.6f; }
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -689,7 +981,7 @@ namespace RoadPuzzle
             lastW = Screen.width; lastH = Screen.height;
             if (!cam || Board == null) return;
             cam.orthographic = true;
-            cam.transform.rotation = Quaternion.Euler(cameraEuler);
+            cam.transform.rotation = Quaternion.Euler(cameraEuler.x, viewYaw, cameraEuler.z);
             var b = view.GetBounds();
             var center = b.center;
             var inv = Quaternion.Inverse(cam.transform.rotation);
@@ -714,7 +1006,16 @@ namespace RoadPuzzle
             {
                 backdrop.localPosition = new Vector3(0f, 0f, 110f);
                 backdrop.localRotation = Quaternion.identity;
-                backdrop.localScale = new Vector3(size * 2f * aspect * 1.2f, size * 2f * 1.2f, 1f);
+                backdrop.localScale = new Vector3(size * 2f * aspect * BackdropOverscan, size * 2f * BackdropOverscan, 1f);
+            }
+            if (backdropMat)
+            {
+                // spotlight centred on the board (viewport (0.5, vy)), sized to the map; radii are in backdrop-height units
+                float spotY = (vy - 0.5f) / BackdropOverscan + 0.5f;
+                float mapR = Mathf.Max(ex / (2f * size), ey / (2f * size)) / BackdropOverscan;
+                backdropMat.SetVector("_Spot", new Vector4(0.5f, spotY, aspect, 0f));
+                backdropMat.SetVector("_SpotRadius", new Vector4(mapR * 0.7f, mapR * 1.6f, 0f, 0f));
+                backdropMat.SetFloat("_SpotDark", 0.32f);
             }
         }
     }

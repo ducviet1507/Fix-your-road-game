@@ -8,9 +8,44 @@ namespace RoadPuzzle
         public ToolCount(ToolType tool, int count) { this.tool = tool; this.count = count; }
     }
 
+    public enum Difficulty { Easy, Normal, Hard, Expert, Master }
+
+    public static class DifficultyInfo
+    {
+        public static string Name(Difficulty d) => d.ToString().ToUpper();
+
+        public static UnityEngine.Color Color(Difficulty d)
+        {
+            switch (d)
+            {
+                case Difficulty.Easy: return new UnityEngine.Color32(76, 196, 104, 255);
+                case Difficulty.Normal: return new UnityEngine.Color32(84, 160, 255, 255);
+                case Difficulty.Hard: return new UnityEngine.Color32(255, 159, 67, 255);
+                case Difficulty.Expert: return new UnityEngine.Color32(238, 82, 83, 255);
+                default: return new UnityEngine.Color32(165, 94, 234, 255);
+            }
+        }
+
+        /// <summary>Default countdown (seconds) when a level does not set its own.</summary>
+        public static int DefaultTime(Difficulty d)
+        {
+            switch (d)
+            {
+                case Difficulty.Easy: return 90;
+                case Difficulty.Normal: return 120;
+                case Difficulty.Hard: return 150;
+                case Difficulty.Expert: return 180;
+                default: return 240;
+            }
+        }
+    }
+
     public class LevelDef
     {
         public string title;
+        public Difficulty difficulty = Difficulty.Normal;
+        public int timeLimit;            // seconds; 0 = default for the difficulty
+        public int TimeLimit => timeLimit > 0 ? timeLimit : DifficultyInfo.DefaultTime(difficulty);
         public string theme = "Meadow"; // MapTheme.displayName
         public string[] rows;            // see Board.Parse for the cell format
         public ToolCount[] tools;        // one-use tool cards available in this level
@@ -24,16 +59,33 @@ namespace RoadPuzzle
     ///   flags: A = start, B = goal, L = locked (boulder)
     /// Rows go from the top (north) of the map to the bottom.
     /// </summary>
-    public static class LevelLibrary
+    public static partial class LevelLibrary
     {
         static ToolCount T(ToolType t, int n) => new ToolCount(t, n);
 
-        public static readonly LevelDef[] Levels =
+        static LevelDef[] all;
+
+        /// <summary>All levels: the hand-made ones followed by the generated ones (GeneratedLevels.cs).</summary>
+        public static LevelDef[] Levels
+        {
+            get
+            {
+                if (all == null)
+                {
+                    var list = new System.Collections.Generic.List<LevelDef>(Handmade);
+                    if (Generated != null) list.AddRange(Generated);
+                    all = list.ToArray();
+                }
+                return all;
+            }
+        }
+
+        static readonly LevelDef[] Handmade =
         {
             // ---------------------------------------------------------------- World 1: Meadow
             new LevelDef
             {
-                title = "Turn It", theme = "Meadow",
+                difficulty = Difficulty.Easy, title = "Turn It", theme = "Meadow",
                 newTools = new[] { ToolType.Rotate },
                 tools = new[] { T(ToolType.Rotate, 2) },
                 rows = new[]
@@ -45,7 +97,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Push It", theme = "Meadow",
+                difficulty = Difficulty.Easy, title = "Push It", theme = "Meadow",
                 newTools = new[] { ToolType.Push },
                 tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1) },
                 rows = new[]
@@ -58,7 +110,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Swap Meet", theme = "Meadow",
+                difficulty = Difficulty.Easy, title = "Swap Meet", theme = "Meadow",
                 newTools = new[] { ToolType.Swap },
                 tools = new[] { T(ToolType.Swap, 2) },
                 rows = new[]
@@ -70,7 +122,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Copy & Boom", theme = "Meadow",
+                difficulty = Difficulty.Normal, title = "Copy & Boom", theme = "Meadow",
                 newTools = new[] { ToolType.Copy, ToolType.Destroy },
                 tools = new[] { T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Copy, 1) },
                 rows = new[]
@@ -83,7 +135,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Up We Go", theme = "Meadow",
+                difficulty = Difficulty.Normal, title = "Up We Go", theme = "Meadow",
                 newTools = new[] { ToolType.Raise, ToolType.Lower },
                 tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Raise, 1), T(ToolType.Lower, 1) },
                 rows = new[]
@@ -97,7 +149,7 @@ namespace RoadPuzzle
             // ---------------------------------------------------------------- World 2: Winter
             new LevelDef
             {
-                title = "First Snow", theme = "Winter",
+                difficulty = Difficulty.Easy, title = "First Snow", theme = "Winter",
                 tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Swap, 1) },
                 rows = new[]
                 {
@@ -110,7 +162,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Frozen Lake", theme = "Winter",
+                difficulty = Difficulty.Normal, title = "Frozen Lake", theme = "Winter",
                 tools = new[] { T(ToolType.Push, 2), T(ToolType.Rotate, 1) },
                 rows = new[]
                 {
@@ -124,7 +176,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Snow Ramp", theme = "Winter",
+                difficulty = Difficulty.Normal, title = "Snow Ramp", theme = "Winter",
                 tools = new[] { T(ToolType.Raise, 1), T(ToolType.Lower, 1), T(ToolType.Swap, 1) },
                 rows = new[]
                 {
@@ -138,7 +190,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Copy the Cold", theme = "Winter",
+                difficulty = Difficulty.Hard, title = "Copy the Cold", theme = "Winter",
                 tools = new[] { T(ToolType.Copy, 2), T(ToolType.Rotate, 2) },
                 rows = new[]
                 {
@@ -151,7 +203,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Blizzard", theme = "Winter",
+                difficulty = Difficulty.Hard, title = "Blizzard", theme = "Winter",
                 tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1), T(ToolType.Raise, 1), T(ToolType.Swap, 1) },
                 rows = new[]
                 {
@@ -167,7 +219,7 @@ namespace RoadPuzzle
             // ---------------------------------------------------------------- World 3: Desert
             new LevelDef
             {
-                title = "Dune Road", theme = "Desert",
+                difficulty = Difficulty.Normal, title = "Dune Road", theme = "Desert",
                 tools = new[] { T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Rotate, 1) },
                 rows = new[]
                 {
@@ -181,7 +233,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Mirage", theme = "Desert",
+                difficulty = Difficulty.Hard, title = "Mirage", theme = "Desert",
                 tools = new[] { T(ToolType.Copy, 1), T(ToolType.Swap, 1), T(ToolType.Lower, 1), T(ToolType.Rotate, 1) },
                 rows = new[]
                 {
@@ -195,7 +247,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Oasis Run", theme = "Desert",
+                difficulty = Difficulty.Hard, title = "Oasis Run", theme = "Desert",
                 tools = new[] { T(ToolType.Push, 2), T(ToolType.Copy, 1), T(ToolType.Lower, 1) },
                 rows = new[]
                 {
@@ -212,7 +264,7 @@ namespace RoadPuzzle
             // ---------------------------------------------------------------- World 4: Autumn
             new LevelDef
             {
-                title = "Falling Leaves", theme = "Autumn",
+                difficulty = Difficulty.Hard, title = "Falling Leaves", theme = "Autumn",
                 tools = new[] { T(ToolType.Swap, 2), T(ToolType.Destroy, 1), T(ToolType.Push, 1) },
                 rows = new[]
                 {
@@ -226,7 +278,7 @@ namespace RoadPuzzle
             },
             new LevelDef
             {
-                title = "Grand Tour", theme = "Autumn",
+                difficulty = Difficulty.Expert, title = "Grand Tour", theme = "Autumn",
                 tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Copy, 1), T(ToolType.Raise, 1) },
                 rows = new[]
                 {

@@ -37,7 +37,9 @@ namespace RoadPuzzle
         ToolType? activeTool;
         Vector2Int? firstPick;
         Vector2Int? pushCell;
-        bool busy, won;
+        bool busy, won, timeUp;
+        float timeLeft;
+        bool loading;
 
         struct Snapshot { public Board board; public Dictionary<ToolType, int> tools; }
         readonly Stack<Snapshot> undo = new Stack<Snapshot>();
@@ -78,8 +80,30 @@ namespace RoadPuzzle
 
         void Start()
         {
+            loading = true;
+            ui.ShowLoading();
+            var levels = LevelLibrary.Levels;          // builds the level table
             int lvl = startLevel >= 0 ? startLevel : PlayerPrefs.GetInt(KeyCurrent, 0);
-            LoadLevel(Mathf.Clamp(lvl, 0, Mathf.Min(UnlockedCount, LevelLibrary.Levels.Length) - 1));
+            LoadLevel(Mathf.Clamp(lvl, 0, Mathf.Min(UnlockedCount, levels.Length) - 1));
+            StartCoroutine(LoadingSplash());
+        }
+
+        IEnumerator LoadingSplash()
+        {
+            float t0 = Time.unscaledTime;
+            const float minTime = 1.8f;               // short branded splash, bar fills smoothly
+            while (Time.unscaledTime - t0 < minTime)
+            {
+                float k = (Time.unscaledTime - t0) / minTime;
+                ui.SetLoadingProgress(1f - (1f - k) * (1f - k));
+                yield return null;
+            }
+            ui.SetLoadingProgress(1f);
+            yield return new WaitForSecondsRealtime(0.15f);
+            loading = false;
+            yield return ui.HideLoading();
+            SfxPlayer.Play(Sfx.LevelStart);
+            ShowIntroIfNeeded();
         }
 
         // ------------------------------------------------------------ levels
@@ -101,7 +125,8 @@ namespace RoadPuzzle
                 toolsLeft[tc.tool] += tc.count;
             }
             undo.Clear();
-            busy = won = false;
+            busy = won = timeUp = false;
+            timeLeft = def.TimeLimit;
 
             ApplyTheme(FindTheme(def.theme));
             view.Build(Board);
@@ -110,14 +135,20 @@ namespace RoadPuzzle
             ui.HideOverlays();
             ui.SetToolbarVisible(true);
             ui.SetLevel(index, LevelLibrary.Levels.Length, def.title);
+            ui.SetDifficulty(def.difficulty);
+            ui.SetTimer(timeLeft);
             ui.BuildTools(toolOrder);
             activeTool = toolOrder.Count > 0 ? toolOrder[0] : (ToolType?)null;
             ClearPicks();
             RefreshUI();
-            SfxPlayer.Play(Sfx.LevelStart);
+            if (!loading) { SfxPlayer.Play(Sfx.LevelStart); ShowIntroIfNeeded(); }
+        }
 
+        void ShowIntroIfNeeded()
+        {
             // first time a level introduces tools: show the popup
-            string seenKey = "RP_SeenIntro_" + index;
+            var def = LevelLibrary.Levels[LevelIndex];
+            string seenKey = "RP_SeenIntro_" + LevelIndex;
             if (def.newTools != null && def.newTools.Length > 0 && PlayerPrefs.GetInt(seenKey, 0) == 0)
             {
                 PlayerPrefs.SetInt(seenKey, 1);
@@ -126,7 +157,25 @@ namespace RoadPuzzle
             }
         }
 
-        public void Restart() { if (!busy || won) { SfxPlayer.Play(Sfx.Restart); LoadLevel(LevelIndex); } }
+        void TickTimer()
+        {
+            if (Board == null || won || timeUp || loading || ui.AnyOverlayOpen) return;
+            timeLeft -= Time.deltaTime;
+            ui.SetTimer(timeLeft);
+            if (timeLeft <= 0f) TimeUp();
+        }
+
+        void TimeUp()
+        {
+            timeUp = true; busy = true; timeLeft = 0f;
+            ui.SetTimer(0f);
+            ClearPicks();
+            SfxPlayer.Play(Sfx.OutOfTools);
+            Haptics.Warning();
+            ui.ShowTimeUp(() => LoadLevel(LevelIndex));
+        }
+
+        public void Restart() { if (!busy || won || timeUp) { SfxPlayer.Play(Sfx.Restart); LoadLevel(LevelIndex); } }
 
         public void Undo()
         {
@@ -482,6 +531,7 @@ namespace RoadPuzzle
         void Update()
         {
             if (Screen.width != lastW || Screen.height != lastH) { FitCamera(); }
+            TickTimer();
             if (busy || Board == null || ui.AnyOverlayOpen) { tracking = false; return; }
 
             if (Input.GetMouseButtonDown(0))

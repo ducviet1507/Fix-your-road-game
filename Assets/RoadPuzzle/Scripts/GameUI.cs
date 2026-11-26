@@ -37,7 +37,14 @@ namespace RoadPuzzle
         readonly RectTransform[] arrows = new RectTransform[4];
         readonly RectTransform[] arrowIcons = new RectTransform[4];
 
-        GameObject winPanel, newToolPanel, levelPanel, settingsPanel;
+        GameObject winPanel, newToolPanel, levelPanel, settingsPanel, timeUpPanel, loadingPanel;
+        Text timerText, diffText, loadingTip;
+        Image diffPill, timerPill;
+        RectTransform levelContent, loadingFill;
+        ScrollRect levelScroll;
+        CanvasGroup loadingGroup;
+        Button timeUpButton;
+        bool lowTime;
         Action refreshSettings;
         Text winTitle, winSub, winButtonText, newToolTitle;
         Button winButton, newToolButton;
@@ -91,6 +98,8 @@ namespace RoadPuzzle
             BuildNewToolPanel();
             BuildLevelPanel();
             BuildSettingsPanel();
+            BuildTimeUpPanel();
+            BuildLoadingPanel();
         }
 
         void Update()
@@ -138,6 +147,22 @@ namespace RoadPuzzle
             Stretch(levelTitle.rectTransform);
             levelTitle.rectTransform.offsetMin = new Vector2(96, 2); levelTitle.rectTransform.offsetMax = new Vector2(-12, -46);
             levelTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            // status row: difficulty pill + countdown
+            var status = Rect("StatusRow", safe);
+            status.anchorMin = status.anchorMax = new Vector2(0.5f, 1); status.pivot = new Vector2(0.5f, 1);
+            status.anchoredPosition = new Vector2(0, top - size - 18); status.sizeDelta = new Vector2(420, 60);
+            var sl = status.gameObject.AddComponent<HorizontalLayoutGroup>();
+            sl.spacing = 14; sl.childAlignment = TextAnchor.MiddleCenter;
+            sl.childControlWidth = sl.childControlHeight = false; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
+            diffPill = Img("Difficulty", status, rounded, DifficultyInfo.Color(Difficulty.Normal));
+            diffPill.rectTransform.sizeDelta = new Vector2(190, 58); diffPill.raycastTarget = false;
+            diffText = Label("T", diffPill.transform, "NORMAL", 30, Color.white, TextAnchor.MiddleCenter);
+            Stretch(diffText.rectTransform); AddShadow(diffText);
+            timerPill = Img("Timer", status, rounded, new Color(0.05f, 0.07f, 0.12f, 0.72f));
+            timerPill.rectTransform.sizeDelta = new Vector2(190, 58); timerPill.raycastTarget = false;
+            timerText = Label("T", timerPill.transform, "2:00", 36, Color.white, TextAnchor.MiddleCenter);
+            Stretch(timerText.rectTransform);
         }
 
         // ------------------------------------------------------------ bottom bar (like the original)
@@ -231,6 +256,58 @@ namespace RoadPuzzle
             levelNumber.text = (index + 1).ToString();
             levelSmall.text = $"LEVEL {index + 1} OF {total}";
             levelTitle.text = title;
+        }
+
+        public void SetDifficulty(Difficulty d)
+        {
+            diffPill.color = DifficultyInfo.Color(d);
+            diffText.text = DifficultyInfo.Name(d);
+        }
+
+        public void SetTimer(float seconds)
+        {
+            int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
+            timerText.text = $"{s / 60}:{s % 60:00}";
+            lowTime = s <= 15;
+            timerPill.color = lowTime ? new Color(0.86f, 0.22f, 0.25f, 0.92f) : new Color(0.05f, 0.07f, 0.12f, 0.72f);
+            float pulse = lowTime ? 1f + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)) * 0.08f : 1f;
+            timerPill.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
+        }
+
+        public void ShowTimeUp(Action onRetry)
+        {
+            timeUpButton.onClick.RemoveAllListeners();
+            timeUpButton.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); timeUpPanel.SetActive(false); onRetry(); });
+            timeUpPanel.SetActive(true);
+            timeUpPanel.transform.SetAsLastSibling();
+        }
+
+        public bool IsLoading => loadingPanel && loadingPanel.activeSelf;
+
+        public void ShowLoading()
+        {
+            loadingPanel.SetActive(true);
+            loadingGroup.alpha = 1f;
+            loadingPanel.transform.SetAsLastSibling();
+            SetLoadingProgress(0f);
+        }
+
+        public void SetLoadingProgress(float p)
+        {
+            loadingFill.anchorMax = new Vector2(Mathf.Clamp01(p), 1f);
+            loadingPanel.transform.SetAsLastSibling();
+        }
+
+        public System.Collections.IEnumerator HideLoading()
+        {
+            float k = 0f;
+            while (k < 1f)
+            {
+                k += Time.unscaledDeltaTime / 0.45f;
+                loadingGroup.alpha = 1f - Mathf.Clamp01(k);
+                yield return null;
+            }
+            loadingPanel.SetActive(false);
         }
 
         public void SetHint(string text)
@@ -357,7 +434,7 @@ namespace RoadPuzzle
 
         public void HideOverlays()
         {
-            winPanel.SetActive(false); newToolPanel.SetActive(false); levelPanel.SetActive(false); settingsPanel.SetActive(false);
+            winPanel.SetActive(false); newToolPanel.SetActive(false); levelPanel.SetActive(false); settingsPanel.SetActive(false); timeUpPanel.SetActive(false);
         }
 
         public void ShowNewTools(ToolType[] tools, Action onClose)
@@ -414,15 +491,22 @@ namespace RoadPuzzle
                     Stretch(t.rectTransform); AddShadow(t);
                 }
                 else Icon(face, skin.iconLocked, 62, new Color(1, 1, 1, 0.9f));
+                var strip = Img("Diff", face, rounded, open ? DifficultyInfo.Color(LevelLibrary.Levels[i].difficulty) : new Color(1, 1, 1, 0.25f));
+                strip.type = Image.Type.Simple; strip.raycastTarget = false;
+                Anchor(strip.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(70, 10));
                 var btn = b.gameObject.AddComponent<Button>();
                 btn.transition = Selectable.Transition.None; btn.targetGraphic = faceImg; btn.interactable = open;
                 btn.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); levelPanel.SetActive(false); gm.LoadLevel(idx); });
             }
             levelPanel.SetActive(true);
             levelPanel.transform.SetAsLastSibling();
+            // scroll so the current level is visible
+            Canvas.ForceUpdateCanvases();
+            int rowIdx = gm.LevelIndex / 5, rowsTotal = Mathf.CeilToInt(total / 5f);
+            levelScroll.verticalNormalizedPosition = rowsTotal <= 1 ? 1f : 1f - Mathf.Clamp01((rowIdx - 1) / (float)Mathf.Max(1, rowsTotal - 4));
         }
 
-        public bool AnyOverlayOpen => winPanel.activeSelf || newToolPanel.activeSelf || levelPanel.activeSelf || settingsPanel.activeSelf;
+        public bool AnyOverlayOpen => winPanel.activeSelf || newToolPanel.activeSelf || levelPanel.activeSelf || settingsPanel.activeSelf || timeUpPanel.activeSelf || IsLoading;
 
         // ------------------------------------------------------------ overlays
         RectTransform Dim(string name)
@@ -484,19 +568,106 @@ namespace RoadPuzzle
         void BuildLevelPanel()
         {
             var dim = Dim("LevelPanel");
-            var face = PanelCard(dim, new Vector2(960, 780), skin.primary, out var title);
+            var face = PanelCard(dim, new Vector2(960, 1460), skin.primary, out var title);
             title.text = "LEVELS";
-            levelGrid = Rect("Grid", face);
-            Anchor(levelGrid, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(5 * 134 + 4 * 26, 3 * 134 + 2 * 26));
-            var gl = levelGrid.gameObject.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(134, 134); gl.spacing = new Vector2(26, 26);
+
+            var view = Rect("Viewport", face);
+            Stretch(view); view.offsetMin = new Vector2(30, 30); view.offsetMax = new Vector2(-30, -150);
+            view.gameObject.AddComponent<RectMask2D>();
+            var hit = view.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0.001f);
+
+            levelContent = Rect("Content", view);
+            levelContent.anchorMin = new Vector2(0, 1); levelContent.anchorMax = new Vector2(1, 1); levelContent.pivot = new Vector2(0.5f, 1);
+            levelContent.anchoredPosition = Vector2.zero; levelContent.sizeDelta = new Vector2(0, 0);
+            var gl = levelContent.gameObject.AddComponent<GridLayoutGroup>();
+            gl.cellSize = new Vector2(134, 134); gl.spacing = new Vector2(26, 30);
             gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 5;
-            gl.childAlignment = TextAnchor.MiddleCenter;
+            gl.childAlignment = TextAnchor.UpperCenter; gl.padding = new RectOffset(0, 0, 20, 30);
+            var fit = levelContent.gameObject.AddComponent<ContentSizeFitter>();
+            fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            levelGrid = levelContent;
+
+            levelScroll = view.gameObject.AddComponent<ScrollRect>();
+            levelScroll.content = levelContent; levelScroll.viewport = view;
+            levelScroll.horizontal = false; levelScroll.vertical = true;
+            levelScroll.movementType = ScrollRect.MovementType.Elastic; levelScroll.scrollSensitivity = 40f;
+
             var close = IconButton(face.parent, "Btn_Close", skin.iconClose, 100, () => { SfxPlayer.Play(Sfx.UIButton); levelPanel.SetActive(false); });
             close.anchorMin = close.anchorMax = new Vector2(1, 1);
             close.anchoredPosition = new Vector2(-10, -10);
             levelPanel = dim.gameObject;
             levelPanel.SetActive(false);
+        }
+
+        void BuildTimeUpPanel()
+        {
+            var dim = Dim("TimeUpPanel");
+            var face = PanelCard(dim, new Vector2(900, 600), new Color32(238, 82, 83, 255), out var title);
+            title.text = "TIME'S UP!";
+            var ic = Icon(face, skin.iconRestart, 140, new Color32(238, 82, 83, 255));
+            ic.rectTransform.anchoredPosition = new Vector2(0, 70);
+            var sub = Label("Sub", face, "Out of time – try again!", 38, new Color(0.36f, 0.41f, 0.53f), TextAnchor.MiddleCenter);
+            Anchor(sub.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -50), new Vector2(0, 60));
+            timeUpButton = TextButton(face, "Btn_Retry", "RETRY", skin.iconRestart, new Color32(255, 159, 67, 255), new Vector2(440, 130), out _);
+            Anchor((RectTransform)timeUpButton.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(440, 130));
+            ((RectTransform)timeUpButton.transform).pivot = new Vector2(0.5f, 0);
+            timeUpPanel = dim.gameObject;
+            timeUpPanel.SetActive(false);
+        }
+
+        static readonly string[] Tips =
+        {
+            "Tip: tap a lifted tile again to put it back.",
+            "Tip: undo is free, but the clock keeps ticking!",
+            "Tip: push a tile into water to build a bridge.",
+            "Tip: ramps only connect one level up.",
+            "Tip: a copy keeps the tile's height too.",
+        };
+
+        void BuildLoadingPanel()
+        {
+            var root = Rect("LoadingPanel", CanvasRect);
+            Stretch(root);
+            loadingGroup = root.gameObject.AddComponent<CanvasGroup>();
+            var bg = root.gameObject.AddComponent<Image>();
+            bg.color = new Color32(92, 172, 232, 255);
+            var vig = Img("Vignette", root, vignette, new Color(0f, 0f, 0f, 0.45f)); Stretch(vig.rectTransform); vig.raycastTarget = false;
+
+            // three bouncing tool tiles
+            var tiles = Rect("Tiles", root);
+            Anchor(tiles, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 280), new Vector2(420, 160));
+            var tl = tiles.gameObject.AddComponent<HorizontalLayoutGroup>();
+            tl.spacing = 30; tl.childAlignment = TextAnchor.MiddleCenter; tl.childControlWidth = tl.childControlHeight = false; tl.childForceExpandWidth = tl.childForceExpandHeight = false;
+            var tt = new[] { ToolType.Push, ToolType.Swap, ToolType.Rotate };
+            for (int i = 0; i < tt.Length; i++)
+            {
+                var col = ToolInfo.Color(tt[i]);
+                var holder = Rect("T" + i, tiles); holder.sizeDelta = new Vector2(110, 110);
+                var tile = Chunky(holder, "Tile", new Vector2(110, 110), col, Shade(col), 10, out var tf, out _, false);
+                var icn = Icon(tf, ToolIcon(tt[i]), 60, Color.white);
+                if (tt[i] == ToolType.Rotate) icn.rectTransform.localScale = new Vector3(-1, 1, 1);
+                tile.gameObject.AddComponent<LoadingBounce>().delay = i * 0.18f;
+            }
+
+            var title = Label("Title", root, "FIX YOUR ROAD", 112, Color.white, TextAnchor.MiddleCenter);
+            Anchor(title.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 80), new Vector2(0, 150));
+            var ts = title.gameObject.AddComponent<Shadow>(); ts.effectColor = new Color(0.05f, 0.15f, 0.35f, 0.6f); ts.effectDistance = new Vector2(0, -8);
+            var sub = Label("Sub", root, "a road-fixing puzzle", 40, new Color(1f, 1f, 1f, 0.85f), TextAnchor.MiddleCenter);
+            Anchor(sub.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -10), new Vector2(0, 60));
+
+            var barBg = Img("Bar", root, rounded, new Color(0.05f, 0.12f, 0.25f, 0.45f));
+            Anchor(barBg.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 360), new Vector2(640, 40));
+            var fill = Img("Fill", barBg.transform, rounded, Color.white);
+            loadingFill = fill.rectTransform;
+            loadingFill.anchorMin = Vector2.zero; loadingFill.anchorMax = new Vector2(0f, 1f);
+            loadingFill.offsetMin = new Vector2(6, 6); loadingFill.offsetMax = new Vector2(-6, -6);
+            var loadTxt = Label("Loading", root, "LOADING...", 34, Color.white, TextAnchor.MiddleCenter);
+            Anchor(loadTxt.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 430), new Vector2(0, 50));
+            loadingTip = Label("Tip", root, Tips[UnityEngine.Random.Range(0, Tips.Length)], 32, new Color(1f, 1f, 1f, 0.8f), TextAnchor.MiddleCenter);
+            Anchor(loadingTip.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 270), new Vector2(-120, 80));
+
+            loadingPanel = root.gameObject;
+            loadingPanel.SetActive(false);
         }
 
         // ------------------------------------------------------------ settings
@@ -747,6 +918,21 @@ namespace RoadPuzzle
         {
             face.offsetMin = new Vector2(0, depth);
             face.offsetMax = Vector2.zero;
+        }
+    }
+
+    /// <summary>Hop animation for the loading screen tiles.</summary>
+    public class LoadingBounce : MonoBehaviour
+    {
+        public float delay;
+        Vector2 basePos; bool init;
+        void Update()
+        {
+            var r = (RectTransform)transform;
+            if (!init) { basePos = r.anchoredPosition; init = true; }
+            float t = Mathf.Repeat(Time.unscaledTime * 1.6f - delay, 1f);
+            float hop = Mathf.Max(0f, Mathf.Sin(t * Mathf.PI * 2f)) * 40f;
+            r.anchoredPosition = basePos + new Vector2(0, hop);
         }
     }
 

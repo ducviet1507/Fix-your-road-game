@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1b73d109a1e0d5438b1060d79c13e3a, type: 3}
+  m_Name: TileSet_Kenney
+  m_EditorClassIdentifier: Assembly-CSharp::RoadPuzzle.TileSet
+  groundLow: {fileID: 919132149155446097, guid: 70986747a7446594db1f1ae6ecfebc65, type: 3}
+  groundHigh: {fileID: 919132149155446097, guid: 0a86488a48eba0c48b0eb989dbf98843, type: 3}
+  roadStraight: {fileID: 919132149155446097, guid: a08f2da22fb83324ab6f86156cafaba1, type: 3}
+  roadBend: {fileID: 919132149155446097, guid: a387bc2eec1797a42950404d13ea42e5, type: 3}
+  roadEnd: {fileID: 919132149155446097, guid: f4feeded580cbde46bc3425a41ca86e0, type: 3}
+  roadT: {fileID: 919132149155446097, guid: 8e02c613440cc834c8f6faeae45c2b0f, type: 3}
+  roadCross: {fileID: 919132149155446097, guid: 89c0a30173930104591a5776f88f6a2c, type: 3}
+  roadRamp: {fileID: 919132149155446097, guid: 21b2f61a5725a0b439884f6f2d97c0f6, type: 3}
+  trees:
+  - {fileID: 919132149155446097, guid: ede948f609e5a144fa6d8d0747f4c272, type: 3}
+  - {fileID: 919132149155446097, guid: be8529a866eaad94eb212fa4428ebafb, type: 3}
+  - {fileID: 919132149155446097, guid: 10e3de19e77e89f47802fa1aa7beb59a, type: 3}
+  - {fileID: 919132149155446097, guid: 8950a212912e6cd49835fb305ab4b478, type: 3}
+  - {fileID: 919132149155446097, guid: 77ec0aae215e0f948891b7404cb617f4, type: 3}
+  - {fileID: 919132149155446097, guid: ae3cc2c2d5a08df46b1f6949077210dc, type: 3}
+  - {fileID: 919132149155446097, guid: 804830dcc3b553b438c57493f3d5f666, type: 3}
+  - {fileID: 919132149155446097, guid: 67c3d40a8afc6a146a49c77a429dfce8, type: 3}
+  smallDecor:
+  - {fileID: 919132149155446097, guid: 404787f4440ac154b8da09c09f2872e2, type: 3}
+  - {fileID: 919132149155446097, guid: 25c400214a27d5f409804b9a27fb8ecc, type: 3}
+  - {fileID: 919132149155446097, guid: 09813e50ae2b6c04fa026243b7379198, type: 3}
+  - {fileID: 919132149155446097, guid: b38f56b7d7f40154989f65517fbcc26e, type: 3}
+  - {fileID: 919132149155446097, guid: 0d3c5fd07bc60c647b8c2f4a2358c2c3, type: 3}
+  - {fileID: 919132149155446097, guid: 96d934347a35098488f462e89be5a095, type: 3}
+  - {fileID: 919132149155446097, guid: b0690a991c14df146adea680cfe1389d, type: 3}
+  - {fileID: 919132149155446097, guid: 480e577fce35bec47920ab8db66cdcc8, type: 3}
+  - {fileID: 919132149155446097, guid: 18e95b0f480ff1f4ebc21c2bff7b918f, type: 3}
+  - {fileID: 919132149155446097, guid: 4b1c5903872220f40bc0391b6fe24e34, type: 3}
+  waterDecor:
+  - {fileID: 919132149155446097, guid: 2283065c5dd023a4b9fe5ced7f3cb81f, type: 3}
+  - {fileID: 919132149155446097, guid: c9bd2e40848e7a244a6288d2989d5771, type: 3}
+  lockedDecor:
+  - {fileID: 919132149155446097, guid: 021874269c9b2884e8498378f3925a22, type: 3}
+  - {fileID: 919132149155446097, guid: 947cdb977fd7ec8448a835c74a39ede3, type: 3}
+  - {fileID: 919132149155446097, guid: c3f3461aee09d5e47a2e3283671d2c3b, type: 3}
+  goalFlag: {fileID: 919132149155446097, guid: 9c5a8a3327376c94da6214c7e12512cc, type: 3}
+  startSign: {fileID: 919132149155446097, guid: 6e87064868fc8844fa05bf2a4b2cc97e, type: 3}
+  themes:
+  - {fileID: 11400000, guid: c2e470a155021ed43b8088905d7f0df9, type: 2}
+  - {fileID: 11400000, guid: e8649abdbed2be34790c5ad82596d941, type: 2}
+  - {fileID: 11400000, guid: 2d01d166e388d654b84755220dda162f, type: 2}
+  - {fileID: 11400000, guid: 8b2fce40718dbfa4eb6d7329ee363365, type: 2}
+  cars:
+  - {fileID: 919132149155446097, guid: e0a1b48b58f41f14d840729bd1473b9e, type: 3}
+  - {fileID: 919132149155446097, guid: df50d68781da67d4d8f76040d468449b, type: 3}
+  - {fileID: 919132149155446097, guid: b7b3a587d6ee7bc459d7449470ec3a64, type: 3}
+  - {fileID: 919132149155446097, guid: 94aa25ad88898264eb25b32ad9a0543b, type: 3}
+  - {fileID: 919132149155446097, guid: 56f12db0476c03d4f9c281ecf9b199e7, type: 3}
+  carScale: 0.24
+  carYawOffset: 0
+  debris:
+  - {fileID: 919132149155446097, guid: 5823e9d60c7722245a50bdf50f85c479, type: 3}
+  - {fileID: 919132149155446097, guid: c3ed987d63007224b93204db04d77c9f, type: 3}
+  - {fileID: 919132149155446097, guid: e6af1aa9e1f2fbc4ca3fe91f58f00a19, type: 3}
+  - {fileID: 919132149155446097, guid: 3f7746ab56eb9964f81377890ad4df51, type: 3}
+  - {fileID: 919132149155446097, guid: dbab8645b78b3814eb1205cca314a096, type: 3}
+  - {fileID: 919132149155446097, guid: 1bd0eb608fc292347ac487e1ed1709e9, type: 3}
+  - {fileID: 919132149155446097, guid: e62b3d72edcba954fb97b11f96f14334, type: 3}
+  - {fileID: 919132149155446097, guid: 5e182e48da9d5cd40b65523162a0fd91, type: 3}
+  water: {fileID: 2100000, guid: 09a011e3743fd524aa601c4a49309a82, type: 2}
+  terrain: {fileID: 2100000, guid: 0052c9fc7948faf4091988348d18ca35, type: 2}
+  background: {r: 0.62, g: 0.84, b: 0.95, a: 1}

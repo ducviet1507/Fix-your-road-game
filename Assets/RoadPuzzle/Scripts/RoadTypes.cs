@@ -1,0 +1,93 @@
+using UnityEngine;
+
+namespace RoadPuzzle
+{
+    /// <summary>Grid directions. N = +Z, E = +X, S = -Z, W = -X. Mask bits: N=1, E=2, S=4, W=8.</summary>
+    public enum Dir { N = 0, E = 1, S = 2, W = 3 }
+
+    public enum ToolType { Push, Rotate, Swap, Copy, Destroy, Raise, Lower }
+
+    public static class DirUtil
+    {
+        public static readonly Vector2Int[] Delta =
+        {
+            new Vector2Int(0, 1), new Vector2Int(1, 0), new Vector2Int(0, -1), new Vector2Int(-1, 0)
+        };
+
+        public static int Bit(Dir d) => 1 << (int)d;
+        public static Dir Opp(Dir d) => (Dir)(((int)d + 2) % 4);
+        public static Dir CW(Dir d) => (Dir)(((int)d + 1) % 4);
+        public static Vector3 World(Dir d) { var v = Delta[(int)d]; return new Vector3(v.x, 0f, v.y); }
+
+        /// <summary>Rotates a road mask 90 degrees clockwise (seen from above): N->E->S->W.</summary>
+        public static int RotateMaskCW(int m)
+        {
+            int r = 0;
+            for (int i = 0; i < 4; i++)
+                if ((m & (1 << i)) != 0) r |= 1 << ((i + 1) % 4);
+            return r;
+        }
+    }
+
+    [System.Serializable]
+    public struct Cell
+    {
+        public int height;     // 0 = water (empty). 1..Board.MaxHeight = ground level
+        public int roadMask;   // road openings, N=1 E=2 S=4 W=8
+        public bool isRamp;    // ramp road: low side = height, high side (rampUp) = height + 1
+        public Dir rampUp;
+        public bool isStart, isGoal, locked;
+        public int decorSeed;  // visual variety only, travels with the tile
+
+        public bool IsWater => height <= 0;
+        public bool HasRoad => !IsWater && (isRamp || roadMask != 0);
+        public int Mask => isRamp ? (DirUtil.Bit(rampUp) | DirUtil.Bit(DirUtil.Opp(rampUp))) : roadMask;
+        public int EdgeHeight(Dir side) => isRamp && side == rampUp ? height + 1 : height;
+    }
+
+    public static class ToolInfo
+    {
+        public static string Name(ToolType t) => t.ToString().ToUpper();
+
+        public static string Description(ToolType t)
+        {
+            switch (t)
+            {
+                case ToolType.Push: return "Slide a tile one step. Tiles in front get pushed too and fill the first water gap. Tiles pushed off the edge are lost.";
+                case ToolType.Rotate: return "Turn a tile 90° clockwise.";
+                case ToolType.Swap: return "Pick two tiles and swap them.";
+                case ToolType.Copy: return "Pick a tile, then paste a copy of it onto another tile.";
+                case ToolType.Destroy: return "Blow a tile up. It leaves a water gap behind.";
+                case ToolType.Raise: return "Raise a tile one level. Raising water makes new land.";
+                case ToolType.Lower: return "Lower a tile one level.";
+            }
+            return "";
+        }
+
+        public static string Hint(ToolType t)
+        {
+            switch (t)
+            {
+                case ToolType.Push: return "Tap a tile, then tap an arrow (or swipe the tile)";
+                case ToolType.Swap: return "Tap the first tile to swap";
+                case ToolType.Copy: return "Tap the tile to copy";
+                default: return "Tap a tile to " + t.ToString().ToLower();
+            }
+        }
+
+        public static Color Color(ToolType t)
+        {
+            switch (t)
+            {
+                case ToolType.Push: return new Color32(255, 159, 67, 255);
+                case ToolType.Rotate: return new Color32(84, 160, 255, 255);
+                case ToolType.Swap: return new Color32(165, 94, 234, 255);
+                case ToolType.Copy: return new Color32(38, 196, 186, 255);
+                case ToolType.Destroy: return new Color32(238, 82, 83, 255);
+                case ToolType.Raise: return new Color32(76, 196, 104, 255);
+                case ToolType.Lower: return new Color32(176, 124, 84, 255);
+            }
+            return UnityEngine.Color.white;
+        }
+    }
+}

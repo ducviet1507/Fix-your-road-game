@@ -1,0 +1,802 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace RoadPuzzle
+{
+    /// <summary>
+    /// Builds the portrait mobile UI in code. Layout follows the original game:
+    /// a dark translucent tool bar along the bottom (tool slots with "uses left" dots, undo/restart on the right),
+    /// a hint bubble above it, and level info at the top.
+    /// </summary>
+    public class GameUI : MonoBehaviour
+    {
+        public const float BarHeight = 230f;
+
+        RoadGameManager gm;
+        UiSkin skin;
+        Font font;
+        Sprite rounded, circle, vignette;
+        public RectTransform CanvasRect { get; private set; }
+
+        Text levelNumber, levelSmall, levelTitle, hintText, toastText;
+        RectTransform hintBubble, bar, toolRow, toast;
+        Image soundIcon;
+
+        class ToolSlot
+        {
+            public RectTransform root, body, dots;
+            public Image tile, icon, underline;
+            public Text name, more, count;
+            public Image badge;
+            public int lastCount = -1;
+        }
+        readonly Dictionary<ToolType, ToolSlot> slots = new Dictionary<ToolType, ToolSlot>();
+        readonly RectTransform[] arrows = new RectTransform[4];
+        readonly RectTransform[] arrowIcons = new RectTransform[4];
+
+        GameObject winPanel, newToolPanel, levelPanel, settingsPanel;
+        Action refreshSettings;
+        Text winTitle, winSub, winButtonText, newToolTitle;
+        Button winButton, newToolButton;
+        RectTransform newToolList, levelGrid;
+        float toastTime;
+
+        // ------------------------------------------------------------ setup
+        public void Build(RoadGameManager manager, UiSkin uiSkin)
+        {
+            gm = manager;
+            skin = uiSkin ? uiSkin : ScriptableObject.CreateInstance<UiSkin>();
+            font = skin.font ? skin.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            rounded = MakeRounded(96, 34);
+            circle = MakeRounded(128, 64);
+            vignette = MakeVignette(128);
+
+            if (!FindAnyObjectByType<EventSystem>())
+            {
+                var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                es.transform.SetParent(transform, false);
+            }
+
+            var canvasGo = new GameObject("GameCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080, 1920);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0f; // portrait: scale by width
+            CanvasRect = canvasGo.GetComponent<RectTransform>();
+
+            // dark vignette around the map (behind all UI)
+            var vig = Rect("Vignette", CanvasRect);
+            Stretch(vig);
+            var vigImg = vig.gameObject.AddComponent<Image>();
+            vigImg.sprite = vignette; vigImg.color = new Color(0f, 0f, 0f, 0.55f); vigImg.raycastTarget = false;
+
+            var safe = Rect("SafeArea", CanvasRect);
+            Stretch(safe);
+            safe.gameObject.AddComponent<SafeArea>();
+
+            BuildTopBar(safe);
+            BuildBottomBar(safe);
+            BuildHint(safe);
+            BuildArrows();
+            BuildToast();
+            BuildWinPanel();
+            BuildNewToolPanel();
+            BuildLevelPanel();
+            BuildSettingsPanel();
+        }
+
+        void Update()
+        {
+            if (toast && toast.gameObject.activeSelf && Time.unscaledTime > toastTime) toast.gameObject.SetActive(false);
+        }
+
+        // ------------------------------------------------------------ top
+        void BuildTopBar(RectTransform safe)
+        {
+            const float size = 104f, margin = 28f, top = -26f, gap = 14f;
+
+            var levels = IconButton(safe, "Btn_Levels", skin.iconLevels, size, () => { SfxPlayer.Play(Sfx.UIButton); ShowLevelSelect(); });
+            levels.anchorMin = levels.anchorMax = new Vector2(0, 1); levels.pivot = new Vector2(0, 1);
+            levels.anchoredPosition = new Vector2(margin, top);
+
+            // right: undo, restart, settings
+            var settings = IconButton(safe, "Btn_Settings", skin.iconSettings ? skin.iconSettings : skin.iconLevels, size, () => { SfxPlayer.Play(Sfx.UIButton); ShowSettings(); });
+            settings.anchorMin = settings.anchorMax = new Vector2(1, 1); settings.pivot = new Vector2(1, 1);
+            settings.anchoredPosition = new Vector2(-margin, top);
+            var restart = IconButton(safe, "Btn_Restart", skin.iconRestart, size, () => gm.Restart());
+            restart.anchorMin = restart.anchorMax = new Vector2(1, 1); restart.pivot = new Vector2(1, 1);
+            restart.anchoredPosition = new Vector2(-(margin + size + gap), top);
+            var undo = IconButton(safe, "Btn_Undo", skin.iconUndo, size, () => gm.Undo());
+            undo.anchorMin = undo.anchorMax = new Vector2(1, 1); undo.pivot = new Vector2(1, 1);
+            undo.anchoredPosition = new Vector2(-(margin + 2f * (size + gap)), top);
+
+            // level title plate between the left button and the right group
+            float left = margin + size + gap;
+            float right = margin + 3f * size + 3f * gap;
+            float plateW = 1080f - left - right;
+            var plate = Chunky(safe, "TitlePlate", new Vector2(plateW, size), skin.paper, skin.paperShade, 10, out var plateFace, out _, false);
+            plate.anchorMin = plate.anchorMax = new Vector2(0, 1); plate.pivot = new Vector2(0, 1);
+            plate.anchoredPosition = new Vector2(left, top);
+
+            var badge = Img("Badge", plateFace, circle, skin.primary);
+            Anchor(badge.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(70, 70));
+            levelNumber = Label("Num", badge.transform, "1", 40, Color.white, TextAnchor.MiddleCenter);
+            Stretch(levelNumber.rectTransform); AddShadow(levelNumber);
+
+            levelSmall = Label("Small", plateFace, "LEVEL 1 OF 15", 22, new Color(0.45f, 0.52f, 0.66f), TextAnchor.LowerLeft);
+            Stretch(levelSmall.rectTransform);
+            levelSmall.rectTransform.offsetMin = new Vector2(96, 50); levelSmall.rectTransform.offsetMax = new Vector2(-12, -6);
+            levelTitle = Label("Title", plateFace, "Level", 36, skin.ink, TextAnchor.UpperLeft);
+            Stretch(levelTitle.rectTransform);
+            levelTitle.rectTransform.offsetMin = new Vector2(96, 2); levelTitle.rectTransform.offsetMax = new Vector2(-12, -46);
+            levelTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
+
+        // ------------------------------------------------------------ bottom bar (like the original)
+        void BuildBottomBar(RectTransform safe)
+        {
+            bar = Rect("ToolBar", safe);
+            bar.anchorMin = new Vector2(0, 0); bar.anchorMax = new Vector2(1, 0); bar.pivot = new Vector2(0.5f, 0);
+            bar.anchoredPosition = Vector2.zero; bar.sizeDelta = new Vector2(0, BarHeight);
+            var bg = bar.gameObject.AddComponent<Image>();
+            bg.color = new Color(0.05f, 0.07f, 0.12f, 0.72f);
+            // thin light line on top of the bar
+            var line = Img("TopLine", bar, null, new Color(1f, 1f, 1f, 0.12f));
+            line.rectTransform.anchorMin = new Vector2(0, 1); line.rectTransform.anchorMax = new Vector2(1, 1);
+            line.rectTransform.pivot = new Vector2(0.5f, 1); line.rectTransform.sizeDelta = new Vector2(0, 3); line.rectTransform.anchoredPosition = Vector2.zero;
+
+            // tool row fills the rest
+            toolRow = Rect("Tools", bar);
+            toolRow.anchorMin = new Vector2(0, 0); toolRow.anchorMax = new Vector2(1, 1);
+            toolRow.offsetMin = new Vector2(16, 12); toolRow.offsetMax = new Vector2(-16, -10);
+            var hl = toolRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 8; hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = hl.childControlHeight = false; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+        }
+
+        void BarButton(Transform parent, string name, Sprite icon, string label, Vector2 pos, Action onClick)
+        {
+            var r = Rect(name, parent);
+            r.anchorMin = r.anchorMax = new Vector2(0, 0.5f);
+            r.sizeDelta = new Vector2(100, 130); r.anchoredPosition = pos;
+            var hit = r.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0.001f);
+            var ic = Icon(r, icon, 62, new Color(1f, 1f, 1f, 0.92f));
+            ic.rectTransform.anchoredPosition = new Vector2(0, 14);
+            var t = Label("L", r, label, 22, new Color(1f, 1f, 1f, 0.6f), TextAnchor.MiddleCenter);
+            Anchor(t.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 16), new Vector2(0, 30));
+            var b = r.gameObject.AddComponent<Button>();
+            b.targetGraphic = hit;
+            b.onClick.AddListener(() => onClick());
+            r.gameObject.AddComponent<PressScale>();
+        }
+
+        void BuildHint(RectTransform safe)
+        {
+            hintBubble = Rect("Hint", safe);
+            hintBubble.anchorMin = hintBubble.anchorMax = new Vector2(0.5f, 0);
+            hintBubble.pivot = new Vector2(0.5f, 0);
+            hintBubble.anchoredPosition = new Vector2(0, BarHeight + 22);
+            var bg = hintBubble.gameObject.AddComponent<Image>();
+            bg.sprite = rounded; bg.type = Image.Type.Sliced; bg.color = new Color(0.05f, 0.07f, 0.12f, 0.78f);
+            bg.raycastTarget = false;
+            var lg = hintBubble.gameObject.AddComponent<HorizontalLayoutGroup>();
+            lg.padding = new RectOffset(40, 40, 14, 16);
+            lg.childControlWidth = lg.childControlHeight = true;
+            var fit = hintBubble.gameObject.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            hintText = Label("Text", hintBubble, "", 32, Color.white, TextAnchor.MiddleCenter);
+            hintText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
+
+        void BuildArrows()
+        {
+            var push = ToolInfo.Color(ToolType.Push);
+            for (int i = 0; i < 4; i++)
+            {
+                int d = i;
+                var a = Chunky(CanvasRect, "Arrow" + (Dir)i, new Vector2(116, 116), push, Shade(push), 9, out var face, out var faceImg, true, circle);
+                var icon = Icon(face, skin.iconArrow, 60, Color.white);
+                arrowIcons[i] = icon.rectTransform;
+                var b = a.gameObject.AddComponent<Button>();
+                b.transition = Selectable.Transition.None; b.targetGraphic = faceImg;
+                b.onClick.AddListener(() => gm.OnPushArrow((Dir)d));
+                a.gameObject.AddComponent<CanvasGroup>();
+                a.gameObject.SetActive(false);
+                arrows[i] = a;
+            }
+        }
+
+        void BuildToast()
+        {
+            toast = Rect("Toast", CanvasRect);
+            Anchor(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(820, 88));
+            var img = toast.gameObject.AddComponent<Image>();
+            img.sprite = rounded; img.type = Image.Type.Sliced; img.color = new Color(0.86f, 0.27f, 0.3f, 0.95f); img.raycastTarget = false;
+            toastText = Label("Text", toast, "", 34, Color.white, TextAnchor.MiddleCenter);
+            Stretch(toastText.rectTransform); AddShadow(toastText);
+            toast.gameObject.SetActive(false);
+        }
+
+        // ------------------------------------------------------------ public API
+        public void SetLevel(int index, int total, string title)
+        {
+            levelNumber.text = (index + 1).ToString();
+            levelSmall.text = $"LEVEL {index + 1} OF {total}";
+            levelTitle.text = title;
+        }
+
+        public void SetHint(string text)
+        {
+            hintText.text = text;
+            hintBubble.gameObject.SetActive(!string.IsNullOrEmpty(text));
+        }
+
+        public void Toast(string text, float seconds = 1.6f)
+        {
+            toastText.text = text;
+            toast.gameObject.SetActive(true);
+            toast.SetAsLastSibling();
+            toastTime = Time.unscaledTime + seconds;
+        }
+
+        public void SetToolbarVisible(bool v) { toolRow.gameObject.SetActive(v); }
+
+        public void BuildTools(IList<ToolType> order)
+        {
+            foreach (Transform c in toolRow) Destroy(c.gameObject);
+            slots.Clear();
+            float avail = 1080f - 32f;
+            float w = Mathf.Min(160f, (avail - 8f * (order.Count - 1)) / Mathf.Max(1, order.Count));
+            foreach (var t in order)
+            {
+                var tool = t;
+                var root = Rect("Tool_" + t, toolRow);
+                root.sizeDelta = new Vector2(w, 200);
+                var body = Rect("Body", root); Stretch(body);
+
+                // selection underline (like the original's active-tool bar)
+                var underline = Img("Underline", body, rounded, skin.highlight);
+                Anchor(underline.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 2), new Vector2(w * 0.62f, 9));
+                underline.type = Image.Type.Simple; underline.raycastTarget = false;
+
+                // tile behind the icon: filled with the tool colour when selected
+                float tileSize = Mathf.Min(w - 12f, 118f);
+                var tile = Img("Tile", body, rounded, new Color(1, 1, 1, 0.08f));
+                Anchor(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 6), new Vector2(tileSize, tileSize));
+
+                var icon = Icon(tile.transform, ToolIcon(t), tileSize * 0.56f, Color.white);
+                if (t == ToolType.Rotate) icon.rectTransform.localScale = new Vector3(-1, 1, 1);
+
+                // uses-left badge in the tile's bottom-right corner
+                var badge = Img("CountBadge", tile.transform, circle, Color.white);
+                Anchor(badge.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-2, 2), new Vector2(50, 50));
+                badge.raycastTarget = false;
+                var bsh = badge.gameObject.AddComponent<Shadow>(); bsh.effectColor = new Color(0, 0, 0, 0.35f); bsh.effectDistance = new Vector2(0, -3);
+                var count = Label("Count", badge.transform, "1", 30, skin.ink, TextAnchor.MiddleCenter);
+                Stretch(count.rectTransform);
+                var dots = Rect("Dots", body);
+                var more = Label("More", body, "", 1, Color.clear, TextAnchor.MiddleCenter);
+
+                var name = Label("Name", body, ToolInfo.Name(t), 22, Color.white, TextAnchor.MiddleCenter);
+                Anchor(name.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 26), new Vector2(0, 28));
+                name.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+                var btn = root.gameObject.AddComponent<Button>();
+                var hit = root.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0.001f);
+                btn.targetGraphic = hit;
+                btn.onClick.AddListener(() => gm.SelectTool(tool));
+                root.gameObject.AddComponent<PressScale>();
+                slots[t] = new ToolSlot { root = root, body = body, dots = dots, tile = tile, icon = icon, underline = underline, name = name, more = more, badge = badge, count = count };
+            }
+        }
+
+        public void RefreshTools(IDictionary<ToolType, int> left, ToolType? active)
+        {
+            foreach (var kv in slots)
+            {
+                int n = left.TryGetValue(kv.Key, out var v) ? v : 0;
+                bool sel = active.HasValue && active.Value == kv.Key;
+                bool any = active.HasValue;
+                var s = kv.Value;
+                var col = ToolInfo.Color(kv.Key);
+
+                s.tile.color = sel ? col : new Color(1f, 1f, 1f, n > 0 ? 0.1f : 0.04f);
+                s.icon.color = new Color(1f, 1f, 1f, n == 0 ? 0.25f : sel ? 1f : any ? 0.55f : 0.9f);
+                s.underline.enabled = sel;
+                s.name.enabled = false; // icons only, like the original
+                s.name.color = Color.Lerp(col, Color.white, 0.45f);
+                s.body.localScale = Vector3.one * (sel ? 1.12f : 1f);
+                s.body.anchoredPosition = new Vector2(0, sel ? 10f : 0f);
+
+                // count badge
+                s.count.text = n.ToString();
+                s.badge.color = n == 0 ? new Color(0.62f, 0.65f, 0.72f, 0.9f) : Color.white;
+                s.count.color = sel ? Color.Lerp(col, Color.black, 0.25f) : skin.ink;
+            }
+        }
+
+        public void ShowPushArrows(Func<Dir, Vector2> screenPos, Func<Dir, Vector2> screenDir, Func<Dir, bool> valid)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var d = (Dir)i;
+                var a = arrows[i];
+                a.gameObject.SetActive(true);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, screenPos(d), null, out var local);
+                a.anchorMin = a.anchorMax = new Vector2(0.5f, 0.5f);
+                a.anchoredPosition = local;
+                var v = screenDir(d);
+                arrowIcons[i].localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg - 90f);
+                bool ok = valid(d);
+                a.GetComponent<Button>().interactable = ok;
+                a.GetComponent<CanvasGroup>().alpha = ok ? 1f : 0.35f;
+                a.SetAsLastSibling();
+            }
+        }
+
+        public void HidePushArrows() { foreach (var a in arrows) if (a) a.gameObject.SetActive(false); }
+
+        public void ShowWin(bool lastLevel, Action onNext)
+        {
+            winTitle.text = lastLevel ? "ALL ROADS FIXED!" : "ROAD FIXED!";
+            winSub.text = lastLevel ? "You finished every level!" : $"Level {gm.LevelIndex + 1} complete";
+            winButtonText.text = lastLevel ? "PLAY AGAIN" : "NEXT";
+            winButton.onClick.RemoveAllListeners();
+            winButton.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); winPanel.SetActive(false); onNext(); });
+            winPanel.SetActive(true);
+            winPanel.transform.SetAsLastSibling();
+        }
+
+        public void HideOverlays()
+        {
+            winPanel.SetActive(false); newToolPanel.SetActive(false); levelPanel.SetActive(false); settingsPanel.SetActive(false);
+        }
+
+        public void ShowNewTools(ToolType[] tools, Action onClose)
+        {
+            if (tools == null || tools.Length == 0) { onClose?.Invoke(); return; }
+            foreach (Transform c in newToolList) Destroy(c.gameObject);
+            newToolTitle.text = tools.Length > 1 ? "NEW TOOLS!" : "NEW TOOL!";
+            foreach (var t in tools)
+            {
+                var row = Rect("Row_" + t, newToolList);
+                row.sizeDelta = new Vector2(880, tools.Length > 1 ? 170 : 220);
+                var col = ToolInfo.Color(t);
+                var sq = Chunky(row, "IconBox", new Vector2(128, 128), col, Shade(col), 10, out var face, out _, false);
+                sq.anchorMin = sq.anchorMax = new Vector2(0, 0.5f); sq.pivot = new Vector2(0, 0.5f); sq.anchoredPosition = new Vector2(0, 0);
+                var ic = Icon(face, ToolIcon(t), 76, Color.white);
+                if (t == ToolType.Rotate) ic.rectTransform.localScale = new Vector3(-1, 1, 1);
+                var nm = Label("Name", row, ToolInfo.Name(t), 44, col, TextAnchor.UpperLeft);
+                Stretch(nm.rectTransform);
+                nm.rectTransform.offsetMin = new Vector2(160, 0); nm.rectTransform.offsetMax = new Vector2(0, -10);
+                var ds = Label("Desc", row, ToolInfo.Description(t), 30, new Color(0.36f, 0.41f, 0.53f), TextAnchor.UpperLeft);
+                Stretch(ds.rectTransform);
+                ds.rectTransform.offsetMin = new Vector2(160, 0); ds.rectTransform.offsetMax = new Vector2(-6, -60);
+            }
+            newToolButton.onClick.RemoveAllListeners();
+            newToolButton.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); newToolPanel.SetActive(false); onClose?.Invoke(); });
+            newToolPanel.SetActive(true);
+            newToolPanel.transform.SetAsLastSibling();
+        }
+
+        public void ShowLevelSelect()
+        {
+            foreach (Transform c in levelGrid) Destroy(c.gameObject);
+            int total = LevelLibrary.Levels.Length;
+            for (int i = 0; i < total; i++)
+            {
+                int idx = i;
+                bool open = i < gm.UnlockedCount;
+                bool current = i == gm.LevelIndex;
+                var th = gm.ThemeForLevel(i);
+                Color worldCol = th ? Color.Lerp(th.groundA, Color.black, 0.12f) : skin.primary;
+                var faceCol = open ? worldCol : (Color)new Color32(176, 182, 196, 255);
+                var cell = Rect("Level" + i, levelGrid);
+                if (current)
+                {
+                    var ring = Img("Ring", cell, rounded, skin.highlight);
+                    Stretch(ring.rectTransform); ring.rectTransform.offsetMin = new Vector2(-9, -9); ring.rectTransform.offsetMax = new Vector2(9, 9);
+                    ring.raycastTarget = false;
+                }
+                var b = Chunky(cell, "Button", Vector2.zero, faceCol, Shade(faceCol), 12, out var face, out var faceImg, true);
+                Stretch(b);
+                if (open)
+                {
+                    var t = Label("N", face, (i + 1).ToString(), 58, Color.white, TextAnchor.MiddleCenter);
+                    Stretch(t.rectTransform); AddShadow(t);
+                }
+                else Icon(face, skin.iconLocked, 62, new Color(1, 1, 1, 0.9f));
+                var btn = b.gameObject.AddComponent<Button>();
+                btn.transition = Selectable.Transition.None; btn.targetGraphic = faceImg; btn.interactable = open;
+                btn.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); levelPanel.SetActive(false); gm.LoadLevel(idx); });
+            }
+            levelPanel.SetActive(true);
+            levelPanel.transform.SetAsLastSibling();
+        }
+
+        public bool AnyOverlayOpen => winPanel.activeSelf || newToolPanel.activeSelf || levelPanel.activeSelf || settingsPanel.activeSelf;
+
+        // ------------------------------------------------------------ overlays
+        RectTransform Dim(string name)
+        {
+            var d = Rect(name, CanvasRect);
+            var img = d.gameObject.AddComponent<Image>();
+            img.color = new Color(0.04f, 0.05f, 0.1f, 0.6f);
+            Stretch(d);
+            return d;
+        }
+
+        RectTransform PanelCard(RectTransform parent, Vector2 size, Color header, out Text title)
+        {
+            var card = Chunky(parent, "Card", size, skin.paper, skin.paperShade, 16, out var face, out _, false);
+            Anchor(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -10), size);
+            card.gameObject.AddComponent<PopIn>();
+            var rib = Img("Header", face, rounded, header);
+            Anchor(rib.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -16), new Vector2(-32, 116));
+            rib.rectTransform.pivot = new Vector2(0.5f, 1);
+            title = Label("Title", rib.transform, "", 60, Color.white, TextAnchor.MiddleCenter);
+            Stretch(title.rectTransform); AddShadow(title);
+            return face;
+        }
+
+        void BuildWinPanel()
+        {
+            var dim = Dim("WinPanel");
+            var face = PanelCard(dim, new Vector2(900, 600), skin.success, out winTitle);
+            var star = Icon(face, skin.iconStar, 160, skin.highlight);
+            star.rectTransform.anchoredPosition = new Vector2(0, 70);
+            star.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0, -6);
+            star.gameObject.AddComponent<Spin>();
+            winSub = Label("Sub", face, "", 38, new Color(0.36f, 0.41f, 0.53f), TextAnchor.MiddleCenter);
+            Anchor(winSub.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -50), new Vector2(0, 60));
+            winButton = TextButton(face, "Btn_Next", "NEXT", skin.iconNext, skin.success, new Vector2(440, 130), out winButtonText);
+            Anchor((RectTransform)winButton.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(440, 130));
+            ((RectTransform)winButton.transform).pivot = new Vector2(0.5f, 0);
+            winPanel = dim.gameObject;
+            winPanel.SetActive(false);
+        }
+
+        void BuildNewToolPanel()
+        {
+            var dim = Dim("NewToolPanel");
+            var face = PanelCard(dim, new Vector2(980, 760), skin.primary, out newToolTitle);
+            newToolList = Rect("List", face);
+            Stretch(newToolList);
+            newToolList.offsetMin = new Vector2(50, 200); newToolList.offsetMax = new Vector2(-50, -160);
+            var vl = newToolList.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 16; vl.childAlignment = TextAnchor.MiddleCenter;
+            vl.childControlWidth = vl.childControlHeight = false; vl.childForceExpandWidth = vl.childForceExpandHeight = false;
+            newToolButton = TextButton(face, "Btn_GotIt", "GOT IT", skin.iconCheck, skin.success, new Vector2(420, 130), out _);
+            Anchor((RectTransform)newToolButton.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(420, 130));
+            ((RectTransform)newToolButton.transform).pivot = new Vector2(0.5f, 0);
+            newToolPanel = dim.gameObject;
+            newToolPanel.SetActive(false);
+        }
+
+        void BuildLevelPanel()
+        {
+            var dim = Dim("LevelPanel");
+            var face = PanelCard(dim, new Vector2(960, 780), skin.primary, out var title);
+            title.text = "LEVELS";
+            levelGrid = Rect("Grid", face);
+            Anchor(levelGrid, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(5 * 134 + 4 * 26, 3 * 134 + 2 * 26));
+            var gl = levelGrid.gameObject.AddComponent<GridLayoutGroup>();
+            gl.cellSize = new Vector2(134, 134); gl.spacing = new Vector2(26, 26);
+            gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 5;
+            gl.childAlignment = TextAnchor.MiddleCenter;
+            var close = IconButton(face.parent, "Btn_Close", skin.iconClose, 100, () => { SfxPlayer.Play(Sfx.UIButton); levelPanel.SetActive(false); });
+            close.anchorMin = close.anchorMax = new Vector2(1, 1);
+            close.anchoredPosition = new Vector2(-10, -10);
+            levelPanel = dim.gameObject;
+            levelPanel.SetActive(false);
+        }
+
+        // ------------------------------------------------------------ settings
+        public void ShowSettings()
+        {
+            refreshSettings?.Invoke();
+            settingsPanel.SetActive(true);
+            settingsPanel.transform.SetAsLastSibling();
+        }
+
+        void BuildSettingsPanel()
+        {
+            var dim = Dim("SettingsPanel");
+            var face = PanelCard(dim, new Vector2(900, 820), skin.primary, out var title);
+            title.text = "SETTINGS";
+
+            var soundToggle = SettingRow(face, "SOUND", skin.iconSoundOn, -230, () => SfxPlayer.Muted = !SfxPlayer.Muted, () => !SfxPlayer.Muted);
+            var hapticToggle = SettingRow(face, "VIBRATION", skin.iconSettings, -380, () => Haptics.Enabled = !Haptics.Enabled, () => Haptics.Enabled);
+
+            bool armed = false;
+            var reset = TextButton(face, "Btn_Reset", "RESET PROGRESS", null, new Color32(238, 82, 83, 255), new Vector2(560, 110), out var resetText);
+            resetText.fontSize = 40;
+            Anchor((RectTransform)reset.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(560, 110));
+            ((RectTransform)reset.transform).pivot = new Vector2(0.5f, 0);
+            reset.onClick.AddListener(() =>
+            {
+                SfxPlayer.Play(Sfx.UIButton);
+                if (!armed) { armed = true; resetText.text = "TAP AGAIN TO CONFIRM"; return; }
+                armed = false; resetText.text = "RESET PROGRESS";
+                settingsPanel.SetActive(false);
+                gm.ResetProgress();
+                Toast("Progress reset");
+            });
+
+            var close = IconButton(face.parent, "Btn_Close", skin.iconClose, 100, () => { SfxPlayer.Play(Sfx.UIButton); settingsPanel.SetActive(false); });
+            close.anchorMin = close.anchorMax = new Vector2(1, 1);
+            close.anchoredPosition = new Vector2(-10, -10);
+
+            refreshSettings = () => { soundToggle(); hapticToggle(); armed = false; resetText.text = "RESET PROGRESS"; };
+            settingsPanel = dim.gameObject;
+            settingsPanel.SetActive(false);
+        }
+
+        /// <summary>One settings row: icon + label on the left, ON/OFF switch on the right. Returns a refresh action.</summary>
+        Action SettingRow(RectTransform face, string label, Sprite icon, float y, Action toggle, Func<bool> isOn)
+        {
+            var row = Rect("Row_" + label, face);
+            Anchor(row, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y), new Vector2(-100, 120));
+            var ic = Icon(row, icon, 64, skin.ink);
+            ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0, 0.5f);
+            ic.rectTransform.anchoredPosition = new Vector2(40, 0);
+            var t = Label("Label", row, label, 46, skin.ink, TextAnchor.MiddleLeft);
+            Stretch(t.rectTransform); t.rectTransform.offsetMin = new Vector2(100, 0);
+
+            var sw = Chunky(row, "Switch", new Vector2(200, 96), skin.success, Shade(skin.success), 10, out var swFace, out var swImg, true);
+            sw.anchorMin = sw.anchorMax = new Vector2(1, 0.5f); sw.pivot = new Vector2(1, 0.5f); sw.anchoredPosition = Vector2.zero;
+            var swShade = sw.Find("Shade").GetComponent<Image>();
+            var swText = Label("T", swFace, "ON", 44, Color.white, TextAnchor.MiddleCenter);
+            Stretch(swText.rectTransform); AddShadow(swText);
+            Action refresh = () =>
+            {
+                bool on = isOn();
+                Color c = on ? skin.success : (Color)new Color32(176, 182, 196, 255);
+                swImg.color = c; swShade.color = Shade(c);
+                swText.text = on ? "ON" : "OFF";
+            };
+            var b = sw.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None; b.targetGraphic = swImg;
+            b.onClick.AddListener(() => { toggle(); refresh(); SfxPlayer.Play(Sfx.UIButton); });
+            return refresh;
+        }
+
+        // ------------------------------------------------------------ widgets
+        Sprite ToolIcon(ToolType t)
+        {
+            switch (t)
+            {
+                case ToolType.Push: return skin.iconPush;
+                case ToolType.Rotate: return skin.iconRotate;
+                case ToolType.Swap: return skin.iconSwap;
+                case ToolType.Copy: return skin.iconCopy;
+                case ToolType.Destroy: return skin.iconDestroy;
+                case ToolType.Raise: return skin.iconRaise;
+                default: return skin.iconLower;
+            }
+        }
+
+        static Color Shade(Color c) => new Color(c.r * 0.72f, c.g * 0.72f, c.b * 0.72f, c.a);
+
+        RectTransform Chunky(Transform parent, string name, Vector2 size, Color faceColor, Color shadeColor, float depth,
+            out RectTransform face, out Image faceImg, bool pressable, Sprite shape = null)
+        {
+            var root = Rect(name, parent);
+            root.sizeDelta = size;
+            var sh = Img("Shade", root, shape ? shape : rounded, shadeColor);
+            Stretch(sh.rectTransform);
+            faceImg = Img("Face", root, shape ? shape : rounded, faceColor);
+            face = faceImg.rectTransform;
+            Stretch(face);
+            face.offsetMin = new Vector2(0, depth);
+            if (pressable)
+            {
+                var p = root.gameObject.AddComponent<ChunkyPress>();
+                p.face = face; p.depth = depth;
+            }
+            return root;
+        }
+
+        RectTransform IconButton(Transform parent, string name, Sprite icon, float size, Action onClick)
+        {
+            var root = Chunky(parent, name, new Vector2(size, size), skin.paper, skin.paperShade, 10, out var face, out var faceImg, true);
+            Icon(face, icon, size * 0.52f, skin.ink);
+            var b = root.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None; b.targetGraphic = faceImg;
+            if (onClick != null) b.onClick.AddListener(() => onClick());
+            return root;
+        }
+
+        Button TextButton(Transform parent, string name, string text, Sprite icon, Color color, Vector2 size, out Text label)
+        {
+            var root = Chunky(parent, name, size, color, Shade(color), 12, out var face, out var faceImg, true);
+            label = Label("T", face, text, 54, Color.white, TextAnchor.MiddleCenter);
+            Stretch(label.rectTransform); AddShadow(label);
+            if (icon)
+            {
+                label.rectTransform.offsetMax = new Vector2(-60, 0);
+                var ic = Icon(face, icon, 58, Color.white);
+                ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(1, 0.5f);
+                ic.rectTransform.anchoredPosition = new Vector2(-70, 0);
+            }
+            var b = root.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None; b.targetGraphic = faceImg;
+            return b;
+        }
+
+        RectTransform Rect(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            return (RectTransform)go.transform;
+        }
+
+        Image Img(string name, Transform parent, Sprite sprite, Color color)
+        {
+            var r = Rect(name, parent);
+            var img = r.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.type = sprite == null || sprite == circle ? Image.Type.Simple : Image.Type.Sliced;
+            img.color = color;
+            return img;
+        }
+
+        Image Icon(Transform parent, Sprite sprite, float size, Color color)
+        {
+            var r = Rect("Icon", parent);
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(size, size);
+            var img = r.gameObject.AddComponent<Image>();
+            img.sprite = sprite; img.color = color; img.preserveAspect = true; img.raycastTarget = false;
+            return img;
+        }
+
+        Text Label(string name, Transform parent, string text, int size, Color color, TextAnchor align)
+        {
+            var r = Rect(name, parent);
+            var t = r.gameObject.AddComponent<Text>();
+            t.font = font; t.text = text; t.fontSize = size; t.color = color; t.alignment = align;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        static void AddShadow(Text t)
+        {
+            var s = t.gameObject.AddComponent<Shadow>();
+            s.effectColor = new Color(0, 0, 0, 0.28f);
+            s.effectDistance = new Vector2(0, -3);
+        }
+
+        static void Stretch(RectTransform r)
+        {
+            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+        }
+
+        static void Anchor(RectTransform r, Vector2 min, Vector2 max, Vector2 pos, Vector2 size)
+        {
+            r.anchorMin = min; r.anchorMax = max; r.pivot = new Vector2((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+            r.anchoredPosition = pos; r.sizeDelta = size;
+        }
+
+        static Sprite MakeRounded(int size, int radius)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
+                    float cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
+                    byte a = (byte)(Mathf.Clamp01(radius - d + 0.5f) * 255);
+                    px[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect,
+                new Vector4(radius, radius, radius, radius));
+        }
+
+        /// <summary>Radial dark-edge texture: transparent centre, darker towards the corners.</summary>
+        static Sprite MakeVignette(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
+                    float d = Mathf.Sqrt(u * u * 0.9f + v * v * 0.75f);
+                    float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.25f, d));
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+    }
+
+    /// <summary>Pushes a chunky button's face down while pressed.</summary>
+    public class ChunkyPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        public RectTransform face;
+        public float depth = 10f;
+        Button button;
+
+        void Awake() { button = GetComponent<Button>(); }
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (!button) button = GetComponent<Button>();
+            if (button && !button.interactable) return;
+            face.offsetMin = new Vector2(0, depth * 0.25f);
+            face.offsetMax = new Vector2(0, -depth * 0.75f);
+        }
+
+        public void OnPointerUp(PointerEventData e) => Release();
+        public void OnPointerExit(PointerEventData e) => Release();
+
+        void Release()
+        {
+            face.offsetMin = new Vector2(0, depth);
+            face.offsetMax = Vector2.zero;
+        }
+    }
+
+    /// <summary>Shrinks a flat button slightly while pressed.</summary>
+    public class PressScale : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        public void OnPointerDown(PointerEventData e) => transform.localScale = Vector3.one * 0.92f;
+        public void OnPointerUp(PointerEventData e) => transform.localScale = Vector3.one;
+        public void OnPointerExit(PointerEventData e) => transform.localScale = Vector3.one;
+    }
+
+    /// <summary>Bouncy scale-in when a panel appears.</summary>
+    public class PopIn : MonoBehaviour
+    {
+        float t;
+        void OnEnable() { t = 0f; transform.localScale = Vector3.one * 0.85f; }
+        void Update()
+        {
+            if (t >= 1f) return;
+            t = Mathf.Min(1f, t + Time.unscaledDeltaTime / 0.25f);
+            const float c1 = 1.70158f, c3 = c1 + 1f;
+            float e = 1f + c3 * Mathf.Pow(t - 1f, 3) + c1 * Mathf.Pow(t - 1f, 2);
+            transform.localScale = Vector3.one * Mathf.LerpUnclamped(0.85f, 1f, e);
+        }
+    }
+
+    /// <summary>Gentle wobble for the win star.</summary>
+    public class Spin : MonoBehaviour
+    {
+        void Update()
+        {
+            float s = 1f + Mathf.Sin(Time.unscaledTime * 4f) * 0.06f;
+            transform.localScale = new Vector3(s, s, 1f);
+            transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(Time.unscaledTime * 2.2f) * 8f);
+        }
+    }
+
+    /// <summary>Keeps UI inside the device safe area (notches, rounded corners).</summary>
+    public class SafeArea : MonoBehaviour
+    {
+        Rect last;
+        void Update()
+        {
+            var sa = Screen.safeArea;
+            if (sa == last || Screen.width == 0) return;
+            last = sa;
+            var r = (RectTransform)transform;
+            r.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
+            r.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
+            r.offsetMin = r.offsetMax = Vector2.zero;
+        }
+    }
+}

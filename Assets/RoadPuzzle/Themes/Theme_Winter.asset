@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5be24511b962d64bb631ebcbd8bbc6a, type: 3}
+  m_Name: Theme_Winter
+  m_EditorClassIdentifier: Assembly-CSharp::RoadPuzzle.MapTheme
+  displayName: Winter
+  groundA: {r: 0.6117647, g: 0.8784314, b: 0.93333334, a: 1}
+  groundB: {r: 0.5647059, g: 0.8392157, b: 0.9098039, a: 1}
+  groundEdge: {r: 0.74509805, g: 0.93333334, b: 0.9647059, a: 1}
+  groundLip: {r: 0.4392157, g: 0.7294118, b: 0.8392157, a: 1}
+  sideTop: {r: 0.49411765, g: 0.69803923, b: 0.8862745, a: 1}
+  sideBottom: {r: 0.36078432, g: 0.5176471, b: 0.76862746, a: 1}
+  groundPattern: {fileID: 2800000, guid: af282924429e5794eb6216782cef3b56, type: 3}
+  patternColor: {r: 1, g: 1, b: 1, a: 0.75}
+  patternScale: 0.5
+  bladeColor: {r: 0.32941177, g: 0.49411765, b: 0.85490197, a: 1}
+  bladeTip: {r: 0.627451, g: 0.76862746, b: 0.9882353, a: 1}
+  bladesPerCell: 10
+  waterColor: {r: 0.72156864, g: 0.9098039, b: 0.98039216, a: 1}
+  waterLines: {r: 1, g: 1, b: 1, a: 0.9}
+  waterPattern: {fileID: 2800000, guid: 8d3e3a1761dc5a64c97b32af46b404bb, type: 3}
+  backgroundTop: {r: 0.54901963, g: 0.4627451, b: 0.9098039, a: 1}
+  backgroundBottom: {r: 0.9647059, g: 0.6666667, b: 0.87058824, a: 1}
+  sunColor: {r: 1, g: 0.93, b: 1, a: 1}
+  sunIntensity: 1.05
+  ambientSky: {r: 0.86, g: 0.8, b: 0.98, a: 1}
+  ambientGround: {r: 0.55, g: 0.5, b: 0.7, a: 1}
+  leafColor: {r: 0.9411765, g: 0.4392157, b: 0.69803923, a: 1}
+  leafColor2: {r: 0.80784315, g: 0.3137255, b: 0.627451, a: 1}
+  trees:
+  - {fileID: 919132149155446097, guid: 10e3de19e77e89f47802fa1aa7beb59a, type: 3}
+  - {fileID: 919132149155446097, guid: 40254fa4dd6b3254ba8ee989dffb4666, type: 3}
+  - {fileID: 919132149155446097, guid: 8950a212912e6cd49835fb305ab4b478, type: 3}
+  - {fileID: 919132149155446097, guid: 1afa733da0d476345a3c2121b878cf40, type: 3}
+  - {fileID: 919132149155446097, guid: 9b368db2c4f4d7a4fa5e92371279b7f7, type: 3}
+  - {fileID: 919132149155446097, guid: 0ea1fd500b6724c4c966a3b41d5f5fe4, type: 3}
+  - {fileID: 919132149155446097, guid: dd19701e7575dcb4cad3d16210b5efd4, type: 3}
+  - {fileID: 919132149155446097, guid: 7624c06c6c11b264498c78cd62351096, type: 3}
+  - {fileID: 919132149155446097, guid: 77ec0aae215e0f948891b7404cb617f4, type: 3}
+  - {fileID: 919132149155446097, guid: 08d5d40c3066b8b47a35321a035f0249, type: 3}
+  smallDecor:
+  - {fileID: 919132149155446097, guid: 404787f4440ac154b8da09c09f2872e2, type: 3}
+  - {fileID: 919132149155446097, guid: 47b8463c14eb5964b95f14354d04831e, type: 3}
+  - {fileID: 919132149155446097, guid: 6614d8281d6fbe74db6b2e337ca5bb6f, type: 3}
+  - {fileID: 919132149155446097, guid: 18e95b0f480ff1f4ebc21c2bff7b918f, type: 3}
+  - {fileID: 919132149155446097, guid: 8b04d643edc219c4d9edf34347bff28d, type: 3}
+  treeDensity: 0.6

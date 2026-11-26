@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 683779fd61e726c4cb0295a9329a3a96, type: 3}
+  m_Name: UiSkin_Chunky
+  m_EditorClassIdentifier: Assembly-CSharp::RoadPuzzle.UiSkin
+  font: {fileID: 12800000, guid: 03815a426204b7043abb15dfe88b7bbd, type: 3}
+  iconLevels: {fileID: 21300000, guid: 758f4f9ea7e1bad488377bde97a078e2, type: 3}
+  iconUndo: {fileID: 21300000, guid: 117a1394a305fb74eaa43a7ac1c17669, type: 3}
+  iconRestart: {fileID: 21300000, guid: b7db864b60a55c743b8b9f8cd871c110, type: 3}
+  iconSoundOn: {fileID: 21300000, guid: 91a3d7a3b23e88449910911ea97458e0, type: 3}
+  iconSoundOff: {fileID: 21300000, guid: 46b95f7074573a040b0f6bc124746c4e, type: 3}
+  iconSettings: {fileID: 21300000, guid: c7cf427b113796547b1e9b0e3b88c19c, type: 3}
+  iconPush: {fileID: 21300000, guid: 141ecf3af8f8b1746841eed9725bd89d, type: 3}
+  iconRotate: {fileID: 21300000, guid: 117a1394a305fb74eaa43a7ac1c17669, type: 3}
+  iconSwap: {fileID: 21300000, guid: 77651fb9ff3ad484ea16d440de1b7e51, type: 3}
+  iconCopy: {fileID: 21300000, guid: 6266cb347881bce4cb72a11519d1f5b5, type: 3}
+  iconDestroy: {fileID: 21300000, guid: 248bcb75be6807d43b281555ad23aedf, type: 3}
+  iconRaise: {fileID: 21300000, guid: 0bbd9a0f0da3d3a468d7f4ebc36b1fc0, type: 3}
+  iconLower: {fileID: 21300000, guid: a26dbabd049f4ca4ebbf3a89c7660f68, type: 3}
+  iconArrow: {fileID: 21300000, guid: 0bbd9a0f0da3d3a468d7f4ebc36b1fc0, type: 3}
+  iconCheck: {fileID: 21300000, guid: 76e0fbb8276fa1d4ea5e6db2926ce8c3, type: 3}
+  iconClose: {fileID: 21300000, guid: 248bcb75be6807d43b281555ad23aedf, type: 3}
+  iconStar: {fileID: 21300000, guid: 680b161899a1a934a9446ffc6ebf93e0, type: 3}
+  iconLocked: {fileID: 21300000, guid: 8150e167dab7ca3438dd8ea016a13d82, type: 3}
+  iconNext: {fileID: 21300000, guid: fd6e4f3462da14b43873e16c630a3168, type: 3}
+  ink: {r: 0.17254902, g: 0.20392157, b: 0.2901961, a: 1}
+  paper: {r: 1, g: 1, b: 1, a: 1}
+  paperShade: {r: 0.76862746, g: 0.8156863, b: 0.8862745, a: 1}
+  primary: {r: 0.32941177, g: 0.627451, b: 1, a: 1}
+  success: {r: 0.29803923, g: 0.76862746, b: 0.40784314, a: 1}
+  highlight: {r: 1, g: 0.8392157, b: 0.2509804, a: 1}

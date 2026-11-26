@@ -127,6 +127,21 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 0c4c41cefb97d3f4d9713ec660e68f98, type: 3}
     volume: 0.9
     pitchJitter: 0
-  engineLoop: {fileID: 8300000, guid: 1832d8e0cb565944dadae4b302c80f60, type: 3}
+  - id: 20
+    clips:
+    - {fileID: 8300000, guid: 1546981fa448dda419195376da6b71a5, type: 3}
+    - {fileID: 8300000, guid: b1ed78882e1204f4b9b46e33873c9dda, type: 3}
+    - {fileID: 8300000, guid: 7e6a911dbc8e4c449a9f1e0633228a93, type: 3}
+    volume: 0.75
+    pitchJitter: 0.08
+  - id: 21
+    clips:
+    - {fileID: 8300000, guid: 9faf927c8e8e39448a88c5fcb9418d8f, type: 3}
+    - {fileID: 8300000, guid: 49a66f83a8fb1234eb3059230c5e47af, type: 3}
+    - {fileID: 8300000, guid: 21374f4f264ae654db818929ce08f0a1, type: 3}
+    - {fileID: 8300000, guid: bb2f8eb356e9e5040ac2c798b742f7e7, type: 3}
+    volume: 0.45
+    pitchJitter: 0.03
+  engineLoop: {fileID: 0}
   engineVolume: 0.3
   enginePitch: 1.25

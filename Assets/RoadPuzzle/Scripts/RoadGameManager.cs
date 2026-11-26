@@ -362,6 +362,9 @@ namespace RoadPuzzle
         {
             busy = true;
             yield return anim;
+            // tool finished: soft landing thump + a little confirmation chime
+            SfxPlayer.Play(Sfx.ToolLand);
+            SfxPlayer.Play(Sfx.ToolDone);
             view.SetBoard(Board);
             UpdateCar();
             busy = false;
@@ -404,7 +407,7 @@ namespace RoadPuzzle
             if (car)
             {
                 var pts = view.RoutePoints(path);
-                SfxPlayer.EngineStart(1500f, 0.45f);          // start up, settle near idle
+                SfxPlayer.EngineStart(1600f, 0.5f);           // start up, settle near idle
                 yield return new WaitForSeconds(0.25f);
                 const float speed = 2.4f;
                 for (int i = 0; i < pts.Count - 1; i++)
@@ -414,9 +417,9 @@ namespace RoadPuzzle
                     if (len < 0.001f) continue;
                     // engine: accelerate through the first segments, work harder uphill, lift off at the end
                     float climb = (b.y - a.y) / len;
-                    float rpm = Mathf.Lerp(2300f, 3300f, Mathf.Clamp01(i / 4f)) + Mathf.Max(0f, climb) * 1800f - Mathf.Max(0f, -climb) * 700f;
+                    float rpm = Mathf.Lerp(2100f, 2700f, Mathf.Clamp01(i / 4f)) + Mathf.Max(0f, climb) * 900f - Mathf.Max(0f, -climb) * 400f;
                     bool lastSeg = i >= pts.Count - 2;
-                    SfxPlayer.EngineRpm(lastSeg ? 1700f : rpm, lastSeg ? 0.45f : 0.6f + Mathf.Max(0f, climb) * 0.2f);
+                    SfxPlayer.EngineRpm(lastSeg ? 1800f : rpm, lastSeg ? 0.45f : 0.55f + Mathf.Max(0f, climb) * 0.1f);
                     var look = Quaternion.LookRotation((b - a).normalized) * Quaternion.Euler(0, tileSet.carYawOffset, 0);
                     float t = 0f;
                     while (t < 1f)
@@ -429,7 +432,7 @@ namespace RoadPuzzle
                 }
 
                 // celebratory launch ... and boom
-                SfxPlayer.EngineRpm(6800f, 0.85f);           // full rev as it takes off
+                SfxPlayer.EngineRpm(4200f, 0.6f);            // light happy rev as it takes off
                 var start = car.transform.localPosition;
                 float k = 0f;
                 while (k < 1f)

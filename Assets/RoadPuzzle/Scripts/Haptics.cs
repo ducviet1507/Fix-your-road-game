@@ -99,6 +99,8 @@ namespace RoadPuzzle
                 case Sfx.Win:
                 case Sfx.AllComplete:
                     Success(); break;
+                case Sfx.ToolLand:
+                    Light(); break;
             }
         }
     }

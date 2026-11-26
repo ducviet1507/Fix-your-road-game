@@ -4,21 +4,21 @@ using UnityEngine;
 namespace RoadPuzzle
 {
     /// <summary>
-    /// Procedural small-car engine. Generates 4-cylinder combustion pulses at a frequency set by RPM,
-    /// adds a half-order rumble and a little exhaust noise, then low-passes it (brighter at high RPM).
-    /// RPM and volume glide smoothly, so revving up, climbing ramps and lifting off sound natural.
+    /// Soft "toy car" engine, like the cute vehicles in casual puzzle games: a warm rounded tone
+    /// (sine + a little 2nd/3rd harmonic) with a gentle putt-putt pulse, no harsh noise.
+    /// RPM only nudges the pitch a little, and every change glides smoothly.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public class EngineSynth : MonoBehaviour
     {
         public const float IdleRpm = 950f;
+        [Range(0f, 1f)] public float masterGain = 0.42f;
 
         volatile float targetRpm = IdleRpm;
         volatile float targetVol;
         float curRpm = IdleRpm, curVol;
-        double phase, subPhase, wobble;
-        float lp1, lp2, dc;
-        uint noise = 22222u;
+        double phase, puttPhase, vib;
+        float lp;
         int sampleRate = 48000;
         AudioSource src;
         Coroutine stopping;
@@ -31,8 +31,7 @@ namespace RoadPuzzle
             src.loop = true;
             src.spatialBlend = 0f;
             src.volume = 1f;
-            // silent carrier clip; the actual sound is written in OnAudioFilterRead
-            src.clip = AudioClip.Create("EngineCarrier", sampleRate, 1, sampleRate, false);
+            src.clip = AudioClip.Create("EngineCarrier", sampleRate, 1, sampleRate, false); // silent carrier
         }
 
         public void Begin(float rpm, float volume)
@@ -50,7 +49,7 @@ namespace RoadPuzzle
             targetVol = volume;
         }
 
-        public void End(float fade = 0.35f)
+        public void End(float fade = 0.45f)
         {
             targetVol = 0f;
             if (stopping != null) StopCoroutine(stopping);
@@ -67,35 +66,31 @@ namespace RoadPuzzle
 
         void OnAudioFilterRead(float[] data, int channels)
         {
-            float tr = targetRpm, tv = targetVol;
-            float rpmSlew = 1f - Mathf.Exp(-1f / (0.22f * sampleRate));   // ~0.22 s glide
-            float volSlew = 1f - Mathf.Exp(-1f / (0.08f * sampleRate));
+            float tr = targetRpm, tv = targetVol * masterGain;
+            float rpmSlew = 1f - Mathf.Exp(-1f / (0.35f * sampleRate));   // slow, smooth pitch glides
+            float volSlew = 1f - Mathf.Exp(-1f / (0.12f * sampleRate));
+            const float TwoPi = 6.2831853f;
             for (int i = 0; i < data.Length; i += channels)
             {
                 curRpm += (tr - curRpm) * rpmSlew;
                 curVol += (tv - curVol) * volSlew;
 
-                // slight unevenness between firings, like a real engine
-                wobble += 3.1 / sampleRate;
-                float jitter = 1f + 0.025f * Mathf.Sin((float)(wobble * 6.2831853));
-                double fire = curRpm / 60.0 * 2.0 * jitter;          // 4-cylinder: 2 firings per revolution
-                phase += fire / sampleRate; if (phase >= 1.0) phase -= 1.0;
-                subPhase += fire * 0.5 / sampleRate; if (subPhase >= 1.0) subPhase -= 1.0;
+                // toy-engine pitch: 2000 rpm ~ 95 Hz, 4000 rpm ~ 135 Hz (only a gentle rise)
+                float f = 55f + curRpm * 0.02f;
+                vib += 5.0 / sampleRate;
+                f *= 1f + 0.012f * Mathf.Sin((float)(vib * TwoPi));       // tiny warble
+                phase += f / sampleRate; if (phase >= 1.0) phase -= 1.0;
+                puttPhase += f * 0.25 / sampleRate; if (puttPhase >= 1.0) puttPhase -= 1.0;
 
-                float p = (float)phase;
-                float pulse = Mathf.Exp(-p * 6.5f);                  // combustion pulse
-                float sub = Mathf.Sin((float)(subPhase * 6.2831853)) * 0.45f;
-                noise = noise * 1664525u + 1013904223u;
-                float n = ((noise >> 9) * (1f / 8388608f)) * 2f - 1f;
-                float s = pulse + sub + n * 0.22f * Mathf.Exp(-p * 3f);
+                float ph = (float)phase * TwoPi;
+                float tone = Mathf.Sin(ph) + 0.32f * Mathf.Sin(ph * 2f) + 0.1f * Mathf.Sin(ph * 3f);
+                // soft "putt-putt" amplitude pulse
+                float putt = 0.7f + 0.3f * Mathf.Sin((float)puttPhase * TwoPi);
+                float s = tone * putt * 0.55f;
 
-                // remove DC, then 2-pole low-pass that opens up with RPM
-                dc += (s - dc) * 0.002f;
-                s -= dc;
-                float a = Mathf.Clamp(0.035f + curRpm / 7000f * 0.22f, 0.02f, 0.5f);
-                lp1 += a * (s - lp1);
-                lp2 += a * (lp1 - lp2);
-                float o = Mathf.Clamp(lp2 * curVol * 1.4f, -1f, 1f);
+                // gentle one-pole low-pass keeps it round and quiet
+                lp += 0.18f * (s - lp);
+                float o = Mathf.Clamp(lp * curVol, -1f, 1f);
                 for (int c = 0; c < channels; c++) data[i + c] = o;
             }
         }

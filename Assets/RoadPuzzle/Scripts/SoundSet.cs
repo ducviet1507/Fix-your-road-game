@@ -7,7 +7,8 @@ namespace RoadPuzzle
         UIButton, ToolSelect, TileSelect, Invalid,
         Rotate, Push, Swap, Copy, Destroy, Raise, Lower,
         Undo, Restart, LevelStart, PopupOpen, OutOfTools,
-        CarLaunch, CarExplode, Win, AllComplete
+        CarLaunch, CarExplode, Win, AllComplete,
+        ToolLand, ToolDone
     }
 
     /// <summary>Maps game events to audio clips. A random clip is picked per play, with slight pitch variation.</summary>

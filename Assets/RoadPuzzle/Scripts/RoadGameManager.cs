@@ -173,8 +173,9 @@ namespace RoadPuzzle
             ApplyLook(look0);
             ApplyCamera(cam0);
 
-            const float overlap = 0.3f;                    // new island starts arriving this long after the old one starts leaving
-            const float blend = 1.1f;
+            // the new island follows right behind the leaving sweep instead of piling on top of it
+            float overlap = style == TransitionStyle.Rows ? 0.3f : 0.35f;
+            const float blend = 1.2f;
             StartCoroutine(Blend(blend, k => { ApplyLook(LerpLook(look0, look1, k)); ApplyCamera(LerpCamera(cam0, cam1, k)); }));
             var leaving = StartCoroutine(oldView.RunOut());
             yield return new WaitForSeconds(overlap);
@@ -245,7 +246,7 @@ namespace RoadPuzzle
         {
             for (float t = 0f; t < duration;)
             {
-                t += Time.deltaTime;
+                t += Mathf.Min(Time.deltaTime, 1f / 30f);
                 step(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / duration)));
                 yield return null;
             }

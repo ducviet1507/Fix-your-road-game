@@ -37,8 +37,9 @@ namespace RoadPuzzle
         const float RowStagger = 0.07f;
         const float RowTravel = 7f;     // extra distance past the island's own length
         const float RowDip = 1.6f;
-        const float RainHeight = 9f;
-        const float WaveDepth = 6f;
+        const float RainHeight = 4.5f;
+        const float WaveDepth = 3.5f;
+        const float MaxStep = 1f / 30f;   // a hitch frame never makes pieces jump
 
         float RowDistance => board.W + 2 * BorderRing + RowTravel;
 
@@ -101,9 +102,9 @@ namespace RoadPuzzle
                 float delay;
                 switch (style)
                 {
-                    case TransitionStyle.Vortex: delay = (1f - d01) * 0.45f + (float)rnd.NextDouble() * 0.08f; break;
-                    case TransitionStyle.Wave: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.6f + (float)rnd.NextDouble() * 0.06f; break;
-                    default: delay = (float)rnd.NextDouble() * 0.7f; break;
+                    case TransitionStyle.Vortex: delay = (1f - d01) * 0.4f + (float)rnd.NextDouble() * 0.04f; break;
+                    case TransitionStyle.Wave: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.55f + (float)rnd.NextDouble() * 0.03f; break;
+                    default: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.5f + (float)rnd.NextDouble() * 0.12f; break;   // rain falls in a loose diagonal sweep
                 }
                 var spin = new Vector3((float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f);
                 pieces.Add(new Piece { t = v.transform, home = CellPos(p), cell = p, delay = delay, spin = spin });
@@ -126,6 +127,7 @@ namespace RoadPuzzle
             {
                 var v = ViewAt(p);
                 if (!v) continue;
+                v.gameObject.SetActive(true);
                 v.transform.SetParent(transform, false);
                 v.transform.localPosition = CellPos(p);
                 v.transform.localRotation = Quaternion.identity;
@@ -163,26 +165,30 @@ namespace RoadPuzzle
                 {
                     var c = BoardCenter;
                     var rel = pc.home - c;
-                    float ang = k * (leaving ? 220f : -220f);
-                    var pos = c + Quaternion.Euler(0f, ang, 0f) * (rel * (1f + 2.4f * k)) + Vector3.up * (3.2f * k);
+                    float kk = Mathf.Max(0f, k);
+                    float ang = kk * (leaving ? 160f : -160f);
+                    var pos = c + Quaternion.Euler(0f, ang, 0f) * (rel * (1f + 1.6f * kk)) + Vector3.up * (2.2f * kk);
                     t.localPosition = pos;
-                    t.localRotation = Quaternion.Euler(pc.spin * (300f * k));
-                    t.localScale = Vector3.one * Mathf.Max(0.05f, 1f - 0.85f * k);
+                    t.localRotation = Quaternion.Euler(0f, ang * 0.5f, 0f);
+                    t.localScale = Vector3.one * Mathf.Max(0f, 1f - kk);
                     break;
                 }
                 case TransitionStyle.Wave:
                 {
                     // k < 0 is the small overshoot above home while settling
                     t.localPosition = pc.home + Vector3.up * (-WaveDepth * k);
-                    t.localScale = Vector3.one * Mathf.Clamp01(1f - Mathf.Max(0f, k) * 0.9f);
-                    t.localRotation = Quaternion.Euler(pc.spin.x * 25f * Mathf.Max(0f, k), 0f, pc.spin.z * 25f * Mathf.Max(0f, k));
+                    t.localScale = Vector3.one * Mathf.Clamp01(1f - Mathf.Max(0f, k));
+                    t.localRotation = Quaternion.identity;
                     break;
                 }
                 case TransitionStyle.Rain:
                 {
-                    float y = leaving ? -8f * k : (k >= 0f ? RainHeight * k : -k);
+                    float kk = Mathf.Max(0f, k);
+                    float y = leaving ? -5f * k : (k >= 0f ? RainHeight * k : -k);
                     t.localPosition = pc.home + Vector3.up * y;
-                    t.localRotation = Quaternion.Euler(pc.spin * ((leaving ? 160f : 70f) * Mathf.Max(0f, k)));
+                    // leaving tiles tip over a little and shrink away; arriving tiles fall straight and grow in
+                    t.localRotation = leaving ? Quaternion.Euler(pc.spin.x * 35f * kk, 0f, pc.spin.z * 35f * kk) : Quaternion.identity;
+                    t.localScale = Vector3.one * (leaving ? 1f - kk : 1f - 0.6f * kk);
                     break;
                 }
             }
@@ -194,10 +200,10 @@ namespace RoadPuzzle
         {
             switch (splitStyle)
             {
-                case TransitionStyle.Rows: return leaving ? 0.45f : 0.55f;
-                case TransitionStyle.Vortex: return 0.65f;
-                case TransitionStyle.Wave: return 0.5f;
-                default: return leaving ? 0.45f : 0.55f;
+                case TransitionStyle.Rows: return leaving ? 0.45f : 0.6f;
+                case TransitionStyle.Vortex: return leaving ? 0.5f : 0.6f;
+                case TransitionStyle.Wave: return leaving ? 0.4f : 0.5f;
+                default: return leaving ? 0.4f : 0.5f;
             }
         }
 
@@ -205,13 +211,13 @@ namespace RoadPuzzle
         float K(float t01, bool leaving)
         {
             // leaving: gentle quadratic ease-in (the old cubic sat still too long, then snapped away)
-            if (leaving) return t01 * t01;
+            if (leaving) return t01 * t01 * (3f - t01) * 0.5f;   // eased in, ends moving (no snap)
             switch (splitStyle)
             {
                 case TransitionStyle.Rain:
                     // fall with gravity, then one small hop
                     if (t01 < 0.8f) { float u = t01 / 0.8f; return 1f - u * u; }
-                    return -0.18f * Mathf.Sin((t01 - 0.8f) / 0.2f * Mathf.PI);
+                    return -0.1f * Mathf.Sin((t01 - 0.8f) / 0.2f * Mathf.PI);
                 case TransitionStyle.Wave: return 1f - EaseOutBack(t01);
                 case TransitionStyle.Rows: return 1f - EaseOutCubic(t01);
                 default: return 1f - EaseOutCubic(t01);
@@ -230,11 +236,14 @@ namespace RoadPuzzle
             foreach (var pc in pieces) maxDelay = Mathf.Max(maxDelay, pc.delay);
             for (float time = 0f; time < maxDelay + dur;)
             {
-                time += Time.deltaTime;
+                time += Mathf.Min(Time.deltaTime, MaxStep);
                 foreach (var pc in pieces)
                 {
                     if (!pc.t) continue;
                     float t01 = Mathf.Clamp01((time - pc.delay) / dur);
+                    bool hidden = splitStyle != TransitionStyle.Rows && (leaving ? t01 >= 1f : time < pc.delay);
+                    if (pc.t.gameObject.activeSelf == hidden) pc.t.gameObject.SetActive(!hidden);
+                    if (hidden) continue;
                     Pose(pc, K(t01, leaving), leaving);
                     if (!leaving && splitStyle == TransitionStyle.Rain && !pc.landed && t01 >= 0.8f)
                     {
@@ -272,7 +281,7 @@ namespace RoadPuzzle
         public void PrepareIntro(TransitionStyle style)
         {
             Split(style);
-            foreach (var pc in pieces) Pose(pc, 1f, false);
+            foreach (var pc in pieces) { Pose(pc, 1f, false); if (style != TransitionStyle.Rows) pc.t.gameObject.SetActive(false); }
         }
 
         public IEnumerator AnimateIn()

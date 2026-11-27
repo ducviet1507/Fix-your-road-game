@@ -1,6 +1,6 @@
 # Handoff – continue development on a new device
 
-_Last updated: 2026-11-26_
+_Last updated: 2026-11-27_ (dev machine: `D:\Games\Fix-your-road-game`, opened directly in Unity)
 
 ## Set up a new machine
 1. Install **Unity 6000.4.0f1** (or newer 6000.4.x) with **Android Build Support**.
@@ -21,9 +21,20 @@ _Last updated: 2026-11-26_
      claude mcp add -s local -t stdio unityMCP -- <path-to>/uvx.exe --from mcpforunityserver==10.1.0 mcp-for-unity --transport stdio
      ```
    - Keep the Unity Editor open. The server finds the Editor's bridge port by itself via `~/.unity-mcp/` (it was 64000 on the last machine).
-6. On first open, Unity may generate pipeline settings: `Assets/UniversalRenderPipelineGlobalSettings.asset`, `Assets/HDRPDefaultResources/`, `Assets/DefaultVolumeProfile.asset`, plus small `ProjectSettings/*` changes. These are not committed yet, so a new machine will regenerate them; that is harmless.
+6. On first open after a pull, Unity re-resolves packages and regenerates `Packages/packages-lock.json`; this takes a minute.
+7. GitHub sign-in: the first `git push` on a new machine opens a Git Credential Manager window (it can hide behind Unity). Sign in as **ducviet1507**.
 
 ## Current state
+
+### Project cleanup (2026-11-27)
+- **Built-in render pipeline only.** HDRP, URP and Shader Graph were removed, together with the pipeline default assets they generated. Don't re-add them; the game's shaders are built-in RP.
+- **Legacy Input Manager only** (`activeInputHandler: 0`). The game uses `UnityEngine.Input` and a `StandaloneInputModule`. The Input System package was removed. The console notice "Input Manager is marked for deprecation" is expected.
+- **Other removed packages:** Visual Scripting, Timeline, AI Assistant/Inference, Multiplayer Center, Collab, VS Code.
+- **Remaining packages:** Unity MCP, UGUI, Rider/Visual Studio, Test Framework and the built-in modules.
+- **Kenney assets:** only the 81 models used by `TileSet_Kenney.asset`, the themes and the scene are kept, plus each kit's `Textures/colormap.png` and `License.txt`. Kenney went from 26 MB to 3.5 MB.
+  - To add a model, copy it from the original Kenney pack together with its `.meta`.
+  - To find unused assets again, compare `AssetDatabase.GetDependencies` of `Assets/RoadPuzzle` + `Assets/Scenes` against `Assets/Kenney`.
+- **Ignored:** `Assets/Screenshots/` (MCP test captures).
 - **Platform:** Android, portrait only. UI is built in code at 1080x1920 reference (`GameUI.cs`).
 - **Tools:** Push, Rotate, Swap, Copy, Destroy, Raise, Lower.
 - **Levels:** 55 total.
@@ -69,8 +80,16 @@ _Last updated: 2026-11-26_
   - **Rain:** tiles tumble down; new tiles drop from the sky with a dust ring.
 - **Overlapped morph** (`RoadGameManager.TransitionTo`):
   - The old `BoardView` is cut into pieces and a new `BoardView` is built in the first frame.
-  - The new island starts arriving 0.3 s after the old one starts leaving.
-  - Camera pose, sky gradient, sun and ambient light blend over 1.1 s. The old view is then destroyed.
+  - The new island starts arriving 0.35 s after the old one starts leaving (0.3 s for Rows). Its sweep follows right behind the leaving one instead of piling on top of it.
+  - Camera pose, sky gradient, sun and ambient light blend over 1.2 s. The old view is then destroyed.
+  - The whole change settles in about 1.3 s.
+- **Smoothing pass (2026-11-27):**
+  - Every per-cell style sweeps in a readable order. Wave and Rain go diagonally; Vortex goes from the centre outwards. There is only a little random jitter.
+  - Pieces that haven't started arriving are hidden, so nothing hovers in the sky on the first frame. Pieces that have finished leaving are hidden too.
+  - Leaving tiles shrink to 0; arriving Rain tiles fall straight down, growing in, with no tumble.
+  - Rain height is 4.5 and Wave depth 3.5. Vortex spins less.
+  - Each step is clamped to 1/30 s (`MaxStep`, and in `Blend`), so a hitch frame never makes pieces jump.
+  - To check visually, render `Camera.main` into a RenderTexture every ~0.12 s during `GoToLevel` and tile the frames into a contact sheet.
 - Used for Next (after a win), level select, and the first island after the loading splash. Restart/Retry reload instantly.
 
 ### FX

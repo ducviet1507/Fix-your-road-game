@@ -45,3 +45,7 @@ Desktop.ini
 
 # Local AI assistant settings
 .claude/settings.local.json
+
+# MCP test captures
+/[Aa]ssets/[Ss]creenshots/
+/[Aa]ssets/[Ss]creenshots.meta

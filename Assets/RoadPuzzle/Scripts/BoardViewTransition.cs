@@ -11,26 +11,34 @@ namespace RoadPuzzle
         Vortex,  // every tile spins outwards in a whirl and shrinks; the next island whirls in
         Wave,    // a diagonal wave sinks the tiles; the next island rises tile by tile like piano keys
         Rain,    // tiles tumble down one by one; the next island's tiles drop from the sky and bounce
+        Ripple,  // one rolling wave sweeps across: each tile rises, flips over like a card and lands as the new map's tile
     }
 
     /// <summary>
     /// Level change: the island (playable cells + forest border) is cut into pieces — one slab per row, or one
-    /// block per cell — which fly away; the next island arrives the same way and is joined back into one mesh.
+    /// block per cell — which fly away; the next island arrives the same way.
+    /// Pieces that are at rest are drawn by the island mesh itself (rebuilt as they land / take off), so landed
+    /// tiles are joined seamlessly one by one and nothing snaps together at the end.
     /// </summary>
     public partial class BoardView
     {
         class Piece
         {
             public Transform t;
+            public Renderer block;    // the piece's own closed ground block (hidden while at rest)
+            public readonly List<Vector2Int> cells = new List<Vector2Int>();
             public Vector3 home;      // rest local position
-            public Vector2Int cell;   // for per-cell styles
             public float delay;
             public Vector3 spin;      // random tumble axis/amount
-            public bool landed;
+            public float s;           // ripple: position along the wave direction (world x + z)
+            public bool landed, atRest;
         }
 
         readonly List<Piece> pieces = new List<Piece>();
         readonly List<Transform> rowSlabs = new List<Transform>();
+        readonly HashSet<Vector2Int> restCells = new HashSet<Vector2Int>();
+        int restTotal;
+        bool restDirty;
         GameObject islandShadow;
         TransitionStyle splitStyle;
 
@@ -41,7 +49,17 @@ namespace RoadPuzzle
         const float WaveDepth = 3.5f;
         const float MaxStep = 1f / 30f;   // a hitch frame never makes pieces jump
 
+        // ripple: a crest of RippleWidth cells rolls along +x+z
+        const float RippleWidth = 2.2f;
+        const float RippleHeight = 0.9f;
+        const float RippleFlip = 1.2f;    // arriving tiles finish flipping this many widths behind the crest
+        const float RippleSettle = 2.4f;  // ... and stop bobbing here
+        float rippleStart = float.NaN, rippleSpeed = 6f;
+        static readonly Vector3 RippleAxis = new Vector3(1f, 0f, -1f).normalized;
+
         float RowDistance => board.W + 2 * BorderRing + RowTravel;
+
+        public Vector3 WorldCenter => transform.TransformPoint(BoardCenter);
 
         IEnumerable<Vector2Int> DrawnCells()
         {
@@ -52,13 +70,11 @@ namespace RoadPuzzle
         }
 
         // ------------------------------------------------------------ split / join
-        void Split(TransitionStyle style)
+        void Split(TransitionStyle style, bool startAtRest)
         {
             Join();
             ClearLiftFx();
             foreach (var p in new List<Vector2Int>(detached)) MergeBack(p);   // drop any standalone ground blocks
-            terrainFilter.GetComponent<MeshRenderer>().enabled = false;
-            if (islandShadow) islandShadow.SetActive(false);
             splitStyle = style;
             var rnd = new System.Random(levelSeed * 31 + (int)style);
             var car = transform.Find("Car");
@@ -69,55 +85,94 @@ namespace RoadPuzzle
                 for (int y = y0; y <= y1; y++)
                 {
                     int row = y;
-                    var cells = new List<Vector2Int>();
-                    foreach (var p in DrawnCells()) if (p.y == row) cells.Add(p);
+                    var pc = new Piece { home = Vector3.zero, delay = (y - y0) * RowStagger };   // nearest row moves first when leaving
+                    foreach (var p in DrawnCells()) if (p.y == row) pc.cells.Add(p);
                     var slab = new GameObject("Row_" + y, typeof(MeshFilter), typeof(MeshRenderer));
                     slab.transform.SetParent(transform, false);
-                    slab.GetComponent<MeshFilter>().sharedMesh = TerrainBuilder.Build(q => q.y == row ? ShownHeight(q) : -1, cells, Vector3.zero);
-                    slab.GetComponent<MeshRenderer>().sharedMaterials = new[] { terrainMat, waterMat };
-                    foreach (var p in cells) { var v = ViewAt(p); if (v) v.transform.SetParent(slab.transform, true); }
+                    slab.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => q.y == row ? ShownHeight(q) : -1, pc.cells, Vector3.zero);
+                    var mr = slab.GetComponent<MeshRenderer>();
+                    mr.sharedMaterials = new[] { terrainMat, waterMat };
+                    foreach (var p in pc.cells) { var v = ViewAt(p); if (v) v.transform.SetParent(slab.transform, true); }
                     rowSlabs.Add(slab.transform);
-                    // nearest row moves first when leaving
-                    pieces.Add(new Piece { t = slab.transform, home = Vector3.zero, delay = (y - y0) * RowStagger });
+                    pc.t = slab.transform; pc.block = mr;
+                    pieces.Add(pc);
                 }
                 if (car) car.SetParent(rowSlabs[Mathf.Clamp(Mathf.RoundToInt(car.localPosition.z) + BorderRing, 0, rowSlabs.Count - 1)], true);
-                return;
+            }
+            else
+            {
+                // per-cell styles: every cell carries its own block of ground (or water)
+                var center = BoardCenter;
+                float maxDist = 0.01f;
+                foreach (var p in DrawnCells()) maxDist = Mathf.Max(maxDist, Vector3.Distance(CellPos(p), center));
+                int diagMax = shown.W + shown.H + 2 * BorderRing;
+                foreach (var p in DrawnCells())
+                {
+                    var v = ViewAt(p);
+                    if (!v) continue;
+                    int h = ShownHeight(p);
+                    var block = new GameObject("Piece", typeof(MeshFilter), typeof(MeshRenderer));
+                    block.transform.SetParent(v.transform, false);
+                    block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, -CellPos(p));
+                    var mr = block.GetComponent<MeshRenderer>();
+                    mr.sharedMaterials = new[] { terrainMat, waterMat };
+                    float d01 = Vector3.Distance(CellPos(p), center) / maxDist;
+                    float delay;
+                    switch (style)
+                    {
+                        case TransitionStyle.Vortex: delay = (1f - d01) * 0.4f + (float)rnd.NextDouble() * 0.04f; break;
+                        case TransitionStyle.Wave: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.55f + (float)rnd.NextDouble() * 0.03f; break;
+                        default: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.5f + (float)rnd.NextDouble() * 0.12f; break;   // rain falls in a loose diagonal sweep
+                    }
+                    var spin = new Vector3((float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f);
+                    var pc = new Piece { t = v.transform, block = mr, home = CellPos(p), delay = delay, spin = spin };
+                    pc.cells.Add(p);
+                    pieces.Add(pc);
+                }
+                if (car)
+                {
+                    var cp = new Vector2Int(Mathf.RoundToInt(car.localPosition.x), Mathf.RoundToInt(car.localPosition.z));
+                    var cv = ViewAt(cp);
+                    if (cv) car.SetParent(cv.transform, true);
+                }
             }
 
-            // per-cell styles: every cell carries its own block of ground (or water)
-            var center = BoardCenter;
-            float maxDist = 0.01f;
-            foreach (var p in DrawnCells()) maxDist = Mathf.Max(maxDist, Vector3.Distance(CellPos(p), center));
-            int diagMax = shown.W + shown.H + 2 * BorderRing;
-            foreach (var p in DrawnCells())
+            // at rest = drawn by the island mesh; moving = drawn by its own block
+            restCells.Clear();
+            restTotal = 0;
+            foreach (var pc in pieces)
             {
-                var v = ViewAt(p);
-                if (!v) continue;
-                int h = ShownHeight(p);
-                var block = new GameObject("Piece", typeof(MeshFilter), typeof(MeshRenderer));
-                block.transform.SetParent(v.transform, false);
-                block.GetComponent<MeshFilter>().sharedMesh = TerrainBuilder.Build(q => q == p ? h : -1, new[] { p }, -CellPos(p));
-                block.GetComponent<MeshRenderer>().sharedMaterials = new[] { terrainMat, waterMat };
-                float d01 = Vector3.Distance(CellPos(p), center) / maxDist;
-                float delay;
-                switch (style)
-                {
-                    case TransitionStyle.Vortex: delay = (1f - d01) * 0.4f + (float)rnd.NextDouble() * 0.04f; break;
-                    case TransitionStyle.Wave: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.55f + (float)rnd.NextDouble() * 0.03f; break;
-                    default: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.5f + (float)rnd.NextDouble() * 0.12f; break;   // rain falls in a loose diagonal sweep
-                }
-                var spin = new Vector3((float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f);
-                pieces.Add(new Piece { t = v.transform, home = CellPos(p), cell = p, delay = delay, spin = spin });
+                restTotal += pc.cells.Count;
+                pc.atRest = startAtRest;
+                pc.block.enabled = !startAtRest;
+                if (startAtRest) foreach (var c in pc.cells) restCells.Add(c);
             }
-            if (car)
+            RebuildRest();
+        }
+
+        void SetAtRest(Piece pc, bool rest)
+        {
+            if (pc.atRest == rest) return;
+            pc.atRest = rest;
+            if (pc.block) pc.block.enabled = !rest;
+            foreach (var c in pc.cells) { if (rest) restCells.Add(c); else restCells.Remove(c); }
+            restDirty = true;
+        }
+
+        /// <summary>Island mesh = every resting cell, with proper walls where a neighbour is still in the air.</summary>
+        void RebuildRest()
+        {
+            restDirty = false;
+            BuildTerrain(q => restCells.Contains(q) ? ShownHeight(q) : -1, restCells, Vector3.zero, terrainMesh);
+            terrainFilter.GetComponent<MeshRenderer>().enabled = true;
+            if (islandShadow)
             {
-                var cp = new Vector2Int(Mathf.RoundToInt(car.localPosition.x), Mathf.RoundToInt(car.localPosition.z));
-                var cv = ViewAt(cp);
-                if (cv) car.SetParent(cv.transform, true);
+                islandShadow.SetActive(true);
+                if (islandShadowMat) { var sc = islandShadowMat.color; sc.a = IslandShadowAlpha * restCells.Count / Mathf.Max(1, restTotal); islandShadowMat.color = sc; }
             }
         }
 
-        /// <summary>Puts every view back in place and shows the single island mesh again.</summary>
+        /// <summary>Puts every view back in place and shows the whole island mesh again.</summary>
         void Join()
         {
             if (pieces.Count == 0 && rowSlabs.Count == 0) return;
@@ -139,8 +194,11 @@ namespace RoadPuzzle
                 if (s) { Destroy(s.GetComponent<MeshFilter>().sharedMesh); Destroy(s.gameObject); }
             rowSlabs.Clear();
             pieces.Clear();
+            restCells.Clear();
+            RebuildTerrain();
             terrainFilter.GetComponent<MeshRenderer>().enabled = true;
             if (islandShadow) islandShadow.SetActive(true);
+            if (islandShadowMat) { var sc = islandShadowMat.color; sc.a = IslandShadowAlpha; islandShadowMat.color = sc; }
         }
 
         Transform FindCar()
@@ -210,7 +268,6 @@ namespace RoadPuzzle
         /// <summary>k for a piece at local time t01 (0..1).</summary>
         float K(float t01, bool leaving)
         {
-            // leaving: gentle quadratic ease-in (the old cubic sat still too long, then snapped away)
             if (leaving) return t01 * t01 * (3f - t01) * 0.5f;   // eased in, ends moving (no snap)
             switch (splitStyle)
             {
@@ -219,13 +276,13 @@ namespace RoadPuzzle
                     if (t01 < 0.8f) { float u = t01 / 0.8f; return 1f - u * u; }
                     return -0.1f * Mathf.Sin((t01 - 0.8f) / 0.2f * Mathf.PI);
                 case TransitionStyle.Wave: return 1f - EaseOutBack(t01);
-                case TransitionStyle.Rows: return 1f - EaseOutCubic(t01);
                 default: return 1f - EaseOutCubic(t01);
             }
         }
 
         IEnumerator Run(bool leaving)
         {
+            if (splitStyle == TransitionStyle.Ripple) { yield return RunRipple(leaving); yield break; }
             float dur = PieceTime(leaving), maxDelay = 0f;
             // arriving reverses the leaving order (far row / outer ring first, ...)
             if (!leaving && (splitStyle == TransitionStyle.Rows || splitStyle == TransitionStyle.Vortex))
@@ -241,30 +298,103 @@ namespace RoadPuzzle
                 {
                     if (!pc.t) continue;
                     float t01 = Mathf.Clamp01((time - pc.delay) / dur);
+                    // resting = not yet taken off (leaving) / fully landed (arriving): drawn by the island mesh
+                    bool rest = leaving ? time <= pc.delay : t01 >= 1f;
+                    SetAtRest(pc, rest);
                     bool hidden = splitStyle != TransitionStyle.Rows && (leaving ? t01 >= 1f : time < pc.delay);
                     if (pc.t.gameObject.activeSelf == hidden) pc.t.gameObject.SetActive(!hidden);
                     if (hidden) continue;
-                    Pose(pc, K(t01, leaving), leaving);
+                    Pose(pc, rest ? 0f : K(t01, leaving), leaving);
                     if (!leaving && splitStyle == TransitionStyle.Rain && !pc.landed && t01 >= 0.8f)
                     {
                         pc.landed = true;
-                        if (board.InBounds(pc.cell) || IsBorder(pc.cell))
-                            SpawnRing(pc.home + Vector3.up * (ShownHeight(pc.cell) * HeightUnit + 0.04f), new Color(1f, 1f, 1f, 0.55f), 1.8f, 0.35f);
+                        var cell = pc.cells[0];
+                        SpawnRing(pc.home + Vector3.up * (ShownHeight(cell) * HeightUnit + 0.04f), new Color(1f, 1f, 1f, 0.55f), 1.8f, 0.35f);
                     }
                 }
+                if (restDirty) RebuildRest();
                 yield return null;
             }
+        }
+
+        // ------------------------------------------------------------ ripple (card-flip wave)
+        /// <summary>Both islands get the same start + speed so the old tile flips away exactly as the new one flips in.</summary>
+        public void SetRipple(float start, float speed) { rippleStart = start; rippleSpeed = speed; }
+
+        /// <summary>Min/max of world (x + z) over this island's cells — where the ripple has to travel.</summary>
+        public Vector2 RippleRange()
+        {
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (var p in DrawnCells())
+            {
+                var w = transform.TransformPoint(CellPos(p));
+                lo = Mathf.Min(lo, w.x + w.z); hi = Mathf.Max(hi, w.x + w.z);
+            }
+            return new Vector2(lo, hi);
+        }
+
+        void PoseRipple(Piece pc, float u, bool leaving)
+        {
+            var t = pc.t;
+            if (leaving)
+            {
+                // rides up the front of the crest and tips over until it is edge-on at the top
+                float a = Mathf.Clamp01(u + 1f);
+                t.localPosition = pc.home + Vector3.up * (RippleHeight * Mathf.Sin(a * Mathf.PI * 0.5f));
+                t.localRotation = Quaternion.AngleAxis(90f * a * a, RippleAxis);
+                return;
+            }
+            if (u < RippleFlip)
+            {
+                // starts edge-on at the top of the crest and flips down into place on the back of the wave
+                float b = Mathf.Clamp01(u / RippleFlip);
+                t.localPosition = pc.home + Vector3.up * (RippleHeight * Mathf.Cos(b * Mathf.PI * 0.5f));
+                t.localRotation = Quaternion.AngleAxis(-90f * (1f - b) * (1f - b), RippleAxis);
+                return;
+            }
+            // a last little undulation as the wave rolls on
+            float c = Mathf.Clamp01((u - RippleFlip) / (RippleSettle - RippleFlip));
+            t.localPosition = pc.home + Vector3.up * (-0.07f * Mathf.Sin(c * Mathf.PI));
+            t.localRotation = Quaternion.identity;
+        }
+
+        IEnumerator RunRipple(bool leaving)
+        {
+            var range = RippleRange();
+            if (float.IsNaN(rippleStart)) rippleStart = range.x - 0.5f;
+            foreach (var pc in pieces) { var w = transform.TransformPoint(pc.home); pc.s = w.x + w.z; }
+            float end = leaving ? range.y + RippleWidth : range.y + RippleSettle * RippleWidth;
+            for (float time = 0f; rippleStart + rippleSpeed * time < end;)
+            {
+                time += Mathf.Min(Time.deltaTime, MaxStep);
+                float front = rippleStart + rippleSpeed * time;
+                foreach (var pc in pieces)
+                {
+                    if (!pc.t) continue;
+                    float u = (front - pc.s) / RippleWidth;   // <0: wave not here yet, 0: crest
+                    bool rest = leaving ? u <= -1f : u >= RippleSettle;
+                    bool hidden = leaving ? u >= 0f : u < 0f;
+                    SetAtRest(pc, rest);
+                    if (pc.t.gameObject.activeSelf == hidden) pc.t.gameObject.SetActive(!hidden);
+                    if (hidden) continue;
+                    if (rest) { pc.t.localPosition = pc.home; pc.t.localRotation = Quaternion.identity; }
+                    else PoseRipple(pc, u, leaving);
+                }
+                if (restDirty) RebuildRest();
+                yield return null;
+            }
+            rippleStart = float.NaN;
         }
 
         // ------------------------------------------------------------ public API
         public IEnumerator AnimateOut(TransitionStyle style)
         {
-            Split(style);
+            Split(style, true);
             yield return Run(true);
         }
 
         /// <summary>Cuts the island into pieces now (while its own theme colours are still active); RunOut animates them.</summary>
-        public void BeginOut(TransitionStyle style) => Split(style);
+        public void BeginOut(TransitionStyle style) => Split(style, true);
 
         public IEnumerator RunOut() => Run(true);
 
@@ -274,14 +404,19 @@ namespace RoadPuzzle
             if (terrainMesh) Destroy(terrainMesh);
             if (terrainMat) Destroy(terrainMat);
             if (waterMat) Destroy(waterMat);
+            if (islandShadowMat) Destroy(islandShadowMat);
             foreach (var m in recolor.Values) if (m) Destroy(m);
         }
 
         /// <summary>Puts a freshly built island's pieces in their "away" pose so the first rendered frame is already empty.</summary>
         public void PrepareIntro(TransitionStyle style)
         {
-            Split(style);
-            foreach (var pc in pieces) { Pose(pc, 1f, false); if (style != TransitionStyle.Rows) pc.t.gameObject.SetActive(false); }
+            Split(style, false);
+            foreach (var pc in pieces)
+            {
+                if (style == TransitionStyle.Rows) Pose(pc, 1f, false);
+                else pc.t.gameObject.SetActive(false);
+            }
         }
 
         public IEnumerator AnimateIn()

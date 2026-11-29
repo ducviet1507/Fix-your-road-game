@@ -25,6 +25,19 @@ namespace RoadPuzzle.EditorTools
             return $"L{levelIndex + 1} '{def.title}': NO solution within {maxDepth} moves ({sw.ElapsedMilliseconds}ms)";
         }
 
+        /// <summary>Fewest moves that solve the board with these tool cards: 0 = none within maxDepth, -1 = timed out.</summary>
+        public static int MinMoves(Board board, int[] tools, int maxDepth, int timeoutMs)
+        {
+            var sw = Stopwatch.StartNew();
+            for (int depth = 1; depth <= maxDepth; depth++)
+            {
+                var r = Dfs(board, (int[])tools.Clone(), depth, new List<string>(), new HashSet<long>(), sw, timeoutMs);
+                if (r == 1) return depth;
+                if (r == -1) return -1;
+            }
+            return 0;
+        }
+
         static long Hash(Board b, int[] tools)
         {
             unchecked

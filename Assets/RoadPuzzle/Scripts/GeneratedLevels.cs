@@ -7,562 +7,813 @@ namespace RoadPuzzle
         {
             new LevelDef
             {
-                title = "Clover Lane", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 90,
-                tools = new[] { T(ToolType.Push, 1), T(ToolType.Lower, 1) },
+                title = "Turn It", theme = "Meadow", difficulty = Difficulty.Easy, timeLimit = 85,
+                newTools = new[] { ToolType.Rotate },
+                tools = new[] { T(ToolType.Rotate, 1) },
                 rows = new[]
                 {
-                    "12A 1c 1- 16 0- 18B",
-                    "1- 13 1a 1a 29 1-",
-                    "1- 1- 0- 1- 1- 1-",
+                    "1- 1- 1- 1- 1-",
+                    "12B 1c 1- 16 18A",
+                    "1- 15 1- 15 1-",
+                    "1- 13 1a 1c 1-",
+                    "1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Two Turns", theme = "Meadow", difficulty = Difficulty.Easy, timeLimit = 105,
+                tools = new[] { T(ToolType.Rotate, 2) },
+                rows = new[]
+                {
+                    "1- 14B 1- 1- 1-",
+                    "1- 13 1a 1c 1-",
+                    "1- 1- 1- 1a 1-",
+                    "1- 1- 1- 15 1-",
+                    "1- 12A 1a 1c 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Push It", theme = "Meadow", difficulty = Difficulty.Easy, timeLimit = 90,
+                newTools = new[] { ToolType.Push },
+                tools = new[] { T(ToolType.Push, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1-",
+                    "1- 16 1a 1c 1-",
+                    "12A 19 1- 15 1-",
+                    "1- 1- 16 0- 19",
+                    "1- 1- 15 1- 1-",
+                    "1- 1- 11B 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Swap Meet", theme = "Meadow", difficulty = Difficulty.Easy, timeLimit = 110,
+                newTools = new[] { ToolType.Swap },
+                tools = new[] { T(ToolType.Swap, 2) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1-",
+                    "1- 1- 16 1a 1c 1-",
+                    "12A 1a 1- 1- 15 1-",
+                    "1- 1- 19 1- 19 1-",
+                    "1- 1- 1- 11B 1- 16",
+                },
+            },
+            new LevelDef
+            {
+                title = "Copy Cat", theme = "Meadow", difficulty = Difficulty.Easy, timeLimit = 95,
+                newTools = new[] { ToolType.Copy },
+                tools = new[] { T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "1- 14B 1- 1- 1- 1-",
+                    "1- 13 1a 1a 1c 1-L",
+                    "1- 1- 1- 1- 15 1-",
+                    "1- 1- 16 1- 19 1-",
+                    "12A 1a 19 1- 1- 1-L",
                     "1- 1- 1- 1- 1- 1-",
                 },
             },
             new LevelDef
             {
-                title = "Sunny Fields", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 90,
-                tools = new[] { T(ToolType.Rotate, 2) },
+                title = "First Snow", theme = "Winter", difficulty = Difficulty.Easy, timeLimit = 115,
+                newTools = new[] { ToolType.Destroy },
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Destroy, 1) },
                 rows = new[]
                 {
-                    "1- 1- 1- 1- 0- 1-",
-                    "0- 16 1a 15 15 18B",
-                    "0- 15 1-L 1- 1- 1-",
-                    "12A 19 1-L 1- 1- 1-L",
-                },
-            },
-            new LevelDef
-            {
-                title = "Daisy Bend", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 110,
-                tools = new[] { T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Rotate, 1) },
-                rows = new[]
-                {
-                    "1- 1- 16 15 1c 1-",
-                    "1- 1- 15 0- 15 1-",
-                    "0- 1a 15 1- 15 1-",
-                    "12A 1- 19 1- 13 18B",
-                },
-            },
-            new LevelDef
-            {
-                title = "Hilltop Drive", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 110,
-                tools = new[] { T(ToolType.Push, 2), T(ToolType.Destroy, 1) },
-                rows = new[]
-                {
-                    "1- 16 1a 0- 1c 0-",
-                    "1-L 1- 15 13 1a 18B",
-                    "1- 15 1- 1- 1- 1-L",
-                    "12A 19 1- 1- 1- 0-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Butterfly Pass", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 90,
-                tools = new[] { T(ToolType.Push, 1), T(ToolType.Swap, 1) },
-                rows = new[]
-                {
-                    "1- 1- 0- 1- 1- 18B",
+                    "1- 1- 1- 1- 1- 1-",
+                    "1- 1- 16 1a 1c 1-",
+                    "12A 1a 19 1- 15 1-",
                     "1- 1- 1- 16 19 1-",
-                    "12A 1c 16 19 16 1-",
-                    "0- 13 0- 19 1- 1-",
+                    "1- 16 1- 19 1- 1-",
+                    "1- 1-L 11B 1- 1- 1-",
                 },
             },
             new LevelDef
             {
-                title = "Green Valley", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 120,
-                tools = new[] { T(ToolType.Push, 2), T(ToolType.Destroy, 1) },
+                title = "Icicle Road", theme = "Winter", difficulty = Difficulty.Normal, timeLimit = 115,
+                newTools = new[] { ToolType.Raise, ToolType.Lower },
+                tools = new[] { T(ToolType.Raise, 1), T(ToolType.Lower, 1) },
                 rows = new[]
                 {
-                    "1- 0- 1- 1- 1- 26 28B",
-                    "1- 1- 1- 1- 0- 0- 25",
-                    "1- 0- 1- 16 1E 29 2-",
-                    "12A 1c 1- 15 1- 2- 2-",
-                    "13 1- 1a 19 1- 2- 2-",
+                    "2-L 24B 2- 2- 2- 2-",
+                    "2- 13 2a 2a 2c 2-L",
+                    "1- 2-L 2- 1- 1N 1-",
+                    "1- 1- 1- 26 19 1-",
+                    "12A 1a 1a 19 1- 1-",
+                    "1- 1- 1- 1- 1- 1-",
                 },
             },
             new LevelDef
             {
-                title = "Picnic Road", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 100,
+                title = "Polar Pass", theme = "Winter", difficulty = Difficulty.Normal, timeLimit = 115,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1a 1- 1-",
+                    "1- 16 1a 0- 1c 1-",
+                    "0- 15 0- 0- 13 18B",
+                    "0- 13 1a 1- 0- 0-",
+                    "1- 1- 1- 15 1- 1-",
+                    "1- 1- 1- 11A 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Snowball Bend", theme = "Winter", difficulty = Difficulty.Normal, timeLimit = 115,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Raise, 1) },
+                rows = new[]
+                {
+                    "0- 14A 1- 1- 1- 0-",
+                    "0- 15 1- 1- 1- 0-",
+                    "1- 13 1a 0- 1c 1-",
+                    "1- 1- 1- 1a 1S 1-",
+                    "2- 26 2a 2a 19 2-",
+                    "2- 21B 2- 2- 2- 2-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Frosty Lane", theme = "Winter", difficulty = Difficulty.Normal, timeLimit = 140,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "0- 0- 2- 24B 2- 2-",
+                    "0- 0- 1- 23 2c 2-",
+                    "12A 1a 1c 1- 25 2-",
+                    "1- 1- 1a 1- 1N 1-",
+                    "1- 1- 13 1a 1- 19",
+                    "0- 0- 1- 1- 1- 1-L",
+                },
+            },
+            new LevelDef
+            {
+                title = "Dune Road", theme = "Desert", difficulty = Difficulty.Normal, timeLimit = 115,
                 tools = new[] { T(ToolType.Push, 1), T(ToolType.Lower, 1) },
                 rows = new[]
                 {
-                    "1- 1-L 1- 1- 1- 1- 1-",
-                    "1- 1- 1- 1- 16 1a 18B",
-                    "0- 0- 16 2a 19 0- 1-",
-                    "12A 1a 0- 1- 0- 0- 1-",
-                    "1- 1- 19 1- 1- 1- 1-",
+                    "1- 1- 1- 1- 1- 0-",
+                    "12B 1a 1c 0- 0- 14A",
+                    "0- 0- 15 0- 0- 15",
+                    "1- 1- 15 1- 16 19",
+                    "1- 1- 23 1a 0- 19",
+                    "1- 1- 1- 1- 0- 0-",
                 },
             },
             new LevelDef
             {
-                title = "Windmill Way", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 100,
-                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Raise, 1) },
+                title = "Cactus Corner", theme = "Desert", difficulty = Difficulty.Normal, timeLimit = 115,
+                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Swap, 1) },
                 rows = new[]
                 {
-                    "0- 1- 1- 1- 1- 2- 2-",
-                    "1- 1- 1- 1- 1- 2- 2-",
-                    "12A 1a 1a 1c 1- 23 28B",
-                    "1- 1- 1- 15 0- 25 2-",
-                    "1- 0- 1- 13 1E 19 0-",
+                    "1- 1- 2- 24B 23 2-",
+                    "1- 1- 1- 2- 2c 2-",
+                    "12A 1a 16 1- 25 2-",
+                    "1- 1- 15 1- 25 2-",
+                    "1- 1- 13 1E 29 2-",
+                    "1- 1- 1- 1- 2- 2-",
                 },
             },
             new LevelDef
             {
-                title = "Pond Crossing", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 120,
+                title = "Sandstorm Alley", theme = "Desert", difficulty = Difficulty.Normal, timeLimit = 115,
+                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "0- 0- 1- 1- 1- 1-",
+                    "12A 1a 1c 1- 13 18B",
+                    "1- 0- 15 1- 15 1-",
+                    "1- 0- 25 1- 15 1-",
+                    "0- 0- 13 1a 19 1-",
+                    "0- 0- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Camel Crossing", theme = "Desert", difficulty = Difficulty.Normal, timeLimit = 115,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1-L 1- 0- 0-",
+                    "12A 1a 16 16 0- 18B",
+                    "1- 1- 15 1- 15 1-",
+                    "0- 0- 15 0- 15 0-",
+                    "1- 1- 13 1a 19 1-",
+                    "1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Dune Drift", theme = "Desert", difficulty = Difficulty.Normal, timeLimit = 115,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Swap, 1) },
+                rows = new[]
+                {
+                    "2- 1c 24B 2- 2c 0-",
+                    "1- 2- 23 2a 0- 2-",
+                    "1- 1- 1- 2- 25 2-",
+                    "12A 1a 2- 1- 25 2-",
+                    "1- 1- 13 1E 29 2-",
+                    "1-L 1-L 1- 1- 2- 2-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Falling Leaves", theme = "Autumn", difficulty = Difficulty.Normal, timeLimit = 115,
+                tools = new[] { T(ToolType.Swap, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 15 1- 1-",
+                    "12A 1a 1c 1- 16 18B",
+                    "1- 1- 15 1- 15 1-",
+                    "1- 1- 1- 1- 15 1-",
+                    "1- 1- 13 2a 19 1-",
+                    "1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Maple Mile", theme = "Autumn", difficulty = Difficulty.Normal, timeLimit = 145,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Swap, 1), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "1- 15 14A 1- 1- 1-",
+                    "1- 1- 1- 1- 1- 1-",
+                    "1- 1- 13 1c 1- 1-",
+                    "12B 1c 1- 13 1c 1-",
+                    "1- 13 1c 1- 15 1-",
+                    "1- 1- 13 1- 19 0-",
+                    "0- 1- 1- 1a 1- 0-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Pumpkin Patch", theme = "Autumn", difficulty = Difficulty.Normal, timeLimit = 120,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "1- 14A 1- 1- 2- 2- 2-",
+                    "1- 13 1a 1E 2c 2-L 2-",
+                    "1- 1- 1- 1- 23 2- 2-",
+                    "2- 26 2a 2c 2- 25 2-",
+                    "0- 25 2- 23 0- 29 2-",
+                    "0- 21B 2- 2- 2a 2- 2-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Harvest Road", theme = "Autumn", difficulty = Difficulty.Normal, timeLimit = 165,
+                tools = new[] { T(ToolType.Push, 2), T(ToolType.Destroy, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1-",
+                    "1- 16 1a 0- 1c 1-",
+                    "1- 25 1- 13 1a 18A",
+                    "1- 13 1c 1- 1- 1-",
+                    "1- 1-L 13 1c 1- 1-",
+                    "0- 0- 13 1- 1c 1-",
+                    "0- 0- 0- 1- 11B 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Acorn Alley", theme = "Autumn", difficulty = Difficulty.Normal, timeLimit = 165,
+                tools = new[] { T(ToolType.Push, 3), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1c 0- 1- 1-",
+                    "1- 16 1a 1- 0- 1- 1-",
+                    "1- 1S 1- 13 1c 1- 1-",
+                    "2- 25 2- 0- 15 1- 1-",
+                    "2- 23 0- 2c 0- 1a 18A",
+                    "2- 2- 21B 0- 13 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Clover Lane", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 145,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2) },
+                rows = new[]
+                {
+                    "0- 14A 1- 1- 1- 0-",
+                    "1- 1a 0- 1- 2- 2-",
+                    "1- 13 1c 1- 2- 2-",
+                    "2- 1- 13 1E 2c 2-",
+                    "22B 0- 2c 1- 25 2-",
+                    "2- 23 2a 2a 2c 2-",
+                    "2- 2- 2-L 2- 2- 2-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Sunny Fields", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 165,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 14B 0- 1- 1- 1-",
+                    "1- 16 19 0- 16 1a 18A",
+                    "1- 1a 0- 0- 15 1- 1-",
+                    "1- 15 0- 16 1- 19 1-",
+                    "0- 13 15 19 1-L 1-L 1-",
+                    "0- 0- 0- 0- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Daisy Bend", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 145,
+                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Swap, 2) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1-",
+                    "16 1- 1a 1a 1c 1-",
+                    "12A 19 16 1-L 15 1-",
+                    "0- 0- 1- 15 19 0-",
+                    "1- 1- 15 1- 1- 1-",
+                    "1- 1- 13 1a 1c 1-",
+                    "0- 1- 1- 1- 11B 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Hilltop Drive", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 145,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Swap, 2) },
+                rows = new[]
+                {
+                    "1- 2- 2- 24B 2- 2-",
+                    "1- 1- 2- 2- 25 2-",
+                    "14A 1- 2- 23 2c 2-",
+                    "15 1- 1- 1- 1N 1-",
+                    "1- 1c 13 16 19 1-",
+                    "1- 13 0- 19 1- 1-",
+                    "1- 1- 1a 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Butterfly Pass", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 145,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1), T(ToolType.Raise, 1) },
+                rows = new[]
+                {
+                    "0- 0- 2- 2-L 2-L 2- 2-",
+                    "1- 2- 2- 26 2a 2c 2-",
+                    "1- 1- 16 1W 1- 25 2-",
+                    "1- 1- 0- 19 1- 25 2-",
+                    "12A 1a 19 1- 16 29 2-",
+                    "1- 1-L 1- 2- 21B 0- 0-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Glacier Gate", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 165,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "0- 1- 1- 1- 1- 1-",
+                    "0- 1- 13 1a 1a 18B",
+                    "1- 1- 15 1- 1- 1-",
+                    "1- 1- 13 15 1c 1-",
+                    "12A 1c 0- 1a 15 0-",
+                    "1- 13 1a 1- 19 1-",
+                    "1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Northern Lights", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 145,
                 tools = new[] { T(ToolType.Rotate, 3) },
                 rows = new[]
                 {
-                    "1- 1- 16 1c 0- 0- 2-",
-                    "1-L 1- 15 13 1E 2c 2-",
-                    "12A 1c 15 0- 1- 2a 2-",
-                    "1- 19 19 1- 1- 29 28B",
-                    "1- 1-L 1- 1- 0- 2- 2-",
+                    "0- 0- 1- 1- 1- 1- 1-",
+                    "0- 13 1a 15 1c 1- 1-",
+                    "1- 1S 1- 1- 13 1a 18A",
+                    "2- 25 2- 2- 1- 1-L 1-",
+                    "2- 23 2a 2a 26 2- 1-",
+                    "2- 2- 2- 2- 21B 2- 2-",
                 },
             },
             new LevelDef
             {
-                title = "Meadow Maze", theme = "Meadow", difficulty = Difficulty.Normal, timeLimit = 120,
-                tools = new[] { T(ToolType.Push, 1), T(ToolType.Copy, 2) },
+                title = "Sled Hill", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 145,
+                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Lower, 2) },
+                rows = new[]
+                {
+                    "1- 1- 14B 1- 1- 1-L",
+                    "1- 1- 13 1a 16 1-",
+                    "1- 1- 1- 1- 15 1-",
+                    "14A 1- 1- 1- 15 1-L",
+                    "15 1- 16 2a 19 1-",
+                    "13 2a 19 1- 1- 1-",
+                    "1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Aurora Drive", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 165,
+                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Swap, 2), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "0- 1- 0- 14A 1- 1- 0-",
+                    "0- 0- 0- 15 0- 0- 0-",
+                    "0- 16 1a 1- 0- 1- 18B",
+                    "1- 15 1- 16 1-L 15 19",
+                    "1- 19 1- 1a 1a 19 1-",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Frozen Fjord", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 165,
+                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Raise, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "2- 24B 2- 2- 2- 2-",
+                    "2- 25 2- 2- 2- 2-",
+                    "2- 29 2a 2a 2c 2-",
+                    "1- 1- 1- 2- 15 2-",
+                    "12A 1a 1c 1- 1N 1-",
+                    "0- 1- 19 2a 19 1-",
+                    "0- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Sunbaked Strip", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 195,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1), T(ToolType.Swap, 2), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1c 14B 1-",
+                    "1- 1- 1- 1- 16 19 1-",
+                    "14A 1- 1- 1- 15 1- 1-",
+                    "1a 1- 1a 1- 1- 1- 1-",
+                    "13 1a 1- 1c 1- 15 1-",
+                    "0- 0- 1- 13 1a 19 1-",
+                    "0- 0- 1- 13 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Oasis Loop", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 195,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Swap, 1), T(ToolType.Copy, 2), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 0- 14B 1-",
+                    "1-L 1- 1- 1- 1a 15 1-",
+                    "1- 1- 16 1a 1- 19 1-",
+                    "1- 16 0- 1- 0- 1- 1-",
+                    "1- 15 1- 1- 1a 1c 1-",
+                    "1- 13 1a 19 19 1- 1-",
+                    "1- 1- 1- 1- 0- 11A 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Scorpion Pass", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 170,
+                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Raise, 1) },
+                rows = new[]
+                {
+                    "2- 2- 2- 2- 1- 1- 0-",
+                    "2- 23 2a 2c 1- 1- 0-",
+                    "2- 25 2- 23 1S 1c 1-",
+                    "2- 23 2c 2- 1- 13 1-",
+                    "2- 2- 15 2- 0- 1- 15",
+                    "2- 26 29 0- 0- 1- 11A",
+                    "2- 21B 2- 2-L 1- 1- 1c",
+                },
+            },
+            new LevelDef
+            {
+                title = "Mesa Ridge", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 170,
+                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Swap, 2) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 14A 1-",
+                    "1- 16 15 1c 1- 1a 1-",
+                    "1- 15 1- 13 1a 19 1-",
+                    "1- 15 1- 1- 1- 13 1-",
+                    "1- 1- 1c 1- 1-L 1- 1-",
+                    "1- 13 1- 1a 1a 1a 18B",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Heatwave Highway", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 195,
+                tools = new[] { T(ToolType.Push, 2), T(ToolType.Rotate, 1), T(ToolType.Destroy, 1), T(ToolType.Raise, 1) },
+                rows = new[]
+                {
+                    "1- 1- 14A 1- 1- 1- 1-",
+                    "1- 1- 15 1- 1a 1-L 1-",
+                    "1- 1- 13 15 1- 1c 1-",
+                    "2- 2- 1-L 1- 1- 15 1-",
+                    "2- 26 1a 2c 1W 15 1-",
+                    "2- 25 2- 23 0- 19 1-",
+                    "2- 21B 2- 2- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Golden Grove", theme = "Autumn", difficulty = Difficulty.Expert, timeLimit = 170,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1), T(ToolType.Swap, 1), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "2- 2- 2- 1- 1- 1- 1-",
+                    "22B 2a 2c 1- 16 1a 18A",
+                    "2-L 2- 1- 1- 1a 1- 1-",
+                    "1- 1- 1N 1- 13 1c 1-",
+                    "1- 25 13 1c 1- 0- 15",
+                    "1- 1- 1- 13 1- 19 1-",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Crisp Lane", theme = "Autumn", difficulty = Difficulty.Expert, timeLimit = 195,
+                tools = new[] { T(ToolType.Push, 2), T(ToolType.Copy, 1), T(ToolType.Destroy, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 0- 0-",
+                    "1- 1- 1- 16 1a 1c 1-",
+                    "1- 1- 16 1- 19 15 1-",
+                    "1- 1- 1- 1- 16 29 1-",
+                    "12A 1a 19 1- 15 1- 1-",
+                    "1-L 1- 1- 1- 0- 1c 1-",
+                    "1- 1- 1- 1- 13 11B 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Cider Hill", theme = "Autumn", difficulty = Difficulty.Expert, timeLimit = 195,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "0- 14A 1- 1- 1- 1- 1-",
+                    "1- 1a 1- 16 15 1c 1-",
+                    "1- 13 1a 19 1- 15 1-",
+                    "0- 0- 0- 19 15 1- 0-",
+                    "1- 1- 16 1a 1a 19 1-",
+                    "1- 16 0- 1- 1- 1- 1-",
+                    "1- 11B 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Leaf Pile Pass", theme = "Autumn", difficulty = Difficulty.Expert, timeLimit = 240,
+                tools = new[] { T(ToolType.Push, 2), T(ToolType.Rotate, 1), T(ToolType.Copy, 1), T(ToolType.Destroy, 2), T(ToolType.Raise, 1) },
+                rows = new[]
+                {
+                    "2- 2- 1- 1- 1- 1a 1-",
+                    "2- 2- 1- 1- 16 1- 1c",
+                    "22B 2c 2- 1- 15 1- 1-",
+                    "2- 25 2- 1- 1a 1- 11A",
+                    "2- 15 2- 1- 1S 0- 1-",
+                    "0- 23 2- 2a 29 0- 1-",
+                    "0- 0- 2a 2- 2- 2- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Twilight Trail", theme = "Autumn", difficulty = Difficulty.Expert, timeLimit = 195,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 3), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 2- 2-",
+                    "12A 1a 16 1-L 1- 2- 2-",
+                    "1- 1- 1S 1- 2- 26 28B",
+                    "2- 26 0- 29 26 2- 2-",
+                    "2- 25 2- 23 29 2- 2-",
+                    "2- 29 2a 29 2- 2- 2-",
+                    "2- 2- 2- 2- 2- 2- 2-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Green Valley", theme = "Meadow", difficulty = Difficulty.Expert, timeLimit = 195,
+                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Copy, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 12A 15 1c 1-",
+                    "1- 1- 1- 1-L 1- 15 1a",
+                    "1- 1- 16 1- 1a 1- 1-",
+                    "1- 1- 15 1- 1- 1- 1-",
+                    "1- 1- 15 1- 13 1a 18B",
+                    "1- 1- 23 1a 19 1- 1-",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Picnic Road", theme = "Meadow", difficulty = Difficulty.Expert, timeLimit = 195,
+                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Swap, 1), T(ToolType.Copy, 2), T(ToolType.Raise, 1) },
+                rows = new[]
+                {
+                    "2- 2- 2- 2- 1- 0- 0-",
+                    "2- 2- 16 2a 1- 1c 1W",
+                    "22B 2a 29 2- 1- 15 1-",
+                    "2- 2- 2- 1- 1-L 15 1-",
+                    "2- 1- 1- 16 1a 1c 1-",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                    "1- 1- 1-L 13 1- 18A 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Windmill Way", theme = "Meadow", difficulty = Difficulty.Expert, timeLimit = 195,
+                tools = new[] { T(ToolType.Rotate, 4), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 14A 1- 0- 0- 0-",
+                    "1- 1- 15 1-L 0- 0- 1-",
+                    "1- 1-L 19 15 1c 0- 1-",
+                    "1-L 0- 1- 1- 13 1c 1-",
+                    "1- 16 15 1c 0- 1a 1-",
+                    "12B 19 0- 13 2a 19 1-",
+                    "0- 1- 1- 1- 0- 0- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Pond Crossing", theme = "Meadow", difficulty = Difficulty.Expert, timeLimit = 195,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1- 1-",
+                    "16 0- 1a 1- 1- 1- 1-",
+                    "0- 15 0- 13 1c 0- 0-",
+                    "1- 13 1c 1- 15 1- 1c",
+                    "1- 1- 25 1- 19 1a 18B",
+                    "12A 15 19 1- 1- 1- 1-",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Meadow Maze", theme = "Meadow", difficulty = Difficulty.Expert, timeLimit = 215,
+                tools = new[] { T(ToolType.Push, 3), T(ToolType.Rotate, 1), T(ToolType.Swap, 1), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "2- 2- 2- 2a 2- 2- 2-",
+                    "2- 26 2a 2- 2c 2- 2-",
+                    "1- 1W 26 2- 25 2- 2-",
+                    "1- 0- 15 1- 29 2- 2-",
+                    "12A 19 1- 25 2a 2- 2-",
+                    "1- 1- 2- 23 0- 2c 2-",
+                    "1- 1- 2- 2-L 2- 21B 2-",
+                },
+            },
+            new LevelDef
+            {
+                title = "White Out", theme = "Winter", difficulty = Difficulty.Expert, timeLimit = 215,
+                tools = new[] { T(ToolType.Push, 3), T(ToolType.Swap, 1), T(ToolType.Copy, 1), T(ToolType.Destroy, 1) },
+                rows = new[]
+                {
+                    "1- 1a 1- 1- 1- 14A 0-",
+                    "12B 0- 1c 1- 1- 15 0-",
+                    "1- 19 15 1- 1- 19 1-",
+                    "1- 16 1- 19 15 1- 1-",
+                    "1- 15 1- 1- 15 1- 1-",
+                    "1- 13 0- 1a 1- 1- 1-",
+                    "1- 1- 1a 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Snowdrift", theme = "Winter", difficulty = Difficulty.Expert, timeLimit = 200,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1- 1-",
+                    "12B 1a 1- 1- 1- 1- 1-",
+                    "1- 1- 15 1- 1- 1- 1-L",
+                    "1- 13 19 1- 1- 1-L 1-",
+                    "1- 15 1- 1- 16 1a 1c",
+                    "1- 13 1c 15 0- 13 1a",
+                    "1- 1- 1- 1a 19 1- 11A",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Frozen Lake", theme = "Winter", difficulty = Difficulty.Master, timeLimit = 200,
+                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Copy, 1), T(ToolType.Raise, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1- 1- 1-",
+                    "1- 1- 1- 1- 1- 16 15 18A",
+                    "1- 1- 16 1- 1a 19 1- 1-",
+                    "1- 16 1c 1- 1- 1- 1- 1-",
+                    "1- 1S 23 26 2a 1c 2- 2-",
+                    "2- 1- 2a 29 2- 25 2- 2-",
+                    "2- 2- 2- 2- 2- 21B 2- 2-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Snow Ramp", theme = "Winter", difficulty = Difficulty.Master, timeLimit = 245,
+                tools = new[] { T(ToolType.Push, 3), T(ToolType.Rotate, 1), T(ToolType.Copy, 1), T(ToolType.Destroy, 1), T(ToolType.Lower, 1) },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1- 0-",
-                    "12A 1a 1c 1- 1- 0- 1-",
-                    "1- 13 0- 1- 1a 1- 18B",
-                    "1- 1-L 1- 1- 1- 1- 1-",
-                    "0- 1- 1- 1- 1-L 1- 1-",
+                    "12A 1- 1c 1- 1- 1- 0-",
+                    "1- 1- 13 2c 1- 1- 1-",
+                    "1- 1- 0- 13 1c 1- 1-",
+                    "1- 1- 1a 1-L 1- 1c 1-",
+                    "1- 16 0- 1c 13 15 1-",
+                    "1- 15 1- 0- 1a 1c 0-",
+                    "1- 11B 1- 13 1- 0- 0-",
                 },
             },
             new LevelDef
             {
-                title = "Icicle Road", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 160,
-                tools = new[] { T(ToolType.Destroy, 2), T(ToolType.Push, 3) },
+                title = "Blizzard", theme = "Winter", difficulty = Difficulty.Master, timeLimit = 245,
+                tools = new[] { T(ToolType.Push, 3), T(ToolType.Swap, 2), T(ToolType.Destroy, 1), T(ToolType.Raise, 1) },
                 rows = new[]
                 {
-                    "1- 16 1- 1c 1- 2- 2-",
-                    "12A 1- 0- 1c 1- 26 28B",
-                    "1- 19 13 13 1E 29 2-",
-                    "1- 1- 1- 1- 1- 2- 2-",
-                    "0- 1- 1- 1- 1- 0- 2-",
+                    "0- 0- 1- 1- 1S 1- 1- 1-",
+                    "0- 0- 19 0- 16 1a 1c 0-",
+                    "0- 0- 0- 16 0- 15 0- 0-",
+                    "2- 2- 1- 1- 1- 16 19 1-",
+                    "22B 2c 2- 25 15 1- 1- 1-L",
+                    "2- 13 2a 29 1- 0- 1a 18A",
+                    "2- 2- 2- 2- 1- 13 1- 1-",
                 },
             },
             new LevelDef
             {
-                title = "Polar Pass", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 140,
-                tools = new[] { T(ToolType.Push, 2), T(ToolType.Destroy, 1), T(ToolType.Copy, 1) },
+                title = "Canyon Run", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 265,
+                tools = new[] { T(ToolType.Push, 3), T(ToolType.Rotate, 2), T(ToolType.Destroy, 2), T(ToolType.Raise, 1) },
                 rows = new[]
                 {
-                    "1- 1- 1- 26 2- 2a 28B",
-                    "12A 1- 1a 1E 0- 29 2-",
-                    "1- 1- 1- 1- 2- 2- 2-",
-                    "1- 1- 0- 1- 2- 2- 2-",
-                    "1- 1- 0- 1- 2- 0- 2-",
+                    "2- 2- 2- 2- 2- 24B 2-",
+                    "2- 2- 2- 2-L 2- 25 2-",
+                    "2- 26 1a 26 2- 2- 25",
+                    "2- 25 2- 23 2a 29 2-",
+                    "1- 1N 1- 1- 1a 1- 1-",
+                    "1- 19 1a 1a 0- 1c 1-",
+                    "1- 1- 1- 1- 15 1- 1-",
+                    "1- 1- 1- 1- 1- 11A 1-",
                 },
             },
             new LevelDef
             {
-                title = "Snowball Bend", theme = "Winter", difficulty = Difficulty.Normal, timeLimit = 120,
-                tools = new[] { T(ToolType.Push, 1), T(ToolType.Swap, 1), T(ToolType.Rotate, 1) },
-                rows = new[]
-                {
-                    "12A 1c 1- 0- 16 0- 18B",
-                    "1- 19 1a 1- 1a 19 1-",
-                    "1- 0- 1- 1- 1- 1- 1-",
-                    "1- 1- 1- 1- 0- 1- 1-",
-                    "1- 1- 1a 1- 1- 1- 1-L",
-                },
-            },
-            new LevelDef
-            {
-                title = "Frosty Lane", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 140,
-                tools = new[] { T(ToolType.Raise, 1), T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Swap, 1) },
-                rows = new[]
-                {
-                    "12A 1a 1c 1- 26 2- 2-",
-                    "1- 1- 13 1- 29 13 28B",
-                    "1- 1- 1- 1E 2- 2- 2c",
-                    "1- 1- 1- 1- 2- 2- 0-",
-                    "1- 1- 0- 1- 2- 2- 2-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Glacier Gate", theme = "Winter", difficulty = Difficulty.Normal, timeLimit = 120,
-                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Lower, 1), T(ToolType.Copy, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 2- 0- 2-L 2-",
-                    "1- 1- 0- 2- 2- 2a 28B",
-                    "0- 1- 1- 26 39 2- 2-",
-                    "1- 1- 0- 2a 2- 2- 2-",
-                    "12A 1a 1E 29 2- 2- 2-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Northern Lights", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 150,
-                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 1), T(ToolType.Lower, 1), T(ToolType.Copy, 1) },
-                rows = new[]
-                {
-                    "1- 0- 1- 0- 1- 1- 1- 1-",
-                    "0- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 0- 1- 1- 0- 1- 1-",
-                    "1- 1- 1- 16 1a 1c 16 18B",
-                    "1- 16 2a 1c 0- 0- 1- 1-",
-                    "12A 19 1- 1- 1- 13 1- 1-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Sled Hill", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 150,
-                tools = new[] { T(ToolType.Push, 3), T(ToolType.Raise, 1) },
-                rows = new[]
-                {
-                    "1- 0- 1- 1- 2- 2- 2- 0-",
-                    "1- 1- 1- 1- 2- 2- 2- 0-",
-                    "1- 1-L 1- 1- 2- 2- 2- 0-",
-                    "0- 1a 1c 1- 2- 0- 2- 2-",
-                    "12A 0- 0- 1E 2- 2- 2- 2-",
-                    "1- 1- 13 0- 2a 2a 1a 28B",
-                },
-            },
-            new LevelDef
-            {
-                title = "Aurora Drive", theme = "Winter", difficulty = Difficulty.Expert, timeLimit = 190,
-                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Swap, 1), T(ToolType.Destroy, 2), T(ToolType.Push, 2) },
-                rows = new[]
-                {
-                    "1- 1- 1-L 1- 0- 2- 2- 0-",
-                    "1- 1- 1c 1-L 1- 2- 26 28B",
-                    "1- 1- 0- 1- 1- 26 29 2-",
-                    "1- 16 1- 1- 1E 25 2- 2-",
-                    "12A 19 13 1- 1- 2c 2- 2-",
-                    "1- 1- 1- 1a 0- 2- 2- 0-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Frozen Fjord", theme = "Winter", difficulty = Difficulty.Expert, timeLimit = 170,
-                tools = new[] { T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Rotate, 3) },
-                rows = new[]
-                {
-                    "1- 1- 1- 16 16 16 15 18B",
-                    "0- 1- 1-L 15 13 1- 0- 1-",
-                    "1- 1- 1- 15 1- 19 1- 1-",
-                    "12A 1a 15 19 1- 1- 1- 1-",
-                    "1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 0- 1- 1- 1- 0- 1-",
-                },
-            },
-            new LevelDef
-            {
-                title = "White Out", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 150,
-                tools = new[] { T(ToolType.Swap, 1), T(ToolType.Rotate, 1), T(ToolType.Push, 1), T(ToolType.Lower, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 1- 1- 0- 1- 28B",
-                    "1- 1- 1- 1- 26 2- 35 2-",
-                    "1- 1- 1- 1-L 1- 2- 25 2-",
-                    "12A 1a 1a 0- 1N 2a 29 2-",
-                    "1- 1- 1- 1a 1- 2- 2- 2-",
-                    "1- 1- 1- 1- 1- 2- 2-L 0-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Cactus Corner", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 150,
-                tools = new[] { T(ToolType.Swap, 2), T(ToolType.Lower, 1), T(ToolType.Push, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 16 1c 1- 2- 2-",
-                    "1- 0- 0- 1- 13 1E 2a 28B",
-                    "12A 29 1a 0- 1- 1- 0- 2-",
-                    "1- 1- 1- 1- 0- 1- 2- 2-",
-                    "16 1- 19 1-L 1- 1- 2- 2-",
-                    "1- 1- 0- 1- 1- 1- 2- 0-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Sandstorm Alley", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 150,
-                tools = new[] { T(ToolType.Copy, 1), T(ToolType.Push, 2), T(ToolType.Rotate, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 16 1- 1- 1- 1-",
-                    "1- 1- 1- 0- 0- 1- 1a 18B",
-                    "12A 15 1a 19 1a 1- 1- 1-L",
-                    "1- 1- 1- 1- 1- 1- 1- 0-",
-                    "1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 0- 0- 1- 1- 1- 1-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Camel Crossing", theme = "Desert", difficulty = Difficulty.Expert, timeLimit = 170,
-                tools = new[] { T(ToolType.Push, 2), T(ToolType.Rotate, 2), T(ToolType.Lower, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 1- 0- 0- 2- 2-",
-                    "12A 1c 1- 1- 2- 2- 2- 2-",
-                    "15 0- 1- 1-L 2- 0- 2- 2-",
-                    "1- 19 1a 1E 2a 26 2- 2-",
-                    "1- 1- 1- 1- 2- 35 2a 2-",
-                    "1- 1- 1- 1- 2- 23 0- 28B",
-                },
-            },
-            new LevelDef
-            {
-                title = "Dune Drift", theme = "Desert", difficulty = Difficulty.Expert, timeLimit = 190,
-                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Swap, 1), T(ToolType.Destroy, 1), T(ToolType.Push, 2), T(ToolType.Copy, 1) },
+                title = "Mirage", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 265,
+                tools = new[] { T(ToolType.Push, 3), T(ToolType.Rotate, 2), T(ToolType.Destroy, 2), T(ToolType.Lower, 1) },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1- 1- 1-",
-                    "12A 1a 1c 1- 0- 1- 1- 1-",
-                    "1- 1- 1- 1c 1- 16 1- 1-",
-                    "1- 1- 1- 1- 16 0- 1a 18B",
-                    "1- 1- 1- 13 15 1- 1- 1-",
-                    "13 1- 1- 0- 13 19 1- 1-",
+                    "1- 1- 1- 16 1a 15 1c 1-",
+                    "12A 1c 1- 15 1- 1- 1a 1-",
+                    "1- 1- 15 25 1- 16 19 1-",
+                    "1- 13 0- 19 1- 15 1- 1-L",
+                    "1- 1- 1a 1- 16 1- 19 1-",
+                    "1- 1-L 1- 1- 11B 1- 1- 1-",
                 },
             },
             new LevelDef
             {
-                title = "Sunbaked Strip", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 210,
-                tools = new[] { T(ToolType.Destroy, 2), T(ToolType.Push, 3), T(ToolType.Swap, 1), T(ToolType.Rotate, 1) },
+                title = "Oasis Run", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 245,
+                tools = new[] { T(ToolType.Push, 2), T(ToolType.Rotate, 1), T(ToolType.Swap, 3), T(ToolType.Destroy, 1) },
                 rows = new[]
                 {
-                    "12A 1- 1c 15 1- 1- 1- 0-",
-                    "1- 15 1- 1- 1- 0- 1- 1-",
-                    "1- 19 1c 1a 16 1- 1c 1-",
-                    "0- 1- 13 0- 1a 19 1- 1-",
-                    "0- 1- 1- 1- 1- 0- 13 18B",
-                    "1- 1- 1- 1- 1- 1- 1- 1-",
+                    "0- 1- 14A 0- 1- 1- 1-",
+                    "0- 1- 15 0- 1- 1- 1-L",
+                    "16 0- 1- 0- 16 1a 18B",
+                    "1- 15 19 0- 1- 1- 1-",
+                    "1- 13 1c 0- 13 1- 1-",
+                    "1- 1- 19 1c 1- 15 15",
+                    "1- 1- 1- 13 0- 19 1-L",
+                    "1- 1- 1c 1a 1- 1- 1-L",
                 },
             },
             new LevelDef
             {
-                title = "Oasis Loop", theme = "Desert", difficulty = Difficulty.Expert, timeLimit = 180,
-                tools = new[] { T(ToolType.Copy, 2), T(ToolType.Raise, 2), T(ToolType.Swap, 1) },
+                title = "Dry Creek", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 245,
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2), T(ToolType.Swap, 2), T(ToolType.Copy, 1), T(ToolType.Destroy, 1) },
                 rows = new[]
                 {
-                    "12A 2- 1E 2c 26 2- 2- 2- 2-",
-                    "1- 1- 1- 23 29 25 2- 2- 28B",
-                    "1- 1-L 1- 2- 1a 25 26 19 2-",
-                    "1-L 1- 1- 2- 0- 23 19 0- 2-",
-                    "1- 1- 1-L 2- 2- 2- 2- 2- 2-",
-                    "0- 1- 1- 2- 2- 2- 2- 2- 2-",
-                    "1- 1- 1- 2-L 2- 2- 2- 0- 2-",
+                    "2- 2- 24B 2- 2- 2- 0- 25",
+                    "2- 2a 25 26 2- 2a 2c 2-",
+                    "2- 2- 23 2- 29 2- 0- 2-",
+                    "2- 2- 2- 2- 2- 2- 25 2-",
+                    "1- 1- 2-L 23 2a 2- 29 2-",
+                    "1- 1- 1- 1N 1- 2- 2- 2-",
+                    "1- 12A 15 19 1- 1- 0- 0-",
                 },
             },
             new LevelDef
             {
-                title = "Scorpion Pass", theme = "Desert", difficulty = Difficulty.Expert, timeLimit = 180,
-                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Lower, 1), T(ToolType.Raise, 2) },
+                title = "Red Rock", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 220,
+                tools = new[] { T(ToolType.Push, 2), T(ToolType.Rotate, 2), T(ToolType.Copy, 1), T(ToolType.Lower, 1) },
                 rows = new[]
                 {
-                    "1- 1- 1- 2- 2- 2- 26 26 2-",
-                    "1- 1- 1- 2- 16 2a 29 23 28B",
-                    "1- 1- 1- 2- 25 2- 2- 2- 2-",
-                    "1- 0- 1-L 2- 25 2- 2- 2- 0-",
-                    "1- 1- 1- 2- 25 2- 2- 2-L 2-",
-                    "1- 1-L 1- 23 19 2-L 2- 2- 2-",
-                    "12A 2a 1E 29 2- 0- 2- 2- 2-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Mesa Ridge", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 200,
-                tools = new[] { T(ToolType.Rotate, 1), T(ToolType.Lower, 1), T(ToolType.Destroy, 1), T(ToolType.Push, 2), T(ToolType.Copy, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 1- 1- 1- 1- 26 18B",
-                    "1- 1-L 0- 0- 1- 0- 1- 15 1-",
-                    "1- 1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 1- 0- 1- 1- 1- 15 1-",
-                    "1- 16 1c 1- 1- 1- 1- 15 1-",
-                    "12A 19 0- 1a 15 1a 1- 19 1-",
-                    "1- 1- 13 1- 1- 1- 1a 1- 1-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Heatwave Highway", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 200,
-                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Swap, 2) },
-                rows = new[]
-                {
-                    "1- 1- 1- 0- 1- 2- 2- 0- 2-",
-                    "1- 1- 1- 1- 1- 2- 2- 2- 0-",
-                    "1- 1- 1- 1- 1- 2- 2- 2- 2-",
-                    "0- 1- 1- 1- 1- 2- 2- 2- 2-",
-                    "1- 1- 0- 1- 1- 2- 2- 2- 2a",
-                    "12A 1a 1- 15 1E 2- 2c 2-L 2-",
-                    "0- 0- 1- 1-L 1a 23 25 2- 28B",
-                },
-            },
-            new LevelDef
-            {
-                title = "Canyon Run", theme = "Desert", difficulty = Difficulty.Master, timeLimit = 200,
-                tools = new[] { T(ToolType.Lower, 3), T(ToolType.Swap, 2), T(ToolType.Raise, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 2- 0- 2- 0- 2- 2-",
-                    "1- 1- 1- 2- 2- 2- 2- 2- 2-",
-                    "1- 1- 1- 2- 2- 2- 2- 2- 2-",
-                    "1- 2a 0- 2- 0- 2- 2- 2- 2-",
-                    "12A 1c 1- 2- 13 2- 2- 26 28B",
-                    "1- 25 1- 2- 2- 2- 36 29 2-",
-                    "1- 2- 1E 1- 2a 3a 19 2- 2-L",
-                },
-            },
-            new LevelDef
-            {
-                title = "Maple Mile", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 220,
-                tools = new[] { T(ToolType.Push, 3), T(ToolType.Lower, 2), T(ToolType.Destroy, 1), T(ToolType.Swap, 1) },
-                rows = new[]
-                {
-                    "0- 1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 16 0- 1a 2c 1- 26 1a 18B",
-                    "1- 1- 15 1- 15 0- 15 0- 1-",
-                    "15 1- 1- 1- 1- 1a 19 1- 1-",
-                    "12A 1a 0- 19 13 1-L 1- 1- 0-",
-                    "1- 1- 1- 0- 1- 1- 1- 1- 1-",
-                    "1- 0- 1- 0- 1- 1- 1- 1- 1-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Pumpkin Patch", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 220,
-                tools = new[] { T(ToolType.Rotate, 3), T(ToolType.Swap, 1), T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Lower, 1) },
-                rows = new[]
-                {
-                    "1- 1- 26 1c 1- 1- 2- 2- 0-",
-                    "0- 15 1- 19 16 1- 2- 2- 2-",
-                    "1- 16 1- 1- 15 0- 2- 2- 2-",
-                    "12A 19 1- 1- 19 1E 2a 2a 28B",
-                    "1- 1- 0- 1- 0- 1- 2- 2- 2-",
-                    "1- 1-L 1-L 19 1- 1- 2- 2- 2-",
-                    "1- 1- 0- 1- 1- 1- 2- 2- 2-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Harvest Road", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 240,
-                tools = new[] { T(ToolType.Destroy, 2), T(ToolType.Push, 3), T(ToolType.Rotate, 2), T(ToolType.Lower, 1) },
-                rows = new[]
-                {
-                    "0- 1- 1- 16 1- 1a 1E 25 28B",
-                    "0- 1- 1- 1- 15 1- 1- 2- 2-",
-                    "12A 2c 1- 1- 0- 15 1- 0- 2-",
-                    "13 1- 15 1a 19 0- 1- 2- 0-",
-                    "1- 0- 1- 1-L 1- 0- 0- 2- 2-",
-                    "1- 1- 1- 0- 1- 1- 1- 2- 2-",
-                    "1- 1- 1- 1- 0- 0- 1- 2- 2-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Acorn Alley", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 220,
-                tools = new[] { T(ToolType.Lower, 1), T(ToolType.Rotate, 3), T(ToolType.Destroy, 1), T(ToolType.Push, 1), T(ToolType.Swap, 1) },
-                rows = new[]
-                {
-                    "1- 16 1- 1- 1c 1- 1- 1- 1-",
-                    "1- 1- 0- 1a 15 1- 1- 0- 1-",
-                    "12A 1a 1a 29 15 1- 0- 1- 1-",
-                    "0- 1- 1- 1- 15 1- 1- 1- 1-",
-                    "1-L 1- 1- 1- 19 1- 1a 15 18B",
-                    "1- 1- 1- 1- 1- 1a 1- 1- 1-",
-                    "1- 1- 1- 1- 1- 1- 1- 0- 1-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Golden Grove", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 200,
-                tools = new[] { T(ToolType.Rotate, 3), T(ToolType.Swap, 2), T(ToolType.Push, 1) },
-                rows = new[]
-                {
-                    "1- 13 1- 1- 1c 1- 0- 2- 2-",
-                    "12A 1- 15 1- 1- 1- 2- 26 28B",
-                    "1- 1- 0- 1a 15 1E 25 29 2-",
-                    "19 1- 13 1- 1- 1- 0- 2- 2-",
-                    "1- 1- 1- 1- 1- 1- 2- 2- 2-L",
-                    "1- 1- 1- 1- 1- 1- 2- 2- 2-",
-                    "1- 1- 1- 0- 1- 1- 0- 2- 2-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Crisp Lane", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 255,
-                tools = new[] { T(ToolType.Push, 3), T(ToolType.Destroy, 2), T(ToolType.Raise, 1), T(ToolType.Lower, 1), T(ToolType.Swap, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 1- 1- 2- 2- 2- 2- 2-",
-                    "12A 1- 1a 0- 1E 1c 0- 2a 2- 2-",
-                    "1- 1a 1- 1- 1- 0- 2a 2- 2c 2-",
-                    "1-L 1- 1- 1- 1a 23 2- 2- 33 28B",
-                    "1- 1- 1- 1- 0- 2- 0- 2- 2- 2-",
-                    "1- 1- 0- 1- 1- 2- 2- 2- 2- 2-",
-                    "1- 0- 1- 1-L 1- 0- 2- 2- 2- 2-",
-                    "1- 1- 1- 1- 1- 2- 2- 2- 2- 0-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Cider Hill", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 255,
-                tools = new[] { T(ToolType.Push, 2), T(ToolType.Rotate, 2), T(ToolType.Copy, 1), T(ToolType.Swap, 2), T(ToolType.Destroy, 1) },
-                rows = new[]
-                {
-                    "12A 1c 16 1- 0- 1a 1- 1- 1- 18B",
-                    "1-L 19 1a 19 1a 1- 19 19 1- 1c",
-                    "1- 1- 1- 0- 0- 1- 16 1- 1- 1-",
-                    "1- 1- 1- 1- 1- 0- 1- 1- 1- 1-",
-                    "1- 1- 1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 1- 1- 1- 1- 1- 1- 0- 1-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Leaf Pile Pass", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 255,
-                tools = new[] { T(ToolType.Raise, 1), T(ToolType.Copy, 1), T(ToolType.Lower, 1), T(ToolType.Destroy, 1), T(ToolType.Push, 3), T(ToolType.Rotate, 1) },
-                rows = new[]
-                {
-                    "1- 1- 1- 1- 0- 1- 2- 23 1c 2-",
-                    "0- 1- 1- 1- 1- 1- 2- 25 25 2-L",
-                    "1- 1- 1- 16 1a 0- 25 2- 23 28B",
-                    "1- 0- 0- 0- 0- 1E 3a 29 2- 0-",
-                    "1- 1- 16 19 1- 1- 2- 2- 2- 0-",
-                    "1- 0- 15 0- 1- 1- 2- 2- 2- 2-",
-                    "1- 1- 1- 1- 1- 1- 2- 2- 2- 2-",
-                    "12A 1a 19 1- 1- 1- 2- 2- 0- 2-",
-                },
-            },
-            new LevelDef
-            {
-                title = "Twilight Trail", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 235,
-                tools = new[] { T(ToolType.Push, 3), T(ToolType.Swap, 3), T(ToolType.Copy, 1) },
-                rows = new[]
-                {
-                    "1- 1-L 1- 1- 1- 1-L 1- 1- 1- 1-",
-                    "1- 1- 0- 1- 1- 0- 1- 1- 1- 1-",
-                    "1- 15 1- 1- 1- 1- 1- 1- 1- 1-",
-                    "1- 1- 16 0- 1c 0- 1- 0- 1- 1-",
-                    "1- 1- 1- 15 15 1-L 1- 15 0- 1-",
-                    "1- 1- 16 19 1- 1- 1c 1- 1c 1-",
-                    "1-L 1a 15 1- 1- 16 0- 16 1- 1-L",
-                    "12A 0- 19 1- 13 19 1- 19 13 18B",
-                },
-            },
-            new LevelDef
-            {
-                title = "Last Leaf", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 255,
-                tools = new[] { T(ToolType.Push, 3), T(ToolType.Swap, 1), T(ToolType.Rotate, 2), T(ToolType.Copy, 1), T(ToolType.Destroy, 1) },
-                rows = new[]
-                {
-                    "1- 1-L 1- 1- 1- 1- 16 1- 1- 1-",
-                    "1- 1- 1- 0- 1-L 1- 1- 1- 19 18B",
-                    "1- 1- 1- 1- 1- 0- 1-L 15 1- 1-",
-                    "1- 1- 1- 1- 1- 16 1a 1c 1- 1-",
-                    "1- 1- 1- 1- 1- 0- 15 1- 15 1-",
-                    "1- 1- 0- 1- 1- 15 1- 0- 1- 1-",
-                    "12A 1c 0- 1- 1- 0- 15 1-L 1- 0-",
-                    "1- 13 1a 1a 1a 19 1- 1- 1- 1-",
+                    "2- 2- 2a 2- 24B 2- 0-",
+                    "2-L 26 0- 2a 29 2- 2-",
+                    "2- 25 0- 0- 2- 2- 2-",
+                    "2- 33 2a 25 2c 2- 2-",
+                    "1- 1- 1- 1N 0- 1- 1-",
+                    "12A 1- 1c 1- 15 1- 1-",
+                    "0- 1- 19 1a 19 1- 1-",
+                    "0- 1- 1-L 1- 1- 1- 1-",
                 },
             },
         };

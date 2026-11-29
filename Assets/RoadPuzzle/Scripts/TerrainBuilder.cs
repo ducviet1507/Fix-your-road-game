@@ -72,14 +72,17 @@ namespace RoadPuzzle
             return p;
         }
 
-        public static Mesh Build(Func<Vector2Int, int> heightAt, IEnumerable<Vector2Int> cells, Vector3 offset, Mesh mesh = null)
+        /// <param name="dipAt">Optional: how far a land cell's top is sunk below its level (the socket left under a
+        /// lifted surface). Neighbours get walls down into the dip.</param>
+        public static Mesh Build(Func<Vector2Int, int> heightAt, IEnumerable<Vector2Int> cells, Vector3 offset, Mesh mesh = null,
+            Func<Vector2Int, float> dipAt = null)
         {
             var b = new Builder();
             foreach (var p in cells)
             {
                 int h = heightAt(p);
                 var o = new Vector3(p.x, 0f, p.y) + offset;
-                if (h > 0) BuildLand(b, p, h, heightAt, o);
+                if (h > 0) BuildLand(b, p, h, heightAt, dipAt, o);
                 else if (h == 0) BuildWater(b, p, heightAt, o);
             }
             if (mesh == null) mesh = new Mesh { name = "Terrain" };
@@ -108,17 +111,20 @@ namespace RoadPuzzle
             }
         }
 
-        static void BuildLand(Builder b, Vector2Int p, int h, Func<Vector2Int, int> heightAt, Vector3 o)
+        static float LandTop(Vector2Int p, int h, Func<Vector2Int, float> dipAt) => h * HeightUnit - (dipAt != null ? dipAt(p) : 0f);
+
+        static void BuildLand(Builder b, Vector2Int p, int h, Func<Vector2Int, int> heightAt, Func<Vector2Int, float> dipAt, Vector3 o)
         {
             var pal = Colors;
-            float top = h * HeightUnit;
+            float top = LandTop(p, h, dipAt);
             var drop = new bool[4];
             var low = new float[4];
             for (int s = 0; s < 4; s++)
             {
-                int nh = heightAt(p + DirUtil.Delta[s]);
-                drop[s] = nh < h;
-                low[s] = nh < 0 ? Bottom : nh == 0 ? WaterLevel - 0.02f : nh * HeightUnit;
+                var n = p + DirUtil.Delta[s];
+                int nh = heightAt(n);
+                low[s] = nh < 0 ? Bottom : nh == 0 ? WaterLevel - 0.02f : LandTop(n, nh, dipAt);
+                drop[s] = low[s] < top - 0.001f;
             }
 
             float iN = drop[0] ? Bevel : 0f, iE = drop[1] ? Bevel : 0f, iS = drop[2] ? Bevel : 0f, iW = drop[3] ? Bevel : 0f;

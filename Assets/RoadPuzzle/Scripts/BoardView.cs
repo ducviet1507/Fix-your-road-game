@@ -6,6 +6,18 @@ namespace RoadPuzzle
 {
     public class CellRef : MonoBehaviour { public Vector2Int pos; }
 
+    /// <summary>Gentle flutter for the finish flag's pennant (swings around the pole, waves a little).</summary>
+    public class FlagWave : MonoBehaviour
+    {
+        float phase;
+        void Awake() { phase = Random.value * 10f; }
+        void Update()
+        {
+            float t = Time.time * 2.2f + phase;
+            transform.localRotation = Quaternion.Euler(0f, Mathf.Sin(t) * 14f, Mathf.Sin(t * 1.7f) * 4f);
+        }
+    }
+
     /// <summary>
     /// Draws a Board: one terrain mesh (ground + water tiles) plus per-cell objects for roads, trees and grass blades.
     /// During tile animations the moving cells are "detached": cut out of the terrain and given their own
@@ -43,6 +55,7 @@ namespace RoadPuzzle
         {
             theme = t;
             TerrainBuilder.SetTheme(t);
+            palette = TerrainBuilder.Colors;
             foreach (var m in recolor.Values) Destroy(m);
             recolor.Clear();
             foreach (var m in bladeCache.Values) Destroy(m);
@@ -57,6 +70,19 @@ namespace RoadPuzzle
         }
 
         static Material MakeFlatMat(Color c) => new Material(Shader.Find("Sprites/Default")) { color = c };
+
+        // This island's own ground colours. TerrainBuilder's palette is global, and during a level change the next
+        // island's theme is applied while this one is still flying away — so every mesh is built with our copy.
+        TerrainBuilder.Palette palette = TerrainBuilder.Colors;
+
+        Mesh BuildTerrain(System.Func<Vector2Int, int> heightAt, IEnumerable<Vector2Int> cells, Vector3 offset, Mesh mesh = null,
+            System.Func<Vector2Int, float> dipAt = null)
+        {
+            var shared = TerrainBuilder.Colors;
+            TerrainBuilder.Colors = palette;
+            try { return TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt); }
+            finally { TerrainBuilder.Colors = shared; }
+        }
 
         // ------------------------------------------------------------ coordinates
         public static Vector3 CellPos(Vector2Int p) => new Vector3(p.x, 0f, p.y);
@@ -99,7 +125,8 @@ namespace RoadPuzzle
                     bool corner = (x < 0 || x >= board.W) && (y < 0 || y >= board.H);
                     if (corner && rnd.NextDouble() < 0.5) continue;
                     var n = new Vector2Int(Mathf.Clamp(x, 0, board.W - 1), Mathf.Clamp(y, 0, board.H - 1));
-                    borderH[p] = Mathf.Max(1, board[n].height);
+                    if (board[n].height <= 0) continue;   // water at the board edge stays an open bay, not a walled pond
+                    borderH[p] = board[n].height;
                 }
         }
 
@@ -130,8 +157,8 @@ namespace RoadPuzzle
                     new Vector3((float)rnd.NextDouble() * 0.4f - 0.2f, top, (float)rnd.NextDouble() * 0.4f - 0.2f), rnd.Next(360));
                 if (rock) rock.transform.localScale = Vector3.one * (0.9f + (float)rnd.NextDouble() * 0.6f);
             }
-            if (roadDist >= 2 && trees != null && trees.Length > 0)
-                SpawnTrees(root.transform, top, rnd, trees, roadDist, 3, 3);
+            if (trees != null && trees.Length > 0)
+                SpawnTrees(root.transform, top, rnd, trees, roadDist, 1f, AwayFromRoad(p), border: true);
             if (small != null && small.Length > 0 && rnd.NextDouble() < 0.6)
             {
                 var s = Spawn(small[rnd.Next(small.Length)], root.transform,
@@ -203,7 +230,17 @@ namespace RoadPuzzle
 
         void RebuildTerrain()
         {
-            TerrainBuilder.Build(ShownHeight, AllCells(), Vector3.zero, terrainMesh);
+            BuildTerrain(ShownHeight, AllCells(), Vector3.zero, terrainMesh, sockets.Count > 0 ? SocketDepth : null);
+        }
+
+        // cells whose surface is lifted: their ground top is sunk by the slab's thickness (a socket the slab fits back into)
+        readonly HashSet<Vector2Int> sockets = new HashSet<Vector2Int>();
+
+        float SocketDepth(Vector2Int p) => sockets.Contains(p) ? SlabThickness : 0f;
+
+        void SetSocket(Vector2Int p, bool on)
+        {
+            if (on ? sockets.Add(p) : sockets.Remove(p)) RebuildTerrain();
         }
 
         /// <summary>Cuts a cell out of the terrain and gives its view a standalone ground block (from the displayed state).</summary>
@@ -217,7 +254,7 @@ namespace RoadPuzzle
             block.transform.SetParent(v.transform, false);
             block.GetComponent<MeshRenderer>().sharedMaterials = new[] { terrainMat, waterMat };
             block.GetComponent<MeshFilter>().sharedMesh =
-                TerrainBuilder.Build(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y));
+                BuildTerrain(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y));
         }
 
         public void RebuildAll()
@@ -299,19 +336,42 @@ namespace RoadPuzzle
             return best;
         }
 
-        /// <summary>Trees for one cell, smaller and fewer the closer the road is (roadDist 2 = one short tree).</summary>
-        void SpawnTrees(Transform parent, float top, System.Random rnd, GameObject[] trees, int roadDist, int minCount = 2, int maxExtra = 3)
+        /// <summary>Where the forests are: smooth noise over the map, so trees grow in patches like the original.</summary>
+        float Forest(Vector2Int p) => Mathf.PerlinNoise(p.x * 0.38f + levelSeed * 3.17f, p.y * 0.38f + levelSeed * 1.71f);
+
+        /// <summary>Unit offset pointing away from the road cells around p (zero when there are none).</summary>
+        Vector3 AwayFromRoad(Vector2Int p)
         {
-            bool nearRoad = roadDist <= 2;
-            int count = nearRoad ? 1 : minCount + rnd.Next(maxExtra);
-            float spread = nearRoad ? 0.4f : 0.76f;
+            var away = Vector3.zero;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    var q = new Vector2Int(p.x + dx, p.y + dy);
+                    if ((dx == 0 && dy == 0) || !board.InBounds(q)) continue;
+                    var c = board[q];
+                    if (c.HasRoad || c.isStart || c.isGoal) away -= new Vector3(dx, 0f, dy);
+                }
+            return away.sqrMagnitude > 0.01f ? away.normalized : Vector3.zero;
+        }
+
+        /// <summary>
+        /// Many small trees like the original's forests (instead of a few big ones): it reads as woodland and the
+        /// trees stay below the road's line of sight. Next to a road they are smaller still and keep to the far side.
+        /// </summary>
+        void SpawnTrees(Transform parent, float top, System.Random rnd, GameObject[] trees, int roadDist, float forest, Vector3 away, bool border = false)
+        {
+            int count; float s0, s1, spread;
+            if (roadDist <= 1) { count = rnd.NextDouble() < 0.7 ? 1 + rnd.Next(2) : 0; s0 = 0.3f; s1 = 0.42f; spread = 0.36f; }
+            else if (roadDist == 2) { count = 3 + rnd.Next(2); s0 = 0.36f; s1 = 0.52f; spread = 0.74f; }
+            else if (forest > 0.4f || border) { count = 6 + rnd.Next(3) + (border ? 1 : 0); s0 = 0.4f; s1 = 0.64f; spread = 0.88f; }
+            else { count = 2 + rnd.Next(3); s0 = 0.4f; s1 = 0.6f; spread = 0.84f; }
+            var shift = roadDist <= 1 ? away * 0.26f : Vector3.zero;
             for (int i = 0; i < count; i++)
             {
-                var pos = new Vector3((float)rnd.NextDouble() * spread - spread * 0.5f, top, (float)rnd.NextDouble() * spread - spread * 0.5f);
+                var pos = shift + new Vector3((float)rnd.NextDouble() * spread - spread * 0.5f, top, (float)rnd.NextDouble() * spread - spread * 0.5f);
                 var t = Spawn(trees[rnd.Next(trees.Length)], parent, pos, rnd.Next(360));
                 if (!t) continue;
-                float s = nearRoad ? 0.42f + (float)rnd.NextDouble() * 0.15f : 0.58f + (float)rnd.NextDouble() * 0.37f;
-                t.transform.localScale = Vector3.one * s;
+                t.transform.localScale = Vector3.one * Mathf.Lerp(s0, s1, (float)rnd.NextDouble());
                 Recolor(t);
             }
         }
@@ -371,14 +431,12 @@ namespace RoadPuzzle
             }
             else if (!c.isStart && !c.isGoal)
             {
-                // forests stay away from the road so it is always the clearest thing on the map:
-                // nothing tall right beside it, a single small tree one cell further, full clusters beyond
-                float density = Mathf.Min(0.8f, (theme ? theme.treeDensity : 0.4f) + 0.1f);
+                // woodland in patches; the road stays the clearest thing on the map because the trees beside it
+                // are small and keep to the far side of their tile
                 int roadDist = RoadDistance(p);
-                double r = rnd.NextDouble();
-                if (roadDist >= 2 && r < density && trees != null && trees.Length > 0)
-                    SpawnTrees(root.transform, top, rnd, trees, roadDist);
-                else if (r < density + 0.3 && small != null && small.Length > 0)
+                if (trees != null && trees.Length > 0)
+                    SpawnTrees(root.transform, top, rnd, trees, roadDist, Forest(p), AwayFromRoad(p));
+                if (rnd.NextDouble() < 0.45 && small != null && small.Length > 0)
                 {
                     var pos = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, top, (float)rnd.NextDouble() * 0.5f - 0.25f);
                     var s = Spawn(small[rnd.Next(small.Length)], root.transform, pos, rnd.Next(360));
@@ -398,11 +456,10 @@ namespace RoadPuzzle
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            if (c.isGoal && set.goalFlag)
+            if (c.isGoal)
             {
                 var back = -DirUtil.World(FirstDir(c.roadMask)) * 0.3f;
-                var flag = Spawn(set.goalFlag, root.transform, new Vector3(back.x, top, back.z) + Side(c.roadMask) * 0.32f, 0f);
-                if (flag) flag.transform.localScale = Vector3.one * 1.3f;
+                GoalFlag(root.transform, new Vector3(back.x, top, back.z) + Side(c.roadMask) * 0.32f);
             }
             if (c.isStart && set.startSign)
                 Spawn(set.startSign, root.transform, new Vector3(0f, top, 0f) + Side(c.roadMask) * 0.38f, 0f);
@@ -410,12 +467,77 @@ namespace RoadPuzzle
             return root;
         }
 
+        // ------------------------------------------------------------ goal flag
+        static Material flagMat, poleMat;
+
+        static Material Lit(ref Material m, Color c, float gloss = 0.15f)
+        {
+            if (!m) { m = new Material(Shader.Find("Standard")) { color = c }; m.SetFloat("_Glossiness", gloss); }
+            return m;
+        }
+
+        GameObject Prim(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Material mat, Quaternion? rot = null)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = rot ?? Quaternion.identity;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        /// <summary>
+        /// Finish flag: a pole with a solid (two-sided) pennant, so it reads from every camera angle while the
+        /// map is rotated; it flutters gently.
+        /// </summary>
+        void GoalFlag(Transform parent, Vector3 pos)
+        {
+            var root = new GameObject("GoalFlag").transform;
+            root.SetParent(parent, false);
+            root.localPosition = pos;
+            var pole = Lit(ref poleMat, new Color32(240, 240, 246, 255), 0.4f);
+            Prim(PrimitiveType.Cylinder, root, new Vector3(0f, 0.45f, 0f), new Vector3(0.05f, 0.45f, 0.05f), pole);
+            Prim(PrimitiveType.Sphere, root, new Vector3(0f, 0.92f, 0f), Vector3.one * 0.08f, pole);
+            var cloth = new GameObject("Pennant", typeof(MeshFilter), typeof(MeshRenderer));
+            cloth.transform.SetParent(root, false);
+            cloth.transform.localPosition = new Vector3(0f, 0.74f, 0f);
+            cloth.GetComponent<MeshFilter>().sharedMesh = PennantMesh();
+            cloth.GetComponent<MeshRenderer>().sharedMaterial = Lit(ref flagMat, new Color32(238, 72, 72, 255), 0.25f);
+            cloth.AddComponent<FlagWave>();
+        }
+
+        static Mesh pennant;
+
+        /// <summary>Thin triangular wedge (closed, so it has a front and a back).</summary>
+        static Mesh PennantMesh()
+        {
+            if (pennant) return pennant;
+            const float len = 0.42f, half = 0.12f, t = 0.012f;
+            var a = new Vector3(0f, half, 0f); var b = new Vector3(0f, -half, 0f); var c = new Vector3(len, 0f, 0f);
+            var v = new List<Vector3>(); var tri = new List<int>();
+            void Tri(Vector3 p0, Vector3 p1, Vector3 p2) { int i = v.Count; v.Add(p0); v.Add(p1); v.Add(p2); tri.Add(i); tri.Add(i + 1); tri.Add(i + 2); }
+            void Quad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3) { Tri(p0, p1, p2); Tri(p0, p2, p3); }
+            var f = Vector3.forward * t; var k = Vector3.back * t;
+            Tri(a + k, c + k, b + k);           // front
+            Tri(a + f, b + f, c + f);           // back
+            Quad(a + k, a + f, c + f, c + k);   // top edge
+            Quad(b + f, b + k, c + k, c + f);   // bottom edge
+            Quad(a + f, a + k, b + k, b + f);   // pole edge
+            pennant = new Mesh { name = "Pennant" };
+            pennant.SetVertices(v); pennant.SetTriangles(tri, 0);
+            pennant.RecalculateNormals(); pennant.RecalculateBounds();
+            return pennant;
+        }
+
         /// <summary>A few dozen thin grass blades scattered over one tile (cached per seed).</summary>
         Mesh BladeMesh(int seed)
         {
             if (bladeCache.TryGetValue(seed, out var cached)) return cached;
             var rnd = new System.Random(seed * 7 + 3);
-            int n = theme.bladesPerCell;
+            // fuller grass than before, with a share of tall reeds like the original's meadows
+            int n = Mathf.RoundToInt(theme.bladesPerCell * 1.6f) + 4;
             var v = new List<Vector3>(); var col = new List<Color>(); var nor = new List<Vector3>(); var tri = new List<int>();
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             Color baseC = linear ? theme.bladeColor.linear : theme.bladeColor;
@@ -423,7 +545,8 @@ namespace RoadPuzzle
             for (int i = 0; i < n; i++)
             {
                 var c = new Vector3((float)rnd.NextDouble() * 0.9f - 0.45f, 0f, (float)rnd.NextDouble() * 0.9f - 0.45f);
-                float rr = (float)rnd.NextDouble(); float h = 0.06f + rr * rr * 0.24f;
+                float rr = (float)rnd.NextDouble();
+                float h = rnd.NextDouble() < 0.22 ? 0.24f + rr * 0.18f : 0.06f + rr * rr * 0.22f;
                 float w = 0.018f + (float)rnd.NextDouble() * 0.018f;
                 float yaw = (float)rnd.NextDouble() * Mathf.PI;
                 var side = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw)) * w;

@@ -6,11 +6,14 @@ using UnityEngine;
 namespace RoadPuzzle.EditorTools
 {
     /// <summary>
-    /// Generates solvable levels by "reverse breaking":
-    ///  1. build a solved island (random road from start to goal, lakes, boulders, optional plateau + ramp),
-    ///  2. break the road by applying the inverse of a tool (rotate back, swap with grass, pull a tile out into water, ...),
-    ///  3. verify the broken board is unsolved and that replaying the forward tool moves solves it.
-    /// The forward moves are exactly the tool cards the level gives. Output: Scripts/GeneratedLevels.cs.
+    /// Builds the whole level list in the style of the original game:
+    ///  - square-ish islands (5x5 up to 7x8), one long winding road from one edge of the island to another,
+    ///    S-bends kept a cell apart so the road always reads as one road,
+    ///  - a river the road fords, small lakes, bays bitten out of the corners, plateaus reached by a ramp,
+    ///  - a few breaks in that road, made by applying the inverse of a tool ("reverse breaking"), so the level is
+    ///    solvable with exactly the tool cards it gives — every level is re-parsed and the forward fix replayed.
+    /// Worlds of five levels cycle through the themes; the first levels introduce one tool each.
+    /// Output: Scripts/GeneratedLevels.cs (LevelLibrary.Generated).
     /// </summary>
     public static class LevelGenerator
     {
@@ -23,18 +26,84 @@ namespace RoadPuzzle.EditorTools
             public Dir dir;
         }
 
+        /// <summary>Everything that shapes one level.</summary>
+        class Plan
+        {
+            public int w, h, breaks;
+            public Brk[] kinds;
+            public bool river, plateau, lakes, bays;
+            public Difficulty difficulty;
+            public ToolType[] newTools;
+            public string theme, title;
+        }
+
+        public const int LevelCount = 55;
+        const int Seed = 20261129;
+
         static readonly string[] Themes = { "Meadow", "Winter", "Desert", "Autumn" };
         static readonly string[][] Names =
         {
-            new[] { "Clover Lane", "Sunny Fields", "Daisy Bend", "Hilltop Drive", "Butterfly Pass", "Green Valley", "Picnic Road", "Windmill Way", "Pond Crossing", "Meadow Maze" },
-            new[] { "Icicle Road", "Polar Pass", "Snowball Bend", "Frosty Lane", "Glacier Gate", "Northern Lights", "Sled Hill", "Aurora Drive", "Frozen Fjord", "White Out" },
-            new[] { "Cactus Corner", "Sandstorm Alley", "Camel Crossing", "Dune Drift", "Sunbaked Strip", "Oasis Loop", "Scorpion Pass", "Mesa Ridge", "Heatwave Highway", "Canyon Run" },
-            new[] { "Maple Mile", "Pumpkin Patch", "Harvest Road", "Acorn Alley", "Golden Grove", "Crisp Lane", "Cider Hill", "Leaf Pile Pass", "Twilight Trail", "Last Leaf" },
+            new[] { "Turn It", "Two Turns", "Push It", "Swap Meet", "Copy Cat", "Clover Lane", "Sunny Fields", "Daisy Bend", "Hilltop Drive", "Butterfly Pass",
+                    "Green Valley", "Picnic Road", "Windmill Way", "Pond Crossing", "Meadow Maze" },
+            new[] { "First Snow", "Icicle Road", "Polar Pass", "Snowball Bend", "Frosty Lane", "Glacier Gate", "Northern Lights", "Sled Hill", "Aurora Drive", "Frozen Fjord",
+                    "White Out", "Snowdrift", "Frozen Lake", "Snow Ramp", "Blizzard" },
+            new[] { "Dune Road", "Cactus Corner", "Sandstorm Alley", "Camel Crossing", "Dune Drift", "Sunbaked Strip", "Oasis Loop", "Scorpion Pass", "Mesa Ridge", "Heatwave Highway",
+                    "Canyon Run", "Mirage", "Oasis Run", "Dry Creek", "Red Rock" },
+            new[] { "Falling Leaves", "Maple Mile", "Pumpkin Patch", "Harvest Road", "Acorn Alley", "Golden Grove", "Crisp Lane", "Cider Hill", "Leaf Pile Pass", "Twilight Trail",
+                    "Last Leaf", "Grand Tour", "Hazel Hollow", "Amber Bend", "Long Way Home" },
         };
 
         [MenuItem("RoadPuzzle/Generate Levels")]
-        static void Menu() => Debug.Log(GenerateAll(40, 20261126));
+        static void Menu() => Debug.Log(GenerateAll(LevelCount, Seed));
 
+        // ------------------------------------------------------------ the level plan
+        static Plan PlanFor(int i)
+        {
+            int world = i / 5;
+            var themeIdx = world % Themes.Length;
+            var p = new Plan
+            {
+                theme = Themes[themeIdx],
+                title = Names[themeIdx][Mathf.Min(world / Themes.Length * 5 + i % 5, Names[themeIdx].Length - 1)],
+            };
+
+            // the first levels each introduce one tool on a small, clean island
+            switch (i)
+            {
+                case 0: Set(p, 5, 5, 1, Difficulty.Easy, new[] { Brk.Rotate }, ToolType.Rotate); return p;
+                case 1: Set(p, 5, 5, 2, Difficulty.Easy, new[] { Brk.Rotate }); return p;
+                case 2: Set(p, 5, 6, 1, Difficulty.Easy, new[] { Brk.Push }, ToolType.Push); return p;
+                case 3: Set(p, 6, 5, 2, Difficulty.Easy, new[] { Brk.Swap }, ToolType.Swap); return p;
+                case 4: Set(p, 6, 6, 1, Difficulty.Easy, new[] { Brk.Copy }, ToolType.Copy); p.lakes = true; return p;
+                case 5: Set(p, 6, 6, 1, Difficulty.Easy, new[] { Brk.DestroyPush }, ToolType.Destroy); return p;
+                case 6: Set(p, 6, 6, 2, Difficulty.Normal, new[] { Brk.Lower, Brk.Raise }, ToolType.Raise, ToolType.Lower); p.plateau = true; return p;
+            }
+
+            // then everything mixes; islands and break counts grow through the list
+            float t = (i - 7) / (float)(LevelCount - 8);
+            // square-ish like the original (6x6 … 7x8), alternating which way the longer side runs
+            int area = Mathf.RoundToInt(Mathf.Lerp(36f, 56f, t));
+            int w = Mathf.Clamp(Mathf.RoundToInt(Mathf.Sqrt(area)), 6, 8);
+            int h = Mathf.Clamp(Mathf.RoundToInt(area / (float)w), 6, 8);
+            if (w + h > 15) h = 15 - w;
+            if (i % 2 == 1) { int s = w; w = h; h = s; }
+            int breaks = Mathf.Clamp(2 + Mathf.FloorToInt(t * 4.6f), 2, 6);
+            var diff = i < 20 ? Difficulty.Normal : i < 35 ? Difficulty.Hard : i < 47 ? Difficulty.Expert : Difficulty.Master;
+            Set(p, w, h, breaks, diff, new[] { Brk.Rotate, Brk.Swap, Brk.Copy, Brk.Push, Brk.DestroyPush, Brk.Lower, Brk.Raise });
+            p.river = i % 3 == 1 || i % 7 == 0;
+            p.plateau = i % 3 == 2 || i % 5 == 4;
+            p.lakes = i % 2 == 0;
+            p.bays = i % 4 != 3;
+            return p;
+        }
+
+        static void Set(Plan p, int w, int h, int breaks, Difficulty d, Brk[] kinds, params ToolType[] newTools)
+        {
+            p.w = w; p.h = h; p.breaks = breaks; p.difficulty = d; p.kinds = kinds;
+            p.newTools = newTools.Length > 0 ? newTools : null;
+        }
+
+        // ------------------------------------------------------------ output
         public static string GenerateAll(int count, int seed)
         {
             var code = new StringBuilder();
@@ -49,39 +118,40 @@ namespace RoadPuzzle.EditorTools
 
             for (int i = 0; i < count; i++)
             {
-                float t = count == 1 ? 1f : i / (float)(count - 1);
-                int w = Mathf.RoundToInt(Mathf.Lerp(6f, 10f, t));
-                int h = Mathf.RoundToInt(Mathf.Lerp(4f, 8f, t));
-                int breaks = Mathf.Clamp(2 + Mathf.FloorToInt(t * 5.5f), 2, 7);
-                bool plateau = i >= 3 && i % 3 != 0;
-
-                string[] rows = null; Dictionary<ToolType, int> tools = null; int tries;
-                for (tries = 0; tries < 600; tries++)
+                var plan = PlanFor(i);
+                string[] rows = null; List<(ToolType tool, int n)> tools = null; int tries;
+                bool wantPlateau = plan.plateau;
+                for (tries = 0; tries < 9000; tries++)
                 {
                     var rnd = new System.Random(seed + i * 7919 + tries * 104729);
-                    if (TryMake(rnd, w, h, breaks, plateau && tries < 300, out rows, out tools)) break;
+                    // relax the extras, then the plateau (unless the level teaches raise/lower), if a plan keeps failing
+                    bool extras = tries < 3000;
+                    plan.plateau = wantPlateau && (tries < 6000 || plan.newTools != null);
+                    if (TryMake(rnd, plan, extras, out rows, out tools)) break;
                 }
-                if (rows == null) { report.AppendLine($"#{i + 16}: FAILED"); continue; }
+                if (rows == null) { report.AppendLine($"#{i + 1}: FAILED"); continue; }
 
-                int uses = 0; foreach (var v in tools.Values) uses += v;
-                float score = uses + w * h / 24f;
-                var diff = score < 5.2f ? Difficulty.Normal : score < 6.8f ? Difficulty.Hard : score < 8.6f ? Difficulty.Expert : Difficulty.Master;
-                int time = Mathf.RoundToInt((30f + uses * 20f + w * h * 0.8f) / 5f) * 5;
-                string theme = Themes[Mathf.Min(i / 10, Themes.Length - 1)];
-                string title = Names[Mathf.Min(i / 10, Names.Length - 1)][i % 10];
+                int uses = 0; foreach (var tc in tools) uses += tc.n;
+                int time = Mathf.RoundToInt((40f + uses * 22f + plan.w * plan.h * 0.9f) / 5f) * 5;
 
                 code.AppendLine("            new LevelDef");
                 code.AppendLine("            {");
-                code.AppendLine($"                title = \"{title}\", theme = \"{theme}\", difficulty = Difficulty.{diff}, timeLimit = {time},");
+                code.AppendLine($"                title = \"{plan.title}\", theme = \"{plan.theme}\", difficulty = Difficulty.{plan.difficulty}, timeLimit = {time},");
+                if (plan.newTools != null)
+                {
+                    var nt = new List<string>();
+                    foreach (var t in plan.newTools) nt.Add("ToolType." + t);
+                    code.AppendLine($"                newTools = new[] {{ {string.Join(", ", nt)} }},");
+                }
                 var tl = new List<string>();
-                foreach (var kv in tools) tl.Add($"T(ToolType.{kv.Key}, {kv.Value})");
+                foreach (var tc in tools) tl.Add($"T(ToolType.{tc.tool}, {tc.n})");
                 code.AppendLine($"                tools = new[] {{ {string.Join(", ", tl)} }},");
                 code.AppendLine("                rows = new[]");
                 code.AppendLine("                {");
                 foreach (var row in rows) code.AppendLine($"                    \"{row}\",");
                 code.AppendLine("                },");
                 code.AppendLine("            },");
-                report.AppendLine($"#{i + 16} {title} ({theme}) {w}x{h} {diff} {time}s tools: {string.Join(", ", tl)} [tries {tries + 1}]");
+                report.AppendLine($"#{i + 1} {plan.title} ({plan.theme}) {plan.w}x{plan.h} {plan.difficulty} {time}s tools: {string.Join(", ", tl)} [tries {tries + 1}]");
             }
 
             code.AppendLine("        };");
@@ -93,51 +163,36 @@ namespace RoadPuzzle.EditorTools
         }
 
         // ------------------------------------------------------------ one level
-        static bool TryMake(System.Random rnd, int W, int H, int breaks, bool plateau, out string[] rows, out Dictionary<ToolType, int> tools)
+        static bool TryMake(System.Random rnd, Plan plan, bool extras, out string[] rows, out List<(ToolType tool, int n)> tools)
         {
             rows = null; tools = null;
+            int W = plan.w, H = plan.h;
 
-            // 1) road path, monotone left -> right
-            var path = new List<Vector2Int>();
-            var cur = new Vector2Int(0, rnd.Next(H));
-            var visited = new HashSet<Vector2Int> { cur };
-            path.Add(cur);
-            int lastV = 0, guard = 0;
-            while (cur.x < W - 1 && guard++ < 300)
-            {
-                var up = cur + Vector2Int.up; var dn = cur + Vector2Int.down;
-                bool canN = up.y < H && lastV != -1 && !visited.Contains(up);
-                bool canS = dn.y >= 0 && lastV != 1 && !visited.Contains(dn);
-                bool vertical = path.Count > 1 && cur.x < W - 1 && (canN || canS) && rnd.NextDouble() < 0.45;
-                if (vertical)
-                {
-                    bool n = canN && (!canS || rnd.NextDouble() < 0.5);
-                    cur = n ? up : dn; lastV = n ? 1 : -1;
-                }
-                else { cur = cur + Vector2Int.right; lastV = 0; }
-                path.Add(cur); visited.Add(cur);
-            }
-            if (cur.x != W - 1 || path.Count < W + 1) return false;
+            // 1) the road
+            int minLen = Mathf.RoundToInt(W * H * 0.3f) + 1, maxLen = Mathf.RoundToInt(W * H * 0.55f) + 2;
+            var path = Walk(rnd, W, H, minLen, maxLen);
+            if (path == null) return false;
+            var onPath = new HashSet<Vector2Int>(path);
 
-            // 2) solved board
+            // 2) solved island: grass, then water features, plateau, boulders
             var b = new Board(W, H);
-            for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) b[x, y] = new Cell { height = 1 };
+            for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) b[x, y] = new Cell { height = 1, decorSeed = rnd.Next(1 << 20) };
 
-            int rampIdx = -1, x0 = int.MaxValue;
-            if (plateau)
+            if (plan.river && extras) Carve(River(rnd, W, H, onPath), b, onPath);
+            if (plan.bays && extras) Carve(Bays(rnd, W, H, onPath), b, onPath);
+            if (plan.lakes && extras) Carve(Lakes(rnd, W, H, onPath, b), b, onPath);
+
+            int rampIdx = -1;
+            if (plan.plateau)
             {
-                var cands = new List<int>();
-                for (int k = 1; k < path.Count - 1; k++)
-                    if (path[k] - path[k - 1] == Vector2Int.right && path[k + 1] - path[k] == Vector2Int.right && path[k].x >= 2 && path[k].x <= W - 3)
-                        cands.Add(k);
-                if (cands.Count > 0) { rampIdx = cands[rnd.Next(cands.Count)]; x0 = path[rampIdx].x + 1; }
+                rampIdx = MakePlateau(rnd, b, path);
+                if (rampIdx < 0) return false;
             }
-            for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) if (x >= x0) { var c = b[x, y]; c.height = 2; b[x, y] = c; }
 
             for (int j = 0; j < path.Count; j++)
             {
                 var c = b[path[j]];
-                if (j == rampIdx) { c.isRamp = true; c.rampUp = Dir.E; c.height = 1; }
+                if (j == rampIdx) { c.isRamp = true; c.rampUp = DirOf(path[j + 1] - path[j]); }
                 else
                 {
                     int m = 0;
@@ -149,52 +204,244 @@ namespace RoadPuzzle.EditorTools
                 if (j == path.Count - 1) { c.isGoal = true; c.locked = true; }
                 b[path[j]] = c;
             }
-            var onPath = new HashSet<Vector2Int>(path);
             for (int x = 0; x < W; x++)
                 for (int y = 0; y < H; y++)
                 {
                     var p = new Vector2Int(x, y);
-                    if (onPath.Contains(p)) continue;
-                    double r = rnd.NextDouble();
-                    if (r < 0.12) b[p] = new Cell { height = 0 };
-                    else if (r < 0.15) { var c = b[p]; c.locked = true; b[p] = c; }
+                    if (onPath.Contains(p) || b[p].height <= 0) continue;
+                    if (rnd.NextDouble() < 0.035) { var c = b[p]; c.locked = true; b[p] = c; }
                 }
             if (b.FindPath() == null) return false;
 
-            // 3) break it
+            // 3) break the road in a few places, spread along it
             var reserved = new HashSet<Vector2Int> { path[0], path[path.Count - 1] };
             var groups = new List<List<Op>>();
-            var kinds = new List<(Brk k, float w)> { (Brk.Rotate, 3f), (Brk.Swap, 2f), (Brk.Copy, 2f), (Brk.Push, 2f), (Brk.DestroyPush, 1.4f), (Brk.Lower, 1.4f) };
-            if (rampIdx >= 0) kinds.Add((Brk.Raise, 1.6f));
+            var kinds = new List<(Brk k, float w)>();
+            foreach (var k in plan.kinds)
+            {
+                if (k == Brk.Raise && rampIdx < 0) continue;
+                float wgt = k == Brk.Rotate ? 3f : k == Brk.DestroyPush || k == Brk.Lower ? 1.3f : k == Brk.Raise ? 1.6f : 2f;
+                kinds.Add((k, wgt));
+            }
+            if (kinds.Count == 0) return false;
             int made = 0, attempts = 0;
-            while (made < breaks && attempts++ < 200)
+            while (made < plan.breaks && attempts++ < 300)
             {
                 var kind = Pick(rnd, kinds);
-                int j = 1 + rnd.Next(path.Count - 2);
+                // aim each break at its own stretch of road
+                int seg = (made * (path.Count - 2)) / plan.breaks;
+                int span = Mathf.Max(1, (path.Count - 2) / plan.breaks);
+                int j = 1 + Mathf.Clamp(seg + rnd.Next(span), 0, path.Count - 3);
+                if (attempts > 120) j = 1 + rnd.Next(path.Count - 2);
                 var p = path[j];
                 if (reserved.Contains(p)) continue;
                 var g = Break(rnd, b, kind, p, onPath, reserved);
                 if (g == null) continue;
                 groups.Add(g); made++;
             }
-            if (made < breaks) return false;
+            if (made < plan.breaks) return false;
+            // tutorials must use exactly their tool mix
+            if (plan.newTools != null)
+                foreach (var nt in plan.newTools)
+                {
+                    bool used = false;
+                    foreach (var g in groups) foreach (var op in g) if (op.tool == nt) used = true;
+                    if (!used) return false;
+                }
             if (b.FindPath() != null) return false;
 
-            // 4) serialise, re-parse and verify the forward solution on the parsed board
+            // 4) serialise, re-parse and replay the forward fix on the parsed board
             rows = Serialize(b);
             var check = Board.Parse(rows);
-            if (check.FindPath() != null) return false;
-            tools = new Dictionary<ToolType, int>();
+            if (check.FindPath() != null) { rows = null; return false; }
+            var counts = new Dictionary<ToolType, int>();
+            var order = new List<ToolType>();
             for (int gi = groups.Count - 1; gi >= 0; gi--)
                 foreach (var op in groups[gi])
                 {
                     if (!Apply(check, op)) { rows = null; return false; }
-                    tools[op.tool] = tools.TryGetValue(op.tool, out var n) ? n + 1 : 1;
+                    if (!counts.ContainsKey(op.tool)) { counts[op.tool] = 0; order.Add(op.tool); }
+                    counts[op.tool]++;
                 }
             if (check.FindPath() == null) { rows = null; return false; }
+
+            // small levels: every card must matter — reject if the solver finds a shorter fix
+            int uses = 0; foreach (var v in counts.Values) uses += v;
+            if (uses >= 2 && uses <= 3)
+            {
+                var arr = new int[7];
+                foreach (var kv in counts) arr[(int)kv.Key] = kv.Value;
+                if (LevelSolver.MinMoves(Board.Parse(rows), arr, uses - 1, 500) > 0) { rows = null; return false; }
+            }
+
+            tools = new List<(ToolType, int)>();
+            order.Sort();
+            foreach (var t in order) tools.Add((t, counts[t]));
             return true;
         }
 
+        // ------------------------------------------------------------ road
+        /// <summary>
+        /// A random winding road from an edge cell into the island and back out to an edge. It never runs right
+        /// beside an earlier stretch of itself (only its own predecessor may touch a new cell), so bends stay one
+        /// cell apart like the S-curves of the original.
+        /// </summary>
+        static List<Vector2Int> Walk(System.Random rnd, int W, int H, int minLen, int maxLen)
+        {
+            int side = rnd.Next(4);
+            Vector2Int s; Dir dir;
+            switch (side)
+            {
+                case 0: s = new Vector2Int(1 + rnd.Next(W - 2), H - 1); dir = Dir.S; break;
+                case 1: s = new Vector2Int(W - 1, 1 + rnd.Next(H - 2)); dir = Dir.W; break;
+                case 2: s = new Vector2Int(1 + rnd.Next(W - 2), 0); dir = Dir.N; break;
+                default: s = new Vector2Int(0, 1 + rnd.Next(H - 2)); dir = Dir.E; break;
+            }
+            var path = new List<Vector2Int> { s };
+            var vis = new HashSet<Vector2Int> { s };
+            var cur = s; int straight = 0;
+            while (path.Count < maxLen)
+            {
+                var opts = new List<(Dir d, float w)>();
+                foreach (var d in new[] { dir, DirUtil.CW(dir), DirUtil.Opp(DirUtil.CW(dir)) })
+                {
+                    var n = cur + DirUtil.Delta[(int)d];
+                    if (!Free(n, cur, vis, W, H)) continue;
+                    // mostly bends, short straights, never a long one
+                    float w = d == dir ? (straight >= 2 ? 0.25f : 1.1f) : 1f;
+                    // the first two steps head inward so the road starts at the coast
+                    if (path.Count < 3 && d != dir) w *= 0.15f;
+                    opts.Add((d, w));
+                }
+                if (opts.Count == 0) return null;
+                float sum = 0f; foreach (var o in opts) sum += o.w;
+                float r = (float)rnd.NextDouble() * sum;
+                var pick = opts[opts.Count - 1].d;
+                foreach (var o in opts) { r -= o.w; if (r <= 0f) { pick = o.d; break; } }
+                straight = pick == dir ? straight + 1 : 0;
+                dir = pick;
+                cur += DirUtil.Delta[(int)dir];
+                path.Add(cur); vis.Add(cur);
+
+                bool edge = cur.x == 0 || cur.y == 0 || cur.x == W - 1 || cur.y == H - 1;
+                int fromStart = Mathf.Abs(cur.x - s.x) + Mathf.Abs(cur.y - s.y);
+                if (edge && path.Count >= minLen && fromStart >= Mathf.Min(W, H) - 1) return path;
+                if (edge && path.Count >= 4) return null;   // ran into the coast too early: the road would leave the island
+            }
+            return null;
+        }
+
+        static bool Free(Vector2Int n, Vector2Int from, HashSet<Vector2Int> vis, int W, int H)
+        {
+            if (n.x < 0 || n.y < 0 || n.x >= W || n.y >= H || vis.Contains(n)) return false;
+            for (int i = 0; i < 4; i++)
+            {
+                var m = n + DirUtil.Delta[i];
+                if (m != from && vis.Contains(m)) return false;
+            }
+            return true;
+        }
+
+        // ------------------------------------------------------------ terrain features
+        static void Carve(IEnumerable<Vector2Int> cells, Board b, HashSet<Vector2Int> onPath)
+        {
+            foreach (var p in cells)
+                if (b.InBounds(p) && !onPath.Contains(p)) b[p] = new Cell { height = 0, decorSeed = b[p].decorSeed };
+        }
+
+        /// <summary>A straight river across the island (1–2 cells wide); the road fords it where it crosses.</summary>
+        static IEnumerable<Vector2Int> River(System.Random rnd, int W, int H, HashSet<Vector2Int> onPath)
+        {
+            bool vertical = rnd.NextDouble() < 0.5;
+            int len = vertical ? W : H, across = vertical ? H : W;
+            int at = 2 + rnd.Next(Mathf.Max(1, len - 4));
+            int width = rnd.NextDouble() < 0.35 ? 2 : 1;
+            // keep the crossings few so the river reads as a river
+            int crossings = 0;
+            for (int k = 0; k < across; k++)
+                for (int wd = 0; wd < width; wd++)
+                {
+                    var p = vertical ? new Vector2Int(at + wd, k) : new Vector2Int(k, at + wd);
+                    if (onPath.Contains(p)) crossings++;
+                }
+            if (crossings > 3 * width) yield break;
+            for (int k = 0; k < across; k++)
+                for (int wd = 0; wd < width; wd++)
+                    yield return vertical ? new Vector2Int(at + wd, k) : new Vector2Int(k, at + wd);
+        }
+
+        /// <summary>Water bitten out of one or two corners, so the coast isn't a plain rectangle.</summary>
+        static IEnumerable<Vector2Int> Bays(System.Random rnd, int W, int H, HashSet<Vector2Int> onPath)
+        {
+            int n = 1 + rnd.Next(2);
+            for (int k = 0; k < n; k++)
+            {
+                int cx = rnd.Next(2) == 0 ? 0 : W - 1, cy = rnd.Next(2) == 0 ? 0 : H - 1;
+                int sx = cx == 0 ? 1 : -1, sy = cy == 0 ? 1 : -1;
+                int bw = 1 + rnd.Next(2), bh = 1 + rnd.Next(2);
+                for (int i = 0; i < bw; i++)
+                    for (int j = 0; j < bh; j++)
+                        if (i + j < 3) yield return new Vector2Int(cx + sx * i, cy + sy * j);
+            }
+        }
+
+        /// <summary>One or two small ponds away from the road.</summary>
+        static IEnumerable<Vector2Int> Lakes(System.Random rnd, int W, int H, HashSet<Vector2Int> onPath, Board b)
+        {
+            int n = 1 + rnd.Next(2);
+            for (int k = 0; k < n; k++)
+            {
+                var c = new Vector2Int(1 + rnd.Next(W - 2), 1 + rnd.Next(H - 2));
+                if (onPath.Contains(c)) continue;
+                yield return c;
+                int extra = rnd.Next(3);
+                for (int e = 0; e < extra; e++)
+                {
+                    var d = c + DirUtil.Delta[rnd.Next(4)];
+                    if (!onPath.Contains(d)) yield return d;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Raises the part of the island nearest the second half of the road to level 2 and puts a ramp on a
+        /// straight stretch where the road climbs. Returns the ramp's index on the path, or -1.
+        /// </summary>
+        static int MakePlateau(System.Random rnd, Board b, List<Vector2Int> path)
+        {
+            var cands = new List<int>();
+            for (int k = 3; k < path.Count - 4; k++)
+                if (path[k] - path[k - 1] == path[k + 1] - path[k]) cands.Add(k);
+            if (cands.Count == 0) return -1;
+            int ramp = cands[rnd.Next(cands.Count)];
+
+            // multi-source BFS: every cell takes the index of the nearest road cell
+            var owner = new Dictionary<Vector2Int, int>();
+            var q = new Queue<Vector2Int>();
+            for (int j = 0; j < path.Count; j++) { owner[path[j]] = j; q.Enqueue(path[j]); }
+            while (q.Count > 0)
+            {
+                var c = q.Dequeue();
+                for (int i = 0; i < 4; i++)
+                {
+                    var n = c + DirUtil.Delta[i];
+                    if (!b.InBounds(n) || owner.ContainsKey(n)) continue;
+                    owner[n] = owner[c];
+                    q.Enqueue(n);
+                }
+            }
+            foreach (var kv in owner)
+            {
+                if (kv.Value <= ramp) continue;
+                var c = b[kv.Key];
+                if (c.height <= 0) continue;
+                c.height = 2;
+                b[kv.Key] = c;
+            }
+            return ramp;
+        }
+
+        // ------------------------------------------------------------ breaking
         static Brk Pick(System.Random rnd, List<(Brk k, float w)> kinds)
         {
             float sum = 0; foreach (var k in kinds) sum += k.w;
@@ -233,13 +480,12 @@ namespace RoadPuzzle.EditorTools
                 {
                     foreach (var src in onPath)
                     {
-                        if (src == p) continue;
+                        if (src == p || reserved.Contains(src)) continue;
                         var s = b[src];
                         if (s.isStart || s.isGoal) continue;
                         if (s.height != c.height || s.isRamp != c.isRamp || s.roadMask != c.roadMask || (c.isRamp && s.rampUp != c.rampUp)) continue;
-                        if (reserved.Contains(src) && !IsProtected(src)) { }
                         b[p] = new Cell { height = c.height, decorSeed = c.decorSeed };
-                        reserved.Add(p); reserved.Add(src); Protect(src);
+                        reserved.Add(p); reserved.Add(src);
                         return new List<Op> { new Op { tool = ToolType.Copy, a = src, b = p } };
                     }
                     return null;
@@ -278,10 +524,6 @@ namespace RoadPuzzle.EditorTools
             }
             return null;
         }
-
-        static readonly HashSet<Vector2Int> protectedCells = new HashSet<Vector2Int>();
-        static bool IsProtected(Vector2Int p) => protectedCells.Contains(p);
-        static void Protect(Vector2Int p) => protectedCells.Add(p);
 
         static bool Apply(Board b, Op op)
         {

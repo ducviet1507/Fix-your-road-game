@@ -170,15 +170,33 @@ namespace RoadPuzzle
             view.PrepareIntro(style);
             var look1 = CaptureLook();
             var cam1 = CaptureCamera();
+
+            // put the old island on the new one's grid (whole cells, centres together) and move the old camera pose
+            // with it: nothing visibly shifts, the camera barely travels, and tile-for-tile styles line up
+            var shift = view.WorldCenter - oldView.WorldCenter;
+            shift = new Vector3(Mathf.Round(shift.x), 0f, Mathf.Round(shift.z));
+            oldView.transform.position += shift;
+            cam0.pos += shift;
             ApplyLook(look0);
             ApplyCamera(cam0);
 
+            bool ripple = style == TransitionStyle.Ripple;
+            if (ripple)
+            {
+                // one wave for both islands: each old tile flips away at the crest exactly where its new tile flips in
+                Vector2 r0 = oldView.RippleRange(), r1 = view.RippleRange();
+                float lo = Mathf.Min(r0.x, r1.x), hi = Mathf.Max(r0.y, r1.y);
+                float speed = (hi - lo + 6f) / 1.7f;
+                oldView.SetRipple(lo - 0.5f, speed);
+                view.SetRipple(lo - 0.5f, speed);
+            }
+
             // the new island follows right behind the leaving sweep instead of piling on top of it
-            float overlap = style == TransitionStyle.Rows ? 0.3f : 0.35f;
-            const float blend = 1.2f;
+            float overlap = ripple ? 0f : style == TransitionStyle.Rows ? 0.3f : 0.35f;
+            float blend = ripple ? 1.6f : 1.2f;
             StartCoroutine(Blend(blend, k => { ApplyLook(LerpLook(look0, look1, k)); ApplyCamera(LerpCamera(cam0, cam1, k)); }));
             var leaving = StartCoroutine(oldView.RunOut());
-            yield return new WaitForSeconds(overlap);
+            if (overlap > 0f) yield return new WaitForSeconds(overlap);
             SfxPlayer.Play(Sfx.Swap);
             yield return view.AnimateIn();
             yield return leaving;
@@ -563,7 +581,7 @@ namespace RoadPuzzle
             if (!action()) { SfxPlayer.Play(Sfx.Invalid); ui.Toast(failMsg ?? "Can't do that here"); return; }
             undo.Push(new Snapshot { board = before, tools = toolsBefore });
             toolsLeft[tool]--;
-            SfxPlayer.Play(ToolSound(tool));
+            if (tool != ToolType.Destroy) SfxPlayer.Play(ToolSound(tool));   // destroy booms on impact (BoardView)
             if (toolsLeft[tool] <= 0) activeTool = FirstAvailableTool();
             ClearPicks(false);
             RefreshUI();
@@ -969,11 +987,15 @@ namespace RoadPuzzle
             if (!t) return;
             SetBackdrop(t.backgroundBottom, t.backgroundTop);
             var sun = RenderSettings.sun ? RenderSettings.sun : FindAnyObjectByType<Light>();
-            if (sun) { sun.color = t.sunColor; sun.intensity = t.sunIntensity; sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.6f; }
+            // Like the original: a warm key light with clearly readable (but soft) shadows, and ambient light tinted by
+            // the level's sky so the whole scene sits in one colour family.
+            if (sun) { sun.color = t.sunColor; sun.intensity = t.sunIntensity; sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.78f; }
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = t.ambientSky;
-            RenderSettings.ambientEquatorColor = Color.Lerp(t.ambientSky, t.ambientGround, 0.5f);
-            RenderSettings.ambientGroundColor = t.ambientGround;
+            var sky = Color.Lerp(t.ambientSky, t.backgroundTop, 0.25f);
+            var ground = Color.Lerp(t.ambientGround, t.backgroundBottom * 0.6f, 0.3f);
+            RenderSettings.ambientSkyColor = sky;
+            RenderSettings.ambientEquatorColor = Color.Lerp(sky, ground, 0.5f);
+            RenderSettings.ambientGroundColor = ground;
         }
 
         // ------------------------------------------------------------ camera

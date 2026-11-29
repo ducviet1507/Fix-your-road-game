@@ -37,10 +37,19 @@ _Last updated: 2026-11-27_ (dev machine: `D:\Games\Fix-your-road-game`, opened d
 - **Ignored:** `Assets/Screenshots/` (MCP test captures).
 - **Platform:** Android, portrait only. UI is built in code at 1080x1920 reference (`GameUI.cs`).
 - **Tools:** Push, Rotate, Swap, Copy, Destroy, Raise, Lower.
-- **Levels:** 55 total.
-  - 1–15 are handmade (`LevelLibrary.cs`).
-  - 16–55 are generated (`GeneratedLevels.cs`) by `Editor/LevelGenerator.cs` (menu *RoadPuzzle > Generate Levels*, seed 20261126).
-  - `Editor/LevelSolver.cs` is a brute-force checker.
+- **Levels:** 55, all generated into `GeneratedLevels.cs` by `Editor/LevelGenerator.cs` (menu *RoadPuzzle > Generate Levels*, seed 20261129). `LevelLibrary.Handmade` is empty; hand-made levels listed there would be played first.
+  - **Layout after the original:**
+    - Square-ish islands: 5×5 for the tutorials, 6×6 to 7×8 later.
+    - One long winding road from coast to coast. Bends are kept a cell apart, so it always reads as one road.
+    - Rivers the road fords, ponds, bays bitten out of corners, and plateaus reached by a ramp.
+  - **Plan:** set per level in `PlanFor`.
+    - Worlds of 5 levels cycle Meadow → Winter → Desert → Autumn.
+    - Levels 1–7 introduce Rotate, Push, Swap, Copy, Destroy, then Raise/Lower.
+    - Breaks grow from 2 to 6.
+  - **Verification:** each level breaks a solved road with inverse tool moves, and the forward fix is replayed on the parsed board.
+    - Levels with 2–3 cards are also rejected if `LevelSolver.MinMoves` finds a shorter fix within 0.5 s.
+    - One known spare-card level remains: #14 *Camel Crossing* is solvable with 2 of its 3 cards.
+  - `Editor/LevelSolver.cs` is a brute-force checker (`Solve(levelIndex, …)`, `MinMoves(board, …)`).
 - **Difficulty / timer / loading:** colored difficulty badge, per-level countdown (`LevelDef.TimeLimit`), loading splash on launch.
 - **Audio/haptics:** `SoundSet_Kenney.asset`, procedural engine (`EngineSynth.cs`), Android vibration (`Haptics.cs`).
 - **Progress:** PlayerPrefs (`RP_*` keys). `RoadGameManager.startLevel` should stay `-1` for normal play.

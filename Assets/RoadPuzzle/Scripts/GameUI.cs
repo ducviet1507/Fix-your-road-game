@@ -32,7 +32,7 @@ namespace RoadPuzzle
 
         class ToolSlot
         {
-            public RectTransform root, body, badge;
+            public RectTransform root, body, badge, dots;
             public Image tile, icon, underline, badgeFace, badgeShade;
             public Text count;
             public int lastCount = -1;
@@ -244,10 +244,10 @@ namespace RoadPuzzle
             // tool chip: the active tool's colour + icon, so the hint visibly belongs to it
             hintChip = Img("Chip", hintBubble, circle, Color.white);
             hintChip.raycastTarget = false;
-            Fixed(hintChip.gameObject, 64, 64);
-            hintChipIcon = Icon(hintChip.transform, null, 40, Color.white);
+            Fixed(hintChip.gameObject, 72, 72);
+            hintChipIcon = Icon(hintChip.transform, null, 44, Color.white);
 
-            hintText = Label("Text", hintBubble, "", 32, Color.white, TextAnchor.MiddleLeft);
+            hintText = Label("Text", hintBubble, "", 36, Color.white, TextAnchor.MiddleLeft);
             hintText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             // step pips (● ○) for two-step tools
@@ -265,10 +265,10 @@ namespace RoadPuzzle
 
             // ✕ puts a lifted tile back
             hintCancel = Rect("Cancel", hintBubble);
-            Fixed(hintCancel.gameObject, 64, 64);
+            Fixed(hintCancel.gameObject, 84, 84);   // thumb-sized
             var cancelBg = hintCancel.gameObject.AddComponent<Image>();
             cancelBg.sprite = circle; cancelBg.color = new Color(1f, 1f, 1f, 0.16f);
-            Icon(hintCancel, skin.iconClose, 34, Color.white);
+            Icon(hintCancel, skin.iconClose, 40, Color.white);
             var cb = hintCancel.gameObject.AddComponent<Button>();
             cb.transition = Selectable.Transition.None; cb.targetGraphic = cancelBg;
             cb.onClick.AddListener(() => gm.CancelPick());
@@ -403,14 +403,48 @@ namespace RoadPuzzle
             toastTime = Time.unscaledTime + seconds;
         }
 
-        public void SetToolbarVisible(bool v) { toolRow.gameObject.SetActive(v); }
+        Coroutine toolbarAnim;
+
+        public void SetToolbarVisible(bool v)
+        {
+            if (toolbarAnim != null) { StopCoroutine(toolbarAnim); toolbarAnim = null; }
+            var cg = toolRow.GetComponent<CanvasGroup>();
+            if (cg) cg.alpha = 1f;
+            toolRow.localScale = Vector3.one;
+            toolRow.gameObject.SetActive(v);
+        }
+
+        /// <summary>Shows the tool bar with a short fade and pop (after a level transition).</summary>
+        public void ShowToolbarAnimated()
+        {
+            SetToolbarVisible(true);
+            toolbarAnim = StartCoroutine(ToolbarIn());
+        }
+
+        System.Collections.IEnumerator ToolbarIn()
+        {
+            var cg = toolRow.GetComponent<CanvasGroup>();
+            if (!cg) cg = toolRow.gameObject.AddComponent<CanvasGroup>();
+            for (float t = 0f; t < 1f;)
+            {
+                t += Mathf.Min(Time.unscaledDeltaTime, 1f / 30f) / 0.35f;
+                float e = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
+                cg.alpha = e;
+                float sc = Mathf.Lerp(0.85f, 1f, e);
+                toolRow.localScale = new Vector3(sc, sc, 1f);
+                yield return null;
+            }
+            cg.alpha = 1f;
+            toolRow.localScale = Vector3.one;
+            toolbarAnim = null;
+        }
 
         public void BuildTools(IList<ToolType> order)
         {
             foreach (Transform c in toolRow) Destroy(c.gameObject);
             slots.Clear();
             float avail = 1080f - 2f * (BarSide + 8f);
-            float w = Mathf.Min(150f, (avail - 8f * (order.Count - 1)) / Mathf.Max(1, order.Count));
+            float w = Mathf.Min(168f, (avail - 8f * (order.Count - 1)) / Mathf.Max(1, order.Count));
             foreach (var t in order)
             {
                 var tool = t;
@@ -419,7 +453,7 @@ namespace RoadPuzzle
                 var body = Rect("Body", root); Stretch(body);
 
                 // tile behind the icon: filled with the tool colour when selected
-                float tileSize = Mathf.Min(w - 22f, 108f);
+                float tileSize = Mathf.Min(w - 20f, 126f);   // ~10 mm on a phone: an easy thumb target
                 var tile = Img("Tile", body, rounded, new Color(1, 1, 1, 0.08f));
                 Anchor(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(tileSize, tileSize));
                 var icon = Icon(tile.transform, ToolIcon(t), tileSize * 0.58f, Color.white);
@@ -445,6 +479,15 @@ namespace RoadPuzzle
                 var underline = Img("Underline", body, rounded, ToolInfo.Color(t));
                 Anchor(underline.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(tileSize * 0.6f, 8));
                 underline.type = Image.Type.Simple; underline.raycastTarget = false;
+
+                // uses left as a row of dots above the card, like the original
+                var dots = Rect("Dots", body);
+                Anchor(dots, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(tileSize, 18));
+                dots.pivot = new Vector2(0.5f, 1);
+                var dl = dots.gameObject.AddComponent<HorizontalLayoutGroup>();
+                dl.spacing = 7; dl.childAlignment = TextAnchor.MiddleCenter;
+                dl.childControlWidth = dl.childControlHeight = false; dl.childForceExpandWidth = dl.childForceExpandHeight = false;
+                slot.dots = dots;
 
                 var btn = root.gameObject.AddComponent<Button>();
                 var hit = root.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0.001f);
@@ -479,6 +522,18 @@ namespace RoadPuzzle
                 s.badgeFace.color = n == 0 ? new Color32(150, 158, 176, 255) : Color.white;
                 s.badgeShade.color = n == 0 ? new Color32(104, 112, 130, 255) : sel ? Shade(col) : skin.paperShade;
                 s.count.color = n == 0 ? Color.white : sel ? Color.Lerp(col, Color.black, 0.15f) : skin.ink;
+
+                // few uses: dots above the card (the original's counter); many: the number badge
+                bool useDots = n > 0 && n <= 6;
+                s.badge.gameObject.SetActive(!useDots);
+                if (s.dots)
+                {
+                    s.dots.gameObject.SetActive(useDots);
+                    while (s.dots.childCount < n) { var d = Img("Dot", s.dots, circle, Color.white); d.rectTransform.sizeDelta = new Vector2(14, 14); d.raycastTarget = false; }
+                    for (int i = s.dots.childCount - 1; i >= n; i--) DestroyImmediate(s.dots.GetChild(i).gameObject);
+                    var dc = sel ? Color.Lerp(col, Color.white, 0.25f) : new Color(1f, 1f, 1f, 0.85f);
+                    foreach (Transform d in s.dots) d.GetComponent<Image>().color = dc;
+                }
 
                 // used up a charge: quick pop on the badge
                 if (s.lastCount >= 0 && n < s.lastCount)

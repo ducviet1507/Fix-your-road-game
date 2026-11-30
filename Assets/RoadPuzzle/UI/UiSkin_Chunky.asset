@@ -22,8 +22,8 @@ MonoBehaviour:
   iconPush: {fileID: 21300000, guid: 141ecf3af8f8b1746841eed9725bd89d, type: 3}
   iconRotate: {fileID: 21300000, guid: 117a1394a305fb74eaa43a7ac1c17669, type: 3}
   iconSwap: {fileID: 21300000, guid: 77651fb9ff3ad484ea16d440de1b7e51, type: 3}
-  iconCopy: {fileID: 21300000, guid: 6266cb347881bce4cb72a11519d1f5b5, type: 3}
-  iconDestroy: {fileID: 21300000, guid: 248bcb75be6807d43b281555ad23aedf, type: 3}
+  iconCopy: {fileID: 21300000, guid: 9ccaae8c090821048b4b9a82d3657757, type: 3}
+  iconDestroy: {fileID: 21300000, guid: f128ce7adeb5d1a45bbe00f4bbba90a0, type: 3}
   iconRaise: {fileID: 21300000, guid: 0bbd9a0f0da3d3a468d7f4ebc36b1fc0, type: 3}
   iconLower: {fileID: 21300000, guid: a26dbabd049f4ca4ebbf3a89c7660f68, type: 3}
   iconArrow: {fileID: 21300000, guid: 0bbd9a0f0da3d3a468d7f4ebc36b1fc0, type: 3}

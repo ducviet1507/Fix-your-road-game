@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 namespace RoadPuzzle
 {
     /// <summary>Main controller: levels, tools, input, undo, win sequence, camera.</summary>
-    public class RoadGameManager : MonoBehaviour
+    public partial class RoadGameManager : MonoBehaviour
     {
         public TileSet tileSet;
         public SoundSet soundSet;
@@ -30,7 +30,9 @@ namespace RoadPuzzle
         BoardView view;
         GameUI ui;
         Camera cam;
-        GameObject car;
+        GameObject car;                                   // vehicle 0
+        readonly List<GameObject> moreCars = new List<GameObject>();   // vehicles 1.. on multi-vehicle levels
+        GameObject VehicleCar(int v) => v == 0 ? car : (v - 1 < moreCars.Count ? moreCars[v - 1] : null);
 
         readonly Dictionary<ToolType, int> toolsLeft = new Dictionary<ToolType, int>();
         readonly List<ToolType> toolOrder = new List<ToolType>();
@@ -109,10 +111,14 @@ namespace RoadPuzzle
             loading = false;
             // the first island slides in while the splash fades
             transitioning = busy = true;
+            view.HideDecor();                              // bare island first, objects after
             view.PrepareIntro(StyleFor(LevelIndex));
+            view.HideRoute();
             StartCoroutine(ui.HideLoading());
             yield return new WaitForSeconds(0.2f);
             yield return view.AnimateIn();
+            yield return view.PopInDecor();
+            RefreshRoute();
             transitioning = busy = false;
             SfxPlayer.Play(Sfx.LevelStart);
             ShowIntroIfNeeded();
@@ -129,7 +135,20 @@ namespace RoadPuzzle
             if (leavingView) { Destroy(leavingView.gameObject); leavingView = null; }
             transitioning = false;
             SetupLevel(index);
-            if (!loading) { SfxPlayer.Play(Sfx.LevelStart); ShowIntroIfNeeded(); }
+            if (!loading) StartCoroutine(BuildUp());
+        }
+
+        /// <summary>Instant (re)load: the island is there at once, its road, car and forest build up quickly.</summary>
+        IEnumerator BuildUp()
+        {
+            busy = true;
+            view.HideDecor();
+            view.HideRoute();
+            SfxPlayer.Play(Sfx.LevelStart);
+            yield return view.PopInDecor();
+            RefreshRoute();
+            busy = false;
+            ShowIntroIfNeeded();
         }
 
         /// <summary>Each level arrives in one of the original's transition styles, cycling so consecutive levels differ.</summary>
@@ -161,13 +180,21 @@ namespace RoadPuzzle
             var oldView = leavingView = view;
             oldView.BeginOut(style);                       // cut with the old theme's colours still active
             car = null;                                    // the old car rides out with its island
+            moreCars.Clear();
             var look0 = CaptureLook();
             var cam0 = CaptureCamera();
+            // the heavy work is spread over a few frames while nothing moves yet (on a phone one frame doing
+            // everything is a visible freeze right as the motion starts)
+            yield return null;
 
             view = CreateBoardView();
             SetupLevel(index);                             // new island, theme, camera fit
+            ui.SetToolbarVisible(false);                   // it comes back once the new island has landed
             transitioning = busy = true;
+            view.HideDecor();
             view.PrepareIntro(style);
+            view.HideRoute();
+            oldView.HideRoute();
             var look1 = CaptureLook();
             var cam1 = CaptureCamera();
 
@@ -186,14 +213,16 @@ namespace RoadPuzzle
                 // one wave for both islands: each old tile flips away at the crest exactly where its new tile flips in
                 Vector2 r0 = oldView.RippleRange(), r1 = view.RippleRange();
                 float lo = Mathf.Min(r0.x, r1.x), hi = Mathf.Max(r0.y, r1.y);
-                float speed = (hi - lo + 6f) / 1.7f;
-                oldView.SetRipple(lo - 0.5f, speed);
-                view.SetRipple(lo - 0.5f, speed);
+                float speed = (hi - lo + 8.1f) / 1.75f;
+                // start a full wave-width before the island so the first tiles rise from rest instead of popping up
+                oldView.SetRipple(lo - 2.6f, speed);
+                view.SetRipple(lo - 2.6f, speed);
             }
 
             // the new island follows right behind the leaving sweep instead of piling on top of it
             float overlap = ripple ? 0f : style == TransitionStyle.Rows ? 0.3f : 0.35f;
-            float blend = ripple ? 1.6f : 1.2f;
+            float blend = ripple ? 1.7f : 1.2f;
+            yield return null;                             // the first animated frame gets a normal delta time
             StartCoroutine(Blend(blend, k => { ApplyLook(LerpLook(look0, look1, k)); ApplyCamera(LerpCamera(cam0, cam1, k)); }));
             var leaving = StartCoroutine(oldView.RunOut());
             if (overlap > 0f) yield return new WaitForSeconds(overlap);
@@ -205,7 +234,9 @@ namespace RoadPuzzle
             ApplyLook(look1);
             ApplyCamera(cam1);
 
-            SfxPlayer.Play(Sfx.ToolLand);
+            yield return view.PopInDecor();
+            RefreshRoute();
+            ui.ShowToolbarAnimated();
             transitioning = busy = false;
             SfxPlayer.Play(Sfx.LevelStart);
             ShowIntroIfNeeded();
@@ -292,8 +323,11 @@ namespace RoadPuzzle
 
             ApplyTheme(FindTheme(def.theme));
             view.SetLevelSeed(index + 1);
+            view.SetTrail(UsesTrail(index));
+            view.SetDirtRoad(UsesDirtRoad(index));
             view.Build(Board);
             SpawnCar();
+            RefreshRoute();
             ResetView();
             FitCamera();
             ui.HideOverlays();
@@ -350,6 +384,7 @@ namespace RoadPuzzle
             foreach (var kv in s.tools) toolsLeft[kv.Key] = kv.Value;
             view.Build(Board);
             SpawnCar();
+            RefreshRoute();
             if (!activeTool.HasValue || toolsLeft[activeTool.Value] <= 0) activeTool = FirstAvailableTool();
             ClearPicks();
             RefreshUI();
@@ -375,14 +410,18 @@ namespace RoadPuzzle
         /// <summary>Puts a lifted tile back without using the tool (the ✕ next to the step hint).</summary>
         public void CancelPick()
         {
-            if (busy || !firstPick.HasValue) return;
+            if (busy || (!firstPick.HasValue && !armed.HasValue)) return;
             SfxPlayer.Play(Sfx.UIButton);
             ClearPicks();
             RefreshUI();
         }
 
+        Vector2Int? armed;   // one-tap tools: the tile the first tap aimed at; a second tap there confirms
+
         void ClearPicks(bool dropLifted = true)
         {
+            armed = null;
+            if (view) view.ShowArmed(null, null);
             if (dropLifted && firstPick.HasValue && view.IsLifted(firstPick.Value)) StartCoroutine(view.Drop(firstPick.Value));
             firstPick = null; pushCell = null;
             view.ClearMarkers();
@@ -407,7 +446,7 @@ namespace RoadPuzzle
             }
         }
 
-        static int StepCount(ToolType t) => t == ToolType.Push || t == ToolType.Swap || t == ToolType.Copy ? 2 : 1;
+        static int StepCount(ToolType t) => 2;   // pick, then confirm/target: nothing happens on a single stray tap
 
         void RefreshUI()
         {
@@ -420,15 +459,24 @@ namespace RoadPuzzle
             var t = activeTool.Value;
             view.SetAccent(ToolInfo.Color(t));
             string step;
+            if (armed.HasValue)
+            {
+                step = t == ToolType.Destroy ? "Tap it again to blow it up"
+                     : t == ToolType.Rotate ? "Tap it again to turn it"
+                     : t == ToolType.Raise ? "Tap it again to raise it"
+                     : "Tap it again to lower it";
+                ui.SetStep(t, 2, 2, step, true);
+                return;
+            }
             if (firstPick.HasValue)
                 step = t == ToolType.Swap ? "Tap a marked tile to swap with"
                      : t == ToolType.Copy ? "Tap a marked tile to paste the copy"
                      : "Tap an arrow (or swipe) to push";
             else
-                step = t == ToolType.Rotate ? "Tap a road tile to turn it"
-                     : t == ToolType.Destroy ? "Tap a tile to blow it up"
-                     : t == ToolType.Raise ? "Tap a tile to raise it"
-                     : t == ToolType.Lower ? "Tap a tile to lower it"
+                step = t == ToolType.Rotate ? "Tap a road tile, or swipe it sideways"
+                     : t == ToolType.Destroy ? "Tap a tile, or flick it down"
+                     : t == ToolType.Raise ? "Tap a tile, or swipe it up"
+                     : t == ToolType.Lower ? "Tap a tile, or swipe it down"
                      : t == ToolType.Copy ? "Tap the tile to copy"
                      : "Tap a tile to lift it up";
             ui.SetStep(t, firstPick.HasValue ? 2 : 1, StepCount(t), step, firstPick.HasValue);
@@ -439,6 +487,7 @@ namespace RoadPuzzle
         {
             if (!cell.HasValue || !activeTool.HasValue) { view.ShowHover(null, null, true); return; }
             var t = activeTool.Value; var p = cell.Value;
+            if (armed.HasValue && armed.Value == p) { view.ShowHover(null, null, true); return; }
             if (firstPick.HasValue)
             {
                 // step 2: valid targets already carry a marker; only flag a miss
@@ -453,7 +502,7 @@ namespace RoadPuzzle
         {
             if (!activeTool.HasValue) { SfxPlayer.Play(Sfx.Invalid); ui.Toast(FirstAvailableTool().HasValue ? "Pick a tool first" : "Out of tools! Undo or Restart"); return; }
             var tool = activeTool.Value;
-            if (!cell.HasValue) { if (firstPick.HasValue) { ClearPicks(); RefreshUI(); } return; }
+            if (!cell.HasValue) { if (firstPick.HasValue || armed.HasValue) { ClearPicks(); RefreshUI(); } return; }
             var p = cell.Value;
 
             // step 2: a tile is already lifted
@@ -475,15 +524,33 @@ namespace RoadPuzzle
             }
 
             // step 1: pick a tile
-            if (!Board.InBounds(p)) return;
+            if (!Board.InBounds(p)) { if (armed.HasValue) { ClearPicks(); RefreshUI(); } return; }
             if (!Board.CanPick(tool, p, false)) { Reject(tool, p); return; }
+            bool oneTap = tool == ToolType.Rotate || tool == ToolType.Destroy || tool == ToolType.Raise || tool == ToolType.Lower;
+            if (oneTap && armed != p)
+            {
+                // first tap only aims (a stray tap or the start of a spin never costs a tool)
+                armed = p;
+                SfxPlayer.Play(Sfx.TileSelect);
+                view.ShowArmed(p, ToolSprite(tool), tool == ToolType.Destroy);
+                RefreshUI();
+                return;
+            }
+            if (oneTap) ApplyOneTap(tool, p);
+            else PickFirst(tool, p);
+        }
+
+        /// <summary>Uses a one-tap tool on p (second tap on the armed tile, or a swipe gesture).</summary>
+        void ApplyOneTap(ToolType tool, Vector2Int p)
+        {
+            // the hovering marker is slammed down by the animation when it is over this tile
+            if (armed == p) view.KeepArmedForSlam(); else view.ShowArmed(null, null);
             switch (tool)
             {
                 case ToolType.Rotate: Apply(tool, () => Board.Rotate(p), () => view.AnimateRotateLift(p)); break;
                 case ToolType.Destroy: Apply(tool, () => Board.Destroy(p), () => view.AnimateDestroyLift(p)); break;
                 case ToolType.Raise: Apply(tool, () => Board.Raise(p), () => view.AnimateHeightLift(p)); break;
                 case ToolType.Lower: Apply(tool, () => Board.Lower(p), () => view.AnimateHeightLift(p)); break;
-                default: PickFirst(tool, p); break;
             }
         }
 
@@ -493,7 +560,7 @@ namespace RoadPuzzle
             firstPick = p;
             if (tool == ToolType.Push) pushCell = p;
             SfxPlayer.Play(Sfx.TileSelect);
-            StartCoroutine(view.Lift(p));
+            StartCoroutine(view.Lift(p, BoardView.LiftHeight, ToolSprite(tool)));
             var specs = new List<BoardView.MarkerSpec>();
             if (tool == ToolType.Push)
             {
@@ -582,9 +649,10 @@ namespace RoadPuzzle
             undo.Push(new Snapshot { board = before, tools = toolsBefore });
             toolsLeft[tool]--;
             if (tool != ToolType.Destroy) SfxPlayer.Play(ToolSound(tool));   // destroy booms on impact (BoardView)
-            if (toolsLeft[tool] <= 0) activeTool = FirstAvailableTool();
             ClearPicks(false);
-            RefreshUI();
+            // the badge counts down now; the active tool / hint only move on once the animation has played
+            ui.RefreshTools(toolsLeft, activeTool);
+            ui.SetStep(null, 0, 0, "", false);
             StartCoroutine(AfterAction(anim()));
         }
 
@@ -611,7 +679,10 @@ namespace RoadPuzzle
             SfxPlayer.Play(Sfx.ToolDone);
             view.SetBoard(Board);
             UpdateCar();
+            RefreshRoute();
             busy = false;
+            if (activeTool.HasValue && toolsLeft[activeTool.Value] <= 0) activeTool = FirstAvailableTool();
+            RefreshUI();
             var path = Board.FindPath();
             if (path != null) StartCoroutine(WinSequence(path));
             else if (!FirstAvailableTool().HasValue) { SfxPlayer.Play(Sfx.OutOfTools); ui.Toast("Out of tools! Undo or Restart", 2.4f); }
@@ -620,40 +691,238 @@ namespace RoadPuzzle
         // ------------------------------------------------------------ car + win
         void SpawnCar()
         {
-            if (car) Destroy(car);
+            if (car) { car.name = "CarOld"; Destroy(car); }   // renamed: Destroy is deferred and lookups by name must find the new car
             car = null;
+            foreach (var mc in moreCars) if (mc) { mc.name = "CarOld"; Destroy(mc); }
+            moreCars.Clear();
             if (!tileSet || tileSet.cars == null || tileSet.cars.Length == 0) return;
-            var prefab = tileSet.cars[LevelIndex % tileSet.cars.Length];
+            // the other vehicles of a multi-vehicle level: each a different car model
+            for (int v = 1; v < Board.VehicleCount; v++)
+            {
+                var mc = Instantiate(tileSet.cars[(LevelIndex + v * 3) % tileSet.cars.Length], view.transform);
+                mc.name = "Car";
+                mc.transform.localScale = Vector3.one * tileSet.carScale;
+                mc.AddComponent<CarIdle>();
+                moreCars.Add(mc);
+            }
+            var theme = FindTheme(LevelLibrary.Levels[LevelIndex].theme);
+            bool animal = AnimalLevel && theme && theme.animal;
+            var prefab = animal ? theme.animal : tileSet.cars[LevelIndex % tileSet.cars.Length];
             car = Instantiate(prefab, view.transform);
             car.name = "Car";
-            car.transform.localScale = Vector3.one * tileSet.carScale;
+            car.transform.localScale = animal ? Vector3.one : Vector3.one * tileSet.carScale;
+            if (animal) car.AddComponent<AnimalIdle>(); else car.AddComponent<CarIdle>();
+            if (Board.VehicleCount > 1) { TintVehicle(car, 0); for (int v = 1; v <= moreCars.Count; v++) TintVehicle(moreCars[v - 1], v); }
             UpdateCar();
+        }
+
+        /// <summary>
+        /// Forest worlds alternate: about one level in three is a dirt trail walked by the world's animal (deer in the
+        /// meadow, a stag in autumn, a reindeer in winter); the rest are roads with cars. Levels with ramps stay roads.
+        /// </summary>
+        bool UsesTrail(int index)
+        {
+            var def = LevelLibrary.Levels[index];
+            var th = FindTheme(def.theme);
+            if (!th || !th.animal || index < 3 || index % 3 != 1 || MultiVehicle(def)) return false;
+            foreach (var row in def.rows)
+                foreach (var tok in row.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
+                    if (tok.Length > 1 && "NESW".IndexOf(tok[1]) >= 0) return false;
+            return true;
+        }
+
+        /// <summary>Sandy maps (desert): car levels without ramps drive on a wide dirt road, like the original.</summary>
+        bool UsesDirtRoad(int index)
+        {
+            if (UsesTrail(index)) return false;
+            var def = LevelLibrary.Levels[index];
+            var th = FindTheme(def.theme);
+            if (!th || !th.dirtRoads) return false;
+            foreach (var row in def.rows)
+                foreach (var tok in row.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
+                    if (tok.Length > 1 && "NESW".IndexOf(tok[1]) >= 0) return false;
+            return true;
+        }
+
+        bool AnimalLevel => view && view.IsTrail;
+
+        void RefreshRoute()
+        {
+            if (!view || Board == null) return;
+            int n = Mathf.Max(1, Board.VehicleCount);
+            view.SetVehicleCount(n);
+            for (int v = 0; v < n; v++) view.ShowRoute(v, Board.ReachableRoute(v));
+            view.HideRoutesFrom(n);
+        }
+
+        /// <summary>Levels with several vehicles (start tokens like A1, A2).</summary>
+        static bool MultiVehicle(LevelDef def)
+        {
+            foreach (var row in def.rows)
+                foreach (var tok in row.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int a = tok.IndexOf('A', 2);
+                    if (a >= 0 && a + 1 < tok.Length && tok[a + 1] >= '1' && tok[a + 1] <= '9') return true;
+                }
+            return false;
+        }
+
+        /// <summary>On multi-vehicle levels each car takes its vehicle's colour, matching its route line and finish flag.</summary>
+        static void TintVehicle(GameObject go, int v)
+        {
+            if (!go) return;
+            var tint = Color.Lerp(Color.white, BoardView.VehicleColor(v), 0.7f);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.materials;   // instance copies, only this car
+                foreach (var m in mats) if (m.HasProperty("_Color")) m.color = tint;
+                r.materials = mats;
+            }
         }
 
         void UpdateCar()
         {
-            if (!car || !Board.FindStartGoal(out var s, out _)) return;
-            var c = Board[s];
-            Dir face = Dir.E;
-            for (int i = 0; i < 4; i++) if ((c.Mask & (1 << i)) != 0) { face = (Dir)i; break; }
-            car.transform.localPosition = BoardView.CellPos(s) + Vector3.up * (BoardView.TopY(c) + 0.02f) - DirUtil.World(face) * 0.1f;
-            car.transform.localRotation = Quaternion.LookRotation(DirUtil.World(face)) * Quaternion.Euler(0, tileSet.carYawOffset, 0);
+            int n = Mathf.Max(1, Board.VehicleCount);
+            for (int v = 0; v < n; v++)
+            {
+                var vc = VehicleCar(v);
+                if (!vc || !Board.FindStartGoal(v, out var s, out _)) continue;
+                var c = Board[s];
+                Dir face = Dir.E;
+                for (int i = 0; i < 4; i++) if ((c.Mask & (1 << i)) != 0) { face = (Dir)i; break; }
+                vc.transform.localPosition = BoardView.CellPos(s) + Vector3.up * (view.SurfaceTop(c) + 0.02f) - DirUtil.World(face) * 0.1f;
+                vc.transform.localRotation = Quaternion.LookRotation(DirUtil.World(face)) * Quaternion.Euler(0, AnimalLevel && v == 0 ? 0f : tileSet.carYawOffset, 0);
+            }
         }
 
         IEnumerator WinSequence(List<Vector2Int> path)
         {
+            // finish drawing every route all the way to its goal first, then all vehicles set off together
+            var paths = Board.FindAllPaths() ?? new List<List<Vector2Int>> { path };
+            for (int v = 0; v < paths.Count; v++) view.ShowRoute(v, paths[v]);
             busy = true; won = true;
             ClearPicks();
             ui.SetToolbarVisible(false);
             ui.SetStep(null, 0, 0, "The road is fixed!", false);
-            yield return new WaitForSeconds(0.3f);
+            while (view.RouteAnimating) yield return null;
+            yield return new WaitForSeconds(0.25f);
 
-            if (car)
+            var running = new int[1];
+            for (int v = 0; v < paths.Count; v++)
+            {
+                var vc = VehicleCar(v);
+                if (!vc) continue;
+                running[0]++;
+                StartCoroutine(CountDown(DriveVehicle(vc, paths[v], v == 0, v), running));
+                if (paths.Count > 1) yield return new WaitForSeconds(0.12f);   // a small stagger reads nicer
+            }
+            while (running[0] > 0) yield return null;
+
+            UnlockNext();
+            yield return new WaitForSeconds(1.1f);
+            bool last = LevelIndex >= LevelLibrary.Levels.Length - 1;
+            SfxPlayer.Play(last ? Sfx.AllComplete : Sfx.Win);
+            ui.ShowWin(last, () => GoToLevel(last ? 0 : LevelIndex + 1));
+        }
+
+        static float EaseOutBack01(float t) { const float c1 = 1.70158f, c3 = c1 + 1f; float u = t - 1f; return 1f + c3 * u * u * u + c1 * u * u; }
+        static float ElasticOut01(float t) => t <= 0f ? 0f : t >= 1f ? 1f : Mathf.Pow(2f, -10f * t) * Mathf.Sin((t * 10f - 0.75f) * (2f * Mathf.PI / 3f)) + 1f;
+        static float EaseInOut01(float t) => t < 0.5f ? 2f * t * t : 1f - Mathf.Pow(-2f * t + 2f, 2f) / 2f;
+
+        /// <summary>The spring pad wobbles to rest and sinks back into the goal tile.</summary>
+        IEnumerator RetractPad(GameObject pad, Material mat)
+        {
+            yield return new WaitForSeconds(0.25f);
+            var p0 = pad ? pad.transform.localPosition : Vector3.zero;
+            var s0 = pad ? pad.transform.localScale : Vector3.one;
+            for (float k = 0f; k < 1f && pad;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.35f);
+                float e = k * k;
+                pad.transform.localScale = new Vector3(s0.x * (1f - e), s0.y, s0.z * (1f - e));
+                pad.transform.localPosition = p0 + Vector3.down * (0.03f * e);
+                yield return null;
+            }
+            if (pad) Destroy(pad);
+            if (mat) Destroy(mat);
+        }
+
+        static IEnumerator CountDown(IEnumerator e, int[] counter)
+        {
+            yield return e;
+            counter[0]--;
+        }
+
+        /// <summary>One vehicle drives its path to the goal and celebrates (animals leap, cars launch and pop).</summary>
+        IEnumerator DriveVehicle(GameObject car, List<Vector2Int> path, bool lead, int vehicle = 0)
+        {
+            if (car && AnimalLevel && lead)
+            {
+                var idle = car.GetComponent<AnimalIdle>(); if (idle) idle.moving = true;
+                var model = car.transform.Find("Model");
+                var pts = view.RoutePoints(path);
+                const float aspeed = 8.4f, hopLen = 1.05f;
+                float travelled = 0f; int lastHop = 0;
+                var dust = view.DustColor(true);
+
+                for (int i = 0; i < pts.Count - 1; i++)
+                {
+                    var a = pts[i]; var b = pts[i + 1];
+                    float len = Vector3.Distance(a, b);
+                    if (len < 0.001f) continue;
+                    var look = Quaternion.LookRotation(new Vector3(b.x - a.x, 0f, b.z - a.z).normalized);
+                    for (float t = 0f; t < 1f;)
+                    {
+                        t += Time.deltaTime * aspeed / len;
+                        float d = travelled + len * Mathf.Clamp01(t);
+                        // bounding gait: a hop every 0.45 units, the body pitching with each leap
+                        float ph = d / hopLen;
+                        float hop = Mathf.Abs(Mathf.Sin(ph * Mathf.PI));
+                        var ground = Vector3.Lerp(a, b, Mathf.Clamp01(t));
+                        car.transform.localPosition = ground + Vector3.up * hop * 0.26f;
+                        car.transform.localRotation = Quaternion.Slerp(car.transform.localRotation, look, Time.deltaTime * 30f);
+                        if (model) model.localRotation = Quaternion.Euler(-Mathf.Sin(ph * Mathf.PI * 2f) * 11f, 0f, 0f);
+                        if (idle) idle.stride = ph;
+                        // hooves hit the dirt: kick up a puff behind on every landing
+                        int hopN = Mathf.FloorToInt(ph);
+                        if (hopN != lastHop)
+                        {
+                            lastHop = hopN;
+                            var back = -(look * Vector3.forward);
+                            view.EmitFx(ground + back * 0.12f + Vector3.up * 0.04f, back, dust, 9, 0.24f, 0.6f, 0.6f, 0.5f, 0.12f);
+                        }
+                        yield return null;
+                    }
+                    travelled += len;
+                }
+                // a big happy leap off the end, then a puff of leaves and sparkles
+                SfxPlayer.Play(Sfx.ToolDone);
+                var start = car.transform.localPosition;
+                var fwd = car.transform.localRotation * Vector3.forward;
+                view.EmitFx(start + Vector3.up * 0.04f, -fwd, dust, 14, 0.26f, 0.8f, 0.7f, 0.5f, 0.15f);
+                for (float k = 0f; k < 1f;)
+                {
+                    k += Time.deltaTime / 0.6f;
+                    car.transform.localPosition = start + fwd * (k * 1.8f) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 1.4f + k * k * 1.2f);
+                    if (model) model.localRotation = Quaternion.Euler(-25f + k * 40f, 0f, 0f);
+                    if (idle) idle.stride = 0.5f;   // legs stretched out mid-leap
+                    view.EmitFx(car.transform.localPosition + Vector3.up * 0.15f, -fwd, Random.value < 0.6f ? Color.white : new Color(1f, 0.88f, 0.45f), 2, 0.14f, 0.3f, 0.5f, 0.1f, 0.15f);
+                    yield return null;
+                }
+                var lp = car.transform.localPosition;
+                SfxPlayer.Play(Sfx.Copy);
+                view.SpawnPoof(lp, new Color(1f, 1f, 0.92f), 1.8f);
+                view.SpawnRing(lp, new Color(1f, 1f, 1f, 0.8f), 3f, 0.45f);
+                for (int i = 0; i < 10; i++) view.SpawnPoof(lp + Random.onUnitSphere * 0.6f, Random.value < 0.5f ? new Color(0.55f, 0.85f, 0.35f) : new Color(1f, 0.85f, 0.4f), 0.28f);
+                Destroy(car);
+            }
+            else if (car)
             {
                 var pts = view.RoutePoints(path);
-                SfxPlayer.EngineStart(1600f, 0.5f);           // start up, settle near idle
-                yield return new WaitForSeconds(0.25f);
-                const float speed = 2.4f;
+                if (lead) SfxPlayer.EngineStart(1600f, 0.5f);           // start up, settle near idle
+                yield return new WaitForSeconds(0.15f);
+                const float speed = 9.6f;
+                var sand = view.DustColor(false); float nextDust = 0f, nextSmoke = 0f;
                 for (int i = 0; i < pts.Count - 1; i++)
                 {
                     var a = pts[i]; var b = pts[i + 1];
@@ -663,28 +932,95 @@ namespace RoadPuzzle
                     float climb = (b.y - a.y) / len;
                     float rpm = Mathf.Lerp(2100f, 2700f, Mathf.Clamp01(i / 4f)) + Mathf.Max(0f, climb) * 900f - Mathf.Max(0f, -climb) * 400f;
                     bool lastSeg = i >= pts.Count - 2;
-                    SfxPlayer.EngineRpm(lastSeg ? 1800f : rpm, lastSeg ? 0.45f : 0.55f + Mathf.Max(0f, climb) * 0.1f);
+                    if (lead) SfxPlayer.EngineRpm(lastSeg ? 1800f : rpm, lastSeg ? 0.45f : 0.55f + Mathf.Max(0f, climb) * 0.1f);
                     var look = Quaternion.LookRotation((b - a).normalized) * Quaternion.Euler(0, tileSet.carYawOffset, 0);
                     float t = 0f;
                     while (t < 1f)
                     {
                         t += Time.deltaTime * speed / len;
                         car.transform.localPosition = Vector3.Lerp(a, b, Mathf.Clamp01(t));
-                        car.transform.localRotation = Quaternion.Slerp(car.transform.localRotation, look, Time.deltaTime * 14f);
+                        car.transform.localRotation = Quaternion.Slerp(car.transform.localRotation, look, Time.deltaTime * 34f);
+                        // road dust kicked up by the wheels, and little exhaust puffs
+                        var rear = -(b - a).normalized; rear.y = 0f;
+                        var side = Vector3.Cross(Vector3.up, rear) * 0.13f;
+                        if (Time.time >= nextDust)
+                        {
+                            nextDust = Time.time + 0.022f;
+                            var w = car.transform.localPosition + rear * 0.22f + Vector3.up * 0.03f;
+                            view.EmitFx(w + side, rear + side * 2f, sand, 1, 0.2f, 0.35f, 0.4f, 0.35f, 0.06f);
+                            view.EmitFx(w - side, rear - side * 2f, sand, 1, 0.2f, 0.35f, 0.4f, 0.35f, 0.06f);
+                        }
+                        if (Time.time >= nextSmoke)
+                        {
+                            nextSmoke = Time.time + 0.06f;
+                            view.EmitFx(car.transform.localPosition + rear * 0.3f + side * 0.5f + Vector3.up * 0.1f, rear, new Color(0.78f, 0.79f, 0.82f), 1, 0.11f, 0.3f, 0.45f, 0.35f, 0.02f);
+                        }
                         yield return null;
                     }
                 }
 
-                // celebratory launch ... and boom
-                SfxPlayer.EngineRpm(4200f, 0.6f);            // light happy rev as it takes off
+                // the goal's spring pad catches the car and flicks it into the air (elastic), then boom
                 var start = car.transform.localPosition;
-                float k = 0f, nextTrail = 0f;
-                while (k < 1f)
+                var lastDir = pts.Count >= 2 ? (pts[pts.Count - 1] - pts[pts.Count - 2]) : Vector3.forward;
+                lastDir.y = 0f; if (lastDir.sqrMagnitude < 1e-6f) lastDir = Vector3.forward; lastDir.Normalize();
+                var sideAxis = Vector3.Cross(Vector3.up, lastDir).normalized;
+                var baseRot = car.transform.localRotation;
+                var baseScale = car.transform.localScale;
+                var padCol = Board.VehicleCount > 1 ? BoardView.VehicleColor(vehicle) : new Color(1f, 0.78f, 0.2f);
+                var pad = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(pad.GetComponent<Collider>());
+                pad.name = "LaunchPad";
+                pad.transform.SetParent(car.transform.parent, false);
+                var padMat = new Material(Shader.Find("Standard")) { color = padCol };
+                padMat.SetFloat("_Glossiness", 0.35f);
+                pad.GetComponent<Renderer>().sharedMaterial = padMat;
+                var padBase = start + Vector3.down * 0.01f;
+                pad.transform.localPosition = padBase;
+                pad.transform.localScale = new Vector3(0f, 0.02f, 0f);
+
+                // 1. brake: the car's nose dips and rocks back elastically while the pad pops out under it
+                for (float k = 0f; k < 1f;)
                 {
-                    k += Time.deltaTime / 0.9f;
-                    car.transform.localPosition = start + Vector3.up * (k * k * 4f);
-                    car.transform.Rotate(new Vector3(520f, 260f, 90f) * Time.deltaTime, Space.Self);
-                    // sparkle trail behind the flying car, like the original
+                    k = Mathf.Min(1f, k + Time.deltaTime / 0.28f);
+                    float pitch = Mathf.Sin(k * Mathf.PI * 3f) * (1f - k) * 14f;
+                    car.transform.localRotation = Quaternion.AngleAxis(pitch, sideAxis) * baseRot;
+                    float ps = EaseOutBack01(k) * 0.62f;
+                    pad.transform.localScale = new Vector3(ps, 0.02f, ps);
+                    yield return null;
+                }
+                car.transform.localRotation = baseRot;
+                // 2. load: car and pad sink down, the car squashes
+                for (float k = 0f; k < 1f;)
+                {
+                    k = Mathf.Min(1f, k + Time.deltaTime / 0.16f);
+                    float e = k * k;
+                    car.transform.localPosition = start + Vector3.down * (0.06f * e);
+                    car.transform.localScale = new Vector3(baseScale.x * (1f + 0.14f * e), baseScale.y * (1f - 0.22f * e), baseScale.z * (1f + 0.14f * e));
+                    pad.transform.localPosition = padBase + Vector3.down * (0.05f * e);
+                    yield return null;
+                }
+                // 3. flick: the pad snaps up with an elastic overshoot and throws the car, which stretches, flips and climbs
+                if (lead) SfxPlayer.EngineRpm(4200f, 0.6f);
+                SfxPlayer.Play(Sfx.ToolLand);
+                view.SpawnRing(start + Vector3.up * 0.02f, new Color(1f, 1f, 1f, 0.8f), 1.8f, 0.3f);
+                view.EmitFx(start + Vector3.up * 0.05f, Vector3.zero, new Color(1f, 0.95f, 0.85f), 10, 0.18f, 1.2f, 0.4f, 0.6f, 0.2f);
+                float nextTrail = 0f;
+                const float flight = 0.75f;
+                for (float k = 0f; k < 1f;)
+                {
+                    k = Mathf.Min(1f, k + Time.deltaTime / flight);
+                    // pad: elastic spring back and forth around its rest height
+                    float pk = Mathf.Clamp01(k / 0.8f);
+                    float spring = ElasticOut01(pk);
+                    pad.transform.localPosition = padBase + Vector3.up * (Mathf.LerpUnclamped(-0.05f, 0f, spring) + 0.13f * Mathf.Exp(-pk * 6f) * Mathf.Sin(pk * 18f));
+                    float ps = 0.62f * (1f + 0.25f * Mathf.Exp(-pk * 5f) * Mathf.Sin(pk * 26f));
+                    pad.transform.localScale = new Vector3(ps, 0.02f, ps);
+                    // car: thrown up on an arc, elastic stretch along the throw, a forward flip
+                    float rise = 1f - (1f - k) * (1f - k);
+                    car.transform.localPosition = start + Vector3.up * (-0.06f + rise * 3.2f) + lastDir * (k * 0.6f);
+                    float st = 1f + 0.35f * Mathf.Exp(-k * 7f) * Mathf.Cos(k * 28f);
+                    car.transform.localScale = new Vector3(baseScale.x / Mathf.Sqrt(st), baseScale.y * st, baseScale.z / Mathf.Sqrt(st));
+                    car.transform.localRotation = Quaternion.AngleAxis(EaseInOut01(k) * 400f, sideAxis) * baseRot;
                     if (Time.time >= nextTrail)
                     {
                         nextTrail = Time.time + 0.035f;
@@ -693,20 +1029,15 @@ namespace RoadPuzzle
                     }
                     yield return null;
                 }
-                Explode(car.transform.position);
+                StartCoroutine(RetractPad(pad, padMat));
+                Explode(car.transform.position, lead);
                 Destroy(car);
             }
-            UnlockNext();
-            yield return new WaitForSeconds(1.1f);
-            bool last = LevelIndex >= LevelLibrary.Levels.Length - 1;
-            SfxPlayer.Play(last ? Sfx.AllComplete : Sfx.Win);
-            ui.ShowWin(last, () => GoToLevel(last ? 0 : LevelIndex + 1));
         }
 
-        void Explode(Vector3 worldPos)
+        void Explode(Vector3 worldPos, bool sound = true)
         {
-            SfxPlayer.LaunchStop();
-            SfxPlayer.EngineStop();
+            if (sound) { SfxPlayer.LaunchStop(); SfxPlayer.EngineStop(); }
             SfxPlayer.Play(Sfx.CarExplode);
             var local = view.transform.InverseTransformPoint(worldPos);
             view.SpawnPoof(local, new Color(1f, 1f, 0.9f), 2.6f);                     // bright flash
@@ -843,6 +1174,23 @@ namespace RoadPuzzle
                 view.ShowHover(null, null, true);
                 DoPush(downCell.Value, ScreenToGridDir(downCell.Value, delta));
                 return;
+            }
+            // swipe gestures on a tile: up = raise, down = lower / drop the bomb, sideways = rotate
+            if (Input.GetMouseButton(0) && activeTool.HasValue && downCell.HasValue && delta.magnitude > swipeMin)
+            {
+                var gt = activeTool.Value; var gc = downCell.Value;
+                bool vertical = Mathf.Abs(delta.y) > Mathf.Abs(delta.x) * 1.2f;
+                bool sideways = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) * 1.2f;
+                bool match = (gt == ToolType.Raise && vertical && delta.y > 0f)
+                          || ((gt == ToolType.Lower || gt == ToolType.Destroy) && vertical && delta.y < 0f)
+                          || (gt == ToolType.Rotate && sideways);
+                if (match && Board.InBounds(gc) && Board.CanPick(gt, gc, false))
+                {
+                    tracking = false;
+                    view.ShowHover(null, null, true);
+                    ApplyOneTap(gt, gc);
+                    return;
+                }
             }
             // any other drag turns into a spin
             if (Input.GetMouseButton(0) && delta.magnitude > swipeMin)

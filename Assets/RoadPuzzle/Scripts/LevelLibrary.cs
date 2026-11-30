@@ -56,7 +56,8 @@ namespace RoadPuzzle
     /// Level list. Cell token = height(0-3) + road + flags.
     ///   height 0 = water tile
     ///   road: '-' none | hex mask (N=1 E=2 S=4 W=8, e.g. 'a' = E-W, '5' = N-S, '3' = N+E bend) | ramp N/E/S/W (uphill side)
-    ///   flags: A = start, B = goal, L = locked (boulder)
+    ///   flags: A = start, B = goal (a digit after them picks the vehicle: A1 / B1 = second vehicle), L = locked (boulder),
+    ///          X = crossing (4-way tile where two roads cross: traffic goes straight over it)
     /// Rows go from the top (north) of the map to the bottom.
     /// </summary>
     public static partial class LevelLibrary
@@ -83,6 +84,90 @@ namespace RoadPuzzle
         // Every level now comes from the generator (Editor/LevelGenerator.cs → GeneratedLevels.cs), laid out after the
         // original: square-ish islands, one long winding road, rivers / lakes / bays / plateaus and a few breaks.
         // Hand-made levels can still be listed here; they are played before the generated ones.
-        static readonly LevelDef[] Handmade = { };
+        // Hard multi-vehicle levels with crossings (A1/B1 = second vehicle's start / goal, X = crossing: straight over,
+        // no turning). Listed first for testing.
+        static readonly LevelDef[] Handmade =
+        {
+            new LevelDef
+            {
+                title = "Rush Hour", theme = "Meadow", difficulty = Difficulty.Master, timeLimit = 270,
+                tools = new[] { T(ToolType.Rotate, 3), T(ToolType.Swap, 2), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 14A1 1- 14A2 1- 1-",
+                    "12A 1a 1fX 1fX 1a 2a 18B",
+                    "1- 1- 1a 1- 15 1- 1-",
+                    "13 15 1fX 1a 1c 2- 2-",
+                    "15 1- 15 1- 1- 1- 2-",
+                    "11B2 1- 19 1a 1a 18B1 15",
+                    "1- 13 1- 1- 1- 1- 0-",
+                    "1- 1-L 1- 1- 1- 0- 0-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Dust Junction", theme = "Desert", difficulty = Difficulty.Expert, timeLimit = 230,
+                tools = new[] { T(ToolType.Swap, 2), T(ToolType.Rotate, 1), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "1- 1- 14A1 1- 1- 1- 1-",
+                    "12A 1a 1fX 15 1c 0- 0-",
+                    "13 1- 15 1- 15 0- 1-",
+                    "1- 1- 1a 1- 15 1- 1-",
+                    "0- 1- 13 1a 2- 1- 18B1",
+                    "0- 1- 1- 1- 15 1- 1-",
+                    "1- 12B 1a 1a 1c 1- 1a",
+                    "1-L 1- 1- 1- 1- 2- 1fX",
+                },
+            },
+            new LevelDef
+            {
+                title = "Frozen Grid", theme = "Winter", difficulty = Difficulty.Expert, timeLimit = 250,
+                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Lower, 1), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "2- 2- 1- 14A1 1- 2- 2-",
+                    "1- 1- 1- 1- 1- 16 18B",
+                    "12A 1a 1a 15 1a 1c 1-",
+                    "1- 1- 1- 15 1- 1- 0-",
+                    "1- 15 1- 1fX 1- 19 0-",
+                    "12A2 15 1a 1fX 2a 1c 1-",
+                    "1- 1- 1- 15 1- 13 18B2",
+                    "0- 0- 1- 11B1 1- 1- 1-L",
+                },
+            },
+            new LevelDef
+            {
+                title = "Autumn Rush", theme = "Autumn", difficulty = Difficulty.Master, timeLimit = 270,
+                tools = new[] { T(ToolType.Swap, 2), T(ToolType.Rotate, 3), T(ToolType.Copy, 1) },
+                rows = new[]
+                {
+                    "14A 1- 1- 14A1 0- 2- 2-",
+                    "15 1- 1- 15 1- 1- 2-",
+                    "13 1a 15 15 1a 1a 1c",
+                    "1- 1- 1- 1fX 1- 1- 1a",
+                    "1- 13 1a 1fX 1- 1a 1c",
+                    "1- 11B 1- 15 1- 1- 1-",
+                    "1a 12B1 15 19 1- 16 0-",
+                    "1-L 1- 1- 1- 1- 0- 0-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Cross Traffic", theme = "Meadow", difficulty = Difficulty.Expert, timeLimit = 230,
+                tools = new[] { T(ToolType.Rotate, 2), T(ToolType.Swap, 1), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 14A1 1- 1- 1-L 1- 1-",
+                    "15 13 15 1c 1- 16 18B",
+                    "1- 1- 1- 15 1- 15 1-",
+                    "12A 1a 1a 1- 1a 1c 1-",
+                    "1- 1- 1- 15 1- 1- 2-",
+                    "1- 1- 1- 23 1a 1c 2-",
+                    "0- 1- 1c 1- 1fX 15 2-",
+                    "0- 0- 1- 1- 1- 11B1 1-",
+                },
+            },
+        };
     }
 }

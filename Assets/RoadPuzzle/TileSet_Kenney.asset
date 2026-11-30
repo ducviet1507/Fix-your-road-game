@@ -20,6 +20,7 @@ MonoBehaviour:
   roadT: {fileID: 919132149155446097, guid: 8e02c613440cc834c8f6faeae45c2b0f, type: 3}
   roadCross: {fileID: 919132149155446097, guid: 89c0a30173930104591a5776f88f6a2c, type: 3}
   roadRamp: {fileID: 919132149155446097, guid: 21b2f61a5725a0b439884f6f2d97c0f6, type: 3}
+  roadMaterial: {fileID: 2100000, guid: 8d0a7f8fca088bf46b0f1abfb99f7e54, type: 2}
   trees:
   - {fileID: 919132149155446097, guid: ede948f609e5a144fa6d8d0747f4c272, type: 3}
   - {fileID: 919132149155446097, guid: be8529a866eaad94eb212fa4428ebafb, type: 3}
@@ -40,6 +41,12 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 480e577fce35bec47920ab8db66cdcc8, type: 3}
   - {fileID: 919132149155446097, guid: 18e95b0f480ff1f4ebc21c2bff7b918f, type: 3}
   - {fileID: 919132149155446097, guid: 4b1c5903872220f40bc0391b6fe24e34, type: 3}
+  pathStraight: {fileID: 919132149155446097, guid: 19415b8efa33dd741869f98edf0fd203, type: 3}
+  pathBend: {fileID: 919132149155446097, guid: 28fafece8356e2449ac5d5666a2b5f77, type: 3}
+  pathEnd: {fileID: 919132149155446097, guid: 7ec3c0a3aef0fcb43ac6795642913e91, type: 3}
+  pathT: {fileID: 919132149155446097, guid: 9ac3c226f3ad18148bee5e81b407bb19, type: 3}
+  pathCross: {fileID: 919132149155446097, guid: 5c42a937dfa69b0469a9a8be743c0685, type: 3}
+  pathYaw: 0
   waterDecor:
   - {fileID: 919132149155446097, guid: 2283065c5dd023a4b9fe5ced7f3cb81f, type: 3}
   - {fileID: 919132149155446097, guid: c9bd2e40848e7a244a6288d2989d5771, type: 3}

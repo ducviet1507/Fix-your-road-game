@@ -69,6 +69,8 @@ namespace RoadPuzzle
                 if (t[i] == 'A') { c.isStart = true; c.locked = true; }
                 else if (t[i] == 'B') { c.isGoal = true; c.locked = true; }
                 else if (t[i] == 'L') c.locked = true;
+                else if (t[i] == 'X') c.crossing = true;
+                else if (t[i] >= '0' && t[i] <= '9') c.vehicle = t[i] - '0';   // after A / B: which vehicle (A1 = second car's start)
             }
             return c;
         }
@@ -181,46 +183,113 @@ namespace RoadPuzzle
             return ca.EdgeHeight(d) == cb.EdgeHeight(DirUtil.Opp(d));
         }
 
-        public bool FindStartGoal(out Vector2Int start, out Vector2Int goal)
+        public bool FindStartGoal(out Vector2Int start, out Vector2Int goal) => FindStartGoal(0, out start, out goal);
+
+        /// <summary>Start and goal of vehicle v.</summary>
+        public bool FindStartGoal(int v, out Vector2Int start, out Vector2Int goal)
         {
             start = goal = new Vector2Int(-1, -1);
             for (int x = 0; x < W; x++)
                 for (int y = 0; y < H; y++)
                 {
-                    if (cells[x, y].isStart) start = new Vector2Int(x, y);
-                    if (cells[x, y].isGoal) goal = new Vector2Int(x, y);
+                    var c = cells[x, y];
+                    if (c.vehicle != v) continue;
+                    if (c.isStart) start = new Vector2Int(x, y);
+                    if (c.isGoal) goal = new Vector2Int(x, y);
                 }
             return start.x >= 0 && goal.x >= 0;
         }
 
-        /// <summary>Road path from start to goal, or null when the road is still broken.</summary>
-        public List<Vector2Int> FindPath()
+        /// <summary>How many vehicles the level has (each with its own start and goal).</summary>
+        public int VehicleCount
         {
-            if (!FindStartGoal(out var s, out var g)) return null;
-            var prev = new Dictionary<Vector2Int, Vector2Int> { [s] = s };
-            var q = new Queue<Vector2Int>();
-            q.Enqueue(s);
+            get
+            {
+                int n = 0;
+                foreach (var c in cells) if (c.isStart) n = Mathf.Max(n, c.vehicle + 1);
+                return n;
+            }
+        }
+
+        // Path search state: a cell plus the direction we entered it in (needed on crossings, where traffic must go
+        // straight on). Ordinary cells ignore the entry direction.
+        int Key(Vector2Int p, int inDir) => ((p.y * W + p.x) * 5) + (this[p].crossing ? inDir + 1 : 0);
+
+        IEnumerable<int> Exits(Vector2Int p, int inDir)
+        {
+            if (this[p].crossing && inDir >= 0) { yield return inDir; yield break; }
+            for (int i = 0; i < 4; i++) yield return i;
+        }
+
+        List<Vector2Int> Search(int v, bool toGoal)
+        {
+            if (!FindStartGoal(v, out var s, out var g))
+            {
+                if (toGoal) return null;
+                // no goal (route preview only needs the start)
+                s = new Vector2Int(-1, -1);
+                for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) if (cells[x, y].isStart && cells[x, y].vehicle == v) s = new Vector2Int(x, y);
+                if (s.x < 0) return null;
+            }
+            var prev = new Dictionary<int, int>();
+            var cellOf = new Dictionary<int, Vector2Int>();
+            var dirOf = new Dictionary<int, int>();
+            var depth = new Dictionary<int, int>();
+            int sk = Key(s, -1);
+            prev[sk] = -1; cellOf[sk] = s; dirOf[sk] = -1; depth[sk] = 0;
+            var q = new Queue<int>();
+            q.Enqueue(sk);
+            int far = sk, found = -1;
             while (q.Count > 0)
             {
-                var c = q.Dequeue();
-                if (c == g)
+                int k = q.Dequeue();
+                var c = cellOf[k];
+                if (depth[k] > depth[far]) far = k;
+                if (toGoal && c == g) { found = k; break; }
+                foreach (int d in Exits(c, dirOf[k]))
                 {
-                    var path = new List<Vector2Int>();
-                    for (var p = g; p != s; p = prev[p]) path.Add(p);
-                    path.Add(s);
-                    path.Reverse();
-                    return path;
-                }
-                for (int i = 0; i < 4; i++)
-                {
-                    if (!Connects(c, (Dir)i)) continue;
-                    var n = c + DirUtil.Delta[i];
-                    if (prev.ContainsKey(n)) continue;
-                    prev[n] = c;
-                    q.Enqueue(n);
+                    if (!Connects(c, (Dir)d)) continue;
+                    var n = c + DirUtil.Delta[d];
+                    int nk = Key(n, d);
+                    if (prev.ContainsKey(nk)) continue;
+                    prev[nk] = k; cellOf[nk] = n; dirOf[nk] = d; depth[nk] = depth[k] + 1;
+                    q.Enqueue(nk);
                 }
             }
-            return null;
+            int end = toGoal ? found : far;
+            if (end < 0) return null;
+            var path = new List<Vector2Int>();
+            for (int k = end; k >= 0; k = prev[k]) path.Add(cellOf[k]);
+            path.Reverse();
+            return path;
+        }
+
+        /// <summary>The longest stretch of connected road from vehicle v's start (what it could drive right now).</summary>
+        public List<Vector2Int> ReachableRoute(int v) => Search(v, false);
+        public List<Vector2Int> ReachableRoute() => ReachableRoute(0);
+
+        /// <summary>Road path of vehicle v from its start to its goal, or null while the road is still broken.</summary>
+        public List<Vector2Int> FindPath(int v) => Search(v, true);
+
+        /// <summary>Every vehicle's path, or null unless all of them can reach their goal.</summary>
+        public List<List<Vector2Int>> FindAllPaths()
+        {
+            int n = Mathf.Max(1, VehicleCount);
+            var all = new List<List<Vector2Int>>();
+            for (int v = 0; v < n; v++)
+            {
+                var p = FindPath(v);
+                if (p == null) return null;
+                all.Add(p);
+            }
+            return all;
+        }
+
+        /// <summary>The level is solved when every vehicle can reach its goal; returns the first vehicle's path.</summary>
+        public List<Vector2Int> FindPath()
+        {
+            var all = FindAllPaths();
+            return all != null ? all[0] : null;
         }
     }
 }

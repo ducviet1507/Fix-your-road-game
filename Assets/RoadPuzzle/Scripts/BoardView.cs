@@ -23,6 +23,74 @@ namespace RoadPuzzle
     /// During tile animations the moving cells are "detached": cut out of the terrain and given their own
     /// temporary ground block, then merged back when the animation ends.
     /// </summary>
+    /// <summary>An animal waiting on the trail: breathes, shifts its weight and now and then lowers its head to graze.</summary>
+    public class AnimalIdle : MonoBehaviour
+    {
+        Transform model; Vector3 basePos; Quaternion baseRot; Vector3 baseScale; float seed;
+        public bool moving;
+        /// <summary>Gait phase in bounds (one unit = one leap), driven by the runner.</summary>
+        public float stride;
+        static readonly string[] LegNames = { "LegFL", "LegFR", "LegBL", "LegBR" };
+        static readonly float[] LegOff = { 0f, 0.07f, 0.03f, 0.1f };
+        readonly Transform[] legs = new Transform[4];
+        readonly Quaternion[] legRot = new Quaternion[4];
+        float run;
+        void Start()
+        {
+            model = transform.Find("Model");
+            if (model)
+            {
+                basePos = model.localPosition; baseRot = model.localRotation; baseScale = model.localScale;
+                for (int i = 0; i < 4; i++) { legs[i] = model.Find(LegNames[i]); if (legs[i]) legRot[i] = legs[i].localRotation; }
+            }
+            seed = Random.value * 20f;
+        }
+        void Update()
+        {
+            if (!model) return;
+            float t = Time.time + seed;
+            run = Mathf.MoveTowards(run, moving ? 1f : 0f, Time.deltaTime * 6f);
+            // bounding gallop: legs gather under the body on landing, stretch fore and aft mid-leap
+            for (int i = 0; i < 4; i++)
+            {
+                if (!legs[i]) continue;
+                float f = (stride + LegOff[i]) * Mathf.PI * 2f;
+                float gallop = i < 2 ? Mathf.Cos(f) * 34f : -Mathf.Cos(f) * 30f;
+                float idle = Mathf.Sin(t * 0.9f + i * 1.7f) * 2.5f;
+                legs[i].localRotation = Quaternion.Euler(Mathf.Lerp(idle, gallop, run), 0f, 0f) * legRot[i];
+            }
+            if (moving) return;
+            float breathe = 1f + Mathf.Sin(t * 3.2f) * 0.025f;
+            float graze = Mathf.Max(0f, Mathf.Sin(t * 0.55f)) ; graze = graze * graze * graze;
+            model.localScale = new Vector3(baseScale.x, baseScale.y * breathe, baseScale.z);
+            model.localRotation = Quaternion.Euler(graze * 14f, Mathf.Sin(t * 0.4f) * 6f, 0f) * baseRot;
+            model.localPosition = basePos;
+        }
+    }
+
+    /// <summary>Car idling: the body bobs and rocks a little on its suspension (wheels stay put).</summary>
+    public class CarIdle : MonoBehaviour
+    {
+        readonly List<Transform> body = new List<Transform>();
+        readonly List<Vector3> basePos = new List<Vector3>();
+        readonly List<Quaternion> baseRot = new List<Quaternion>();
+        float seed;
+        void Start()
+        {
+            seed = Random.value * 10f;
+            foreach (Transform ch in transform)
+                if (!ch.name.ToLower().Contains("wheel")) { body.Add(ch); basePos.Add(ch.localPosition); baseRot.Add(ch.localRotation); }
+        }
+        void Update()
+        {
+            float t = Time.time * 9f + seed;
+            float bob = Mathf.Sin(t) * 0.012f + Mathf.Sin(t * 2.3f) * 0.006f;
+            var roll = Quaternion.Euler(Mathf.Sin(t * 0.7f) * 1.2f, 0f, Mathf.Sin(t * 1.1f) * 1.5f);
+            for (int i = 0; i < body.Count; i++)
+                if (body[i]) { body[i].localPosition = basePos[i] + Vector3.up * bob; body[i].localRotation = roll * baseRot[i]; }
+        }
+    }
+
     public partial class BoardView : MonoBehaviour
     {
         public const float HeightUnit = TerrainBuilder.HeightUnit;
@@ -80,14 +148,28 @@ namespace RoadPuzzle
         {
             var shared = TerrainBuilder.Colors;
             TerrainBuilder.Colors = palette;
+            TerrainBuilder.SoftDip = dirtRoad ? (System.Func<Vector2Int, float>)RoadDipAt : null;
             try { return TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt); }
-            finally { TerrainBuilder.Colors = shared; }
+            finally { TerrainBuilder.Colors = shared; TerrainBuilder.SoftDip = null; }
         }
 
         // ------------------------------------------------------------ coordinates
         public static Vector3 CellPos(Vector2Int p) => new Vector3(p.x, 0f, p.y);
         public static float TopY(Cell c) => c.height > 0 ? c.height * HeightUnit : TerrainBuilder.WaterLevel;
-        public Vector3 CellTop(Vector2Int p) => CellPos(p) + Vector3.up * (TopY(board[p]) + (board[p].isRamp ? HeightUnit * 0.5f : 0f));
+        public Vector3 CellTop(Vector2Int p) => CellPos(p) + Vector3.up * (TopY(board[p]) - RoadDip(board[p]) + (board[p].isRamp ? HeightUnit * 0.5f : 0f));
+
+        /// <summary>How far a sunken dirt road's floor lies below the tile's ground.</summary>
+        public const float DirtDepth = 0.035f;
+        public float RoadDip(Cell c) => dirtRoad && c.height > 0 && c.HasRoad && !c.isRamp ? DirtDepth : 0f;
+        /// <summary>Where things drive / stand on a tile: its top, or the floor of its sunken road.</summary>
+        public float SurfaceTop(Cell c) => TopY(c) - RoadDip(c);
+
+        /// <summary>Terrain sink under a dirt-road tile whose road view is in place (not lifted / cut out).</summary>
+        float RoadDipAt(Vector2Int p)
+        {
+            if (!dirtRoad || shown == null || !shown.InBounds(p) || sockets.Contains(p) || detached.Contains(p)) return 0f;
+            return RoadDip(shown[p]);
+        }
         public Vector3 BoardCenter => new Vector3((board.W - 1) * 0.5f, 0f, (board.H - 1) * 0.5f);
 
         public Bounds GetBounds()
@@ -150,7 +232,8 @@ namespace RoadPuzzle
             var small = theme && theme.smallDecor != null && theme.smallDecor.Length > 0 ? theme.smallDecor : set.smallDecor;
 
             // dense little forest and a boulder now and then — but kept low next to a road leaving the board
-            int roadDist = RoadDistance(p);
+            var prof = BorderProfile(p);
+            int roadDist = prof.roadDist;
             if (roadDist >= 2 && set.lockedDecor != null && set.lockedDecor.Length > 0 && rnd.NextDouble() < 0.22)
             {
                 var rock = Spawn(set.lockedDecor[rnd.Next(set.lockedDecor.Length)], root.transform,
@@ -158,7 +241,7 @@ namespace RoadPuzzle
                 if (rock) rock.transform.localScale = Vector3.one * (0.9f + (float)rnd.NextDouble() * 0.6f);
             }
             if (trees != null && trees.Length > 0)
-                SpawnTrees(root.transform, top, rnd, trees, roadDist, 1f, AwayFromRoad(p), border: true);
+                SpawnTrees(root.transform, top, rnd, trees, roadDist, 1f, prof.away, border: true);
             if (small != null && small.Length > 0 && rnd.NextDouble() < 0.6)
             {
                 var s = Spawn(small[rnd.Next(small.Length)], root.transform,
@@ -186,6 +269,8 @@ namespace RoadPuzzle
             ClearLiftFx();
             detached.Clear();
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
+            foreach (var r in routes) if (r.anim != null) StopCoroutine(r.anim);
+            routes.Clear();   // their line objects were children and are gone
             for (int i = 0; i < highlights.Length; i++) highlights[i] = null;
             foreach (var s in rowSlabs) if (s) Destroy(s.GetComponent<MeshFilter>().sharedMesh);
             rowSlabs.Clear();
@@ -240,7 +325,7 @@ namespace RoadPuzzle
 
         void SetSocket(Vector2Int p, bool on)
         {
-            if (on ? sockets.Add(p) : sockets.Remove(p)) RebuildTerrain();
+            if (on ? sockets.Add(p) : sockets.Remove(p)) { RebuildTerrain(); RefreshDirtAround(p); }
         }
 
         /// <summary>Cuts a cell out of the terrain and gives its view a standalone ground block (from the displayed state).</summary>
@@ -277,6 +362,7 @@ namespace RoadPuzzle
             shown[p] = board[p];
             views[p.x, p.y] = CreateCell(p);
             detached.Remove(p);
+            RefreshDirtAround(p);
             if (pop)
             {
                 Detach(p);
@@ -296,6 +382,19 @@ namespace RoadPuzzle
         }
 
         /// <summary>Swaps Kenney leaf materials for theme-coloured copies (pink winter trees, orange autumn trees, ...).</summary>
+        /// <summary>Asphalt pieces use the line-free road material when the tile set provides one.</summary>
+        void UseRoadMaterial(GameObject go)
+        {
+            if (!go || !set || !set.roadMaterial) return;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] && mats[i].mainTexture && mats[i].mainTexture.name == "colormap") mats[i] = set.roadMaterial;
+                r.sharedMaterials = mats;
+            }
+        }
+
         void Recolor(GameObject go)
         {
             if (!go || !theme) return;
@@ -312,6 +411,7 @@ namespace RoadPuzzle
                     if (!recolor.TryGetValue(m, out var rm))
                     {
                         rm = new Material(m) { name = m.name + "_theme" };
+                        rm.enableInstancing = true;   // many identical trees: draw them instanced
                         rm.color = n.Contains("dark") ? theme.leafColor2 : theme.leafColor;
                         recolor[m] = rm;
                     }
@@ -319,6 +419,46 @@ namespace RoadPuzzle
                 }
                 if (changed) r.sharedMaterials = mats;
             }
+        }
+
+        // ------------------------------------------------------------ decor profiles
+        // How a tile is decorated (tree density, how far trees keep from the road) is decided ONCE, from the level's
+        // starting layout, and then belongs to the tile: it travels with it when pushed/swapped/copied and never
+        // changes when the view is rebuilt after a tool or an undo. Otherwise every rebuild re-reads the current
+        // road layout and the forest visibly regrows around the road.
+        struct DecorProfile { public int roadDist; public float forest; public Vector3 away; }
+        readonly Dictionary<int, DecorProfile> cellDecor = new Dictionary<int, DecorProfile>();               // by Cell.decorSeed
+        readonly Dictionary<Vector2Int, DecorProfile> borderDecor = new Dictionary<Vector2Int, DecorProfile>(); // border never moves
+        int decorLevel = int.MinValue;
+
+        void CheckDecorLevel()
+        {
+            if (decorLevel == levelSeed) return;
+            decorLevel = levelSeed;
+            cellDecor.Clear();
+            borderDecor.Clear();
+        }
+
+        DecorProfile CellProfile(Vector2Int p, int seed)
+        {
+            CheckDecorLevel();
+            if (!cellDecor.TryGetValue(seed, out var d))
+            {
+                d = new DecorProfile { roadDist = RoadDistance(p), forest = Forest(p), away = AwayFromRoad(p) };
+                cellDecor[seed] = d;
+            }
+            return d;
+        }
+
+        DecorProfile BorderProfile(Vector2Int p)
+        {
+            CheckDecorLevel();
+            if (!borderDecor.TryGetValue(p, out var d))
+            {
+                d = new DecorProfile { roadDist = RoadDistance(p), forest = 1f, away = AwayFromRoad(p) };
+                borderDecor[p] = d;
+            }
+            return d;
         }
 
         /// <summary>Chebyshev distance (diagonals count as 1) from p to the nearest road cell; 3 means "3 or more".</summary>
@@ -361,10 +501,12 @@ namespace RoadPuzzle
         void SpawnTrees(Transform parent, float top, System.Random rnd, GameObject[] trees, int roadDist, float forest, Vector3 away, bool border = false)
         {
             int count; float s0, s1, spread;
-            if (roadDist <= 1) { count = rnd.NextDouble() < 0.7 ? 1 + rnd.Next(2) : 0; s0 = 0.3f; s1 = 0.42f; spread = 0.36f; }
-            else if (roadDist == 2) { count = 3 + rnd.Next(2); s0 = 0.36f; s1 = 0.52f; spread = 0.74f; }
-            else if (forest > 0.4f || border) { count = 6 + rnd.Next(3) + (border ? 1 : 0); s0 = 0.4f; s1 = 0.64f; spread = 0.88f; }
-            else { count = 2 + rnd.Next(3); s0 = 0.4f; s1 = 0.6f; spread = 0.84f; }
+            // dense like the original: forest right up to the road (small trees on the far half of road-side tiles),
+            // packed woodland everywhere else
+            if (roadDist <= 1) { count = 3 + rnd.Next(2); s0 = 0.32f; s1 = 0.46f; spread = 0.42f; }
+            else if (roadDist == 2) { count = 7 + rnd.Next(3); s0 = 0.38f; s1 = 0.6f; spread = 0.86f; }
+            else if (forest > 0.2f || border) { count = 10 + rnd.Next(4) + (border ? 1 : 0); s0 = 0.42f; s1 = 0.7f; spread = 0.94f; }
+            else { count = 7 + rnd.Next(3); s0 = 0.4f; s1 = 0.64f; spread = 0.9f; }
             var shift = roadDist <= 1 ? away * 0.26f : Vector3.zero;
             for (int i = 0; i < count; i++)
             {
@@ -394,7 +536,7 @@ namespace RoadPuzzle
 
             if (c.IsWater)
             {
-                if (set.waterDecor != null && set.waterDecor.Length > 0 && rnd.NextDouble() < 0.3)
+                if (set.waterDecor != null && set.waterDecor.Length > 0 && rnd.NextDouble() < 0.45)
                     Spawn(set.waterDecor[rnd.Next(set.waterDecor.Length)], root.transform,
                         new Vector3((float)rnd.NextDouble() * 0.4f - 0.2f, top + 0.01f, (float)rnd.NextDouble() * 0.4f - 0.2f), rnd.Next(360));
                 return root;
@@ -407,18 +549,27 @@ namespace RoadPuzzle
             {
                 int k = 0; var d = Dir.W;
                 while (d != c.rampUp && k < 4) { d = DirUtil.CW(d); k++; }
-                Spawn(set.roadRamp, root.transform, new Vector3(0f, top, 0f), k * 90f);
+                UseRoadMaterial(Spawn(set.roadRamp, root.transform, new Vector3(0f, top, 0f), k * 90f));
             }
             else if (c.roadMask != 0)
             {
-                GameObject[] prefabs = { set.roadStraight, set.roadBend, set.roadEnd, set.roadT, set.roadCross };
+                bool dirt = trail;
+                GameObject[] prefabs = dirt
+                    ? new[] { set.pathStraight, set.pathBend, set.pathEnd, set.pathT, set.pathCross }
+                    : new[] { set.roadStraight, set.roadBend, set.roadEnd, set.roadT, set.roadCross };
                 for (int i = 0; i < BaseMasks.Length; i++)
                 {
                     int m = BaseMasks[i];
                     bool found = false;
                     for (int k = 0; k < 4; k++)
                     {
-                        if (m == c.roadMask) { Spawn(prefabs[i], root.transform, new Vector3(0f, top, 0f), k * 90f); found = true; break; }
+                        if (m == c.roadMask)
+                        {
+                            if (dirt) TrailPiece(root.transform, c.roadMask, top);
+                            else if (dirtRoad) { DirtRoadPiece(root.transform, p, c, top); DirtRoadPlants(root.transform, p, c, top, new System.Random(c.decorSeed * 3 + 1)); }
+                            else UseRoadMaterial(Spawn(prefabs[i], root.transform, new Vector3(0f, top, 0f), k * 90f));
+                            found = true; break;
+                        }
                         m = DirUtil.RotateMaskCW(m);
                     }
                     if (found) break;
@@ -433,14 +584,16 @@ namespace RoadPuzzle
             {
                 // woodland in patches; the road stays the clearest thing on the map because the trees beside it
                 // are small and keep to the far side of their tile
-                int roadDist = RoadDistance(p);
+                var prof = CellProfile(p, c.decorSeed);
                 if (trees != null && trees.Length > 0)
-                    SpawnTrees(root.transform, top, rnd, trees, roadDist, Forest(p), AwayFromRoad(p));
-                if (rnd.NextDouble() < 0.45 && small != null && small.Length > 0)
+                    SpawnTrees(root.transform, top, rnd, trees, prof.roadDist, prof.forest, prof.away);
+                // undergrowth: reeds, flowers, mushrooms, logs between the trees
+                int nSmall = small != null && small.Length > 0 ? 1 + rnd.Next(3) : 0;
+                for (int si = 0; si < nSmall; si++)
                 {
-                    var pos = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, top, (float)rnd.NextDouble() * 0.5f - 0.25f);
+                    var pos = new Vector3((float)rnd.NextDouble() * 0.8f - 0.4f, top, (float)rnd.NextDouble() * 0.8f - 0.4f);
                     var s = Spawn(small[rnd.Next(small.Length)], root.transform, pos, rnd.Next(360));
-                    if (s) { s.transform.localScale = Vector3.one * (0.7f + (float)rnd.NextDouble() * 0.3f); Recolor(s); }
+                    if (s) { s.transform.localScale = Vector3.one * (0.6f + (float)rnd.NextDouble() * 0.35f); Recolor(s); }
                 }
             }
 
@@ -456,10 +609,13 @@ namespace RoadPuzzle
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
+            if (c.crossing && c.HasRoad && !c.isRamp)
+                CrossingStripes(root.transform, top - RoadDip(c) + (dirtRoad ? 0.008f : 0.014f));
+
             if (c.isGoal)
             {
                 var back = -DirUtil.World(FirstDir(c.roadMask)) * 0.3f;
-                GoalFlag(root.transform, new Vector3(back.x, top, back.z) + Side(c.roadMask) * 0.32f);
+                GoalFlag(root.transform, new Vector3(back.x, top, back.z) + Side(c.roadMask) * 0.32f, c.vehicle);
             }
             if (c.isStart && set.startSign)
                 Spawn(set.startSign, root.transform, new Vector3(0f, top, 0f) + Side(c.roadMask) * 0.38f, 0f);
@@ -492,7 +648,9 @@ namespace RoadPuzzle
         /// Finish flag: a pole with a solid (two-sided) pennant, so it reads from every camera angle while the
         /// map is rotated; it flutters gently.
         /// </summary>
-        void GoalFlag(Transform parent, Vector3 pos)
+        static readonly Material[] vehicleFlagMats = new Material[4];
+
+        void GoalFlag(Transform parent, Vector3 pos, int vehicle = 0)
         {
             var root = new GameObject("GoalFlag").transform;
             root.SetParent(parent, false);
@@ -504,7 +662,8 @@ namespace RoadPuzzle
             cloth.transform.SetParent(root, false);
             cloth.transform.localPosition = new Vector3(0f, 0.74f, 0f);
             cloth.GetComponent<MeshFilter>().sharedMesh = PennantMesh();
-            cloth.GetComponent<MeshRenderer>().sharedMaterial = Lit(ref flagMat, new Color32(238, 72, 72, 255), 0.25f);
+            int vi = Mathf.Clamp(vehicle, 0, 3);
+            cloth.GetComponent<MeshRenderer>().sharedMaterial = Lit(ref vehicleFlagMats[vi], VehicleColor(vi), 0.25f);
             cloth.AddComponent<FlagWave>();
         }
 
@@ -774,23 +933,667 @@ namespace RoadPuzzle
 
         // ------------------------------------------------------------ car route
         /// <summary>Points the car follows: cell centers plus shared edge midpoints (handles ramps).</summary>
+        // ------------------------------------------------------------ dirt trails
+        bool trail;
+        public void SetTrail(bool on) => trail = on;
+        bool dirtRoad;
+        /// <summary>Car levels on sandy maps: a wide dirt road (like the original's desert) instead of asphalt.</summary>
+        public void SetDirtRoad(bool on) => dirtRoad = on;
+        readonly Dictionary<string, Mesh> dirtRoadMeshes = new Dictionary<string, Mesh>();
+
+        // Sunken dirt road, after the original's desert: the tile's ground is cut away (TerrainBuilder.SoftDip) and this
+        // low-poly piece rebuilds it — flat sand at ground level, angular faceted banks dropping to a packed-dirt floor,
+        // a scatter of dry chips. Neighbours are read so the trench runs on into the next road tile, is closed off where
+        // the road stops, and the island rim keeps its bevelled edge.
+        const float DirtFloor = 0.25f, DirtWallEnd = 0.345f;
+        const int DirtGrid = 16;
+
+        /// <summary>Distance from a tile-local point to the road's centre line for the given road mask.</summary>
+        static float RoadDistance(Vector3 p, int mask)
+        {
+            int n = 0; Vector3 d0 = Vector3.zero, d1 = Vector3.zero;
+            for (int d = 0; d < 4; d++) if ((mask & (1 << d)) != 0) { if (n == 0) d0 = DirUtil.World((Dir)d); else d1 = DirUtil.World((Dir)d); n++; }
+            if (n == 2 && Vector3.Dot(d0, d1) > -0.5f)
+            {
+                var corner = (d0 + d1) * 0.5f;
+                var q = p - corner; q.y = 0f;
+                return Mathf.Abs(q.magnitude - 0.5f);
+            }
+            if (n == 2) return DistSeg(p, d0 * 0.5f, d1 * 0.5f);
+            float best = float.MaxValue;
+            for (int d = 0; d < 4; d++)
+                if ((mask & (1 << d)) != 0) best = Mathf.Min(best, DistSeg(p, Vector3.zero, DirUtil.World((Dir)d) * 0.5f));
+            return best;
+        }
+
+        static float DistSeg(Vector3 p, Vector3 a, Vector3 b)
+        {
+            var ab = b - a; ab.y = 0f; var ap = p - a; ap.y = 0f;
+            float t = Mathf.Clamp01(Vector3.Dot(ap, ab) / Mathf.Max(1e-5f, ab.sqrMagnitude));
+            var c = a + ab * t; c.y = 0f; var pp = p; pp.y = 0f;
+            return Vector3.Distance(pp, c);
+        }
+
+        static float Hash01(int a, int b, int c)
+        {
+            unchecked
+            {
+                int h = a * 73856093 ^ b * 19349663 ^ c * 83492791;
+                h = (h << 13) ^ h;
+                return ((h * (h * h * 15731 + 789221) + 1376312589) & 0x7fffffff) / 2147483647f;
+            }
+        }
+
+        // edge states of a dirt tile: 0 plain ground, 1 trench runs on, 2 lower neighbour (rim), 3 trench closed off
+        int[] DirtEdges(Vector2Int p, Cell c)
+        {
+            var e = new int[4];
+            for (int s = 0; s < 4; s++)
+            {
+                var q = p + DirUtil.Delta[s];
+                int qh = ShownHeight(q);
+                bool road = (c.Mask & DirUtil.Bit((Dir)s)) != 0;
+                if (qh < c.height) { e[s] = 2; continue; }
+                if (!road) { e[s] = 0; continue; }
+                bool cont = shown.InBounds(q) && qh == c.height && RoadDip(shown[q]) > 0f && (shown[q].Mask & DirUtil.Bit(DirUtil.Opp((Dir)s))) != 0;
+                e[s] = cont ? 1 : 3;
+            }
+            return e;
+        }
+
+        // ---- the original's desert road: a wide, flat, muted channel with a polygonal outline and steep low banks,
+        //      cut into faceted sand mounds; dry leaf litter gathers in clumps along the bank tops
+
+        /// <summary>Half width of the channel at q: wide, varying per tile, pinned to a fixed width at the tile border so tiles join.</summary>
+        static float DirtHalfWidth(Vector3 q, int seed)
+        {
+            float bd = Mathf.Min(0.5f - Mathf.Abs(q.x), 0.5f - Mathf.Abs(q.z));
+            float pin = Mathf.Clamp01(bd / 0.18f);
+            // coarse value noise (cells of 0.25) with linear blending: straight runs and sharp corners in the outline
+            // zigzag edge, like the original: value noise on a fine lattice blended linearly, so the outline runs in
+            // short straight stretches that kink in and out at irregular corners
+            // long straight runs (lattice of ~0.33 tile), only a few kinks per tile, like the original
+            float gx = (q.x + 0.5f) * 3f, gz = (q.z + 0.5f) * 3f;
+            int ix = Mathf.FloorToInt(gx), iz = Mathf.FloorToInt(gz);
+            float fx = gx - ix, fz = gz - iz;
+            float n00 = Hash01(seed, ix, iz), n10 = Hash01(seed, ix + 1, iz), n01 = Hash01(seed, ix, iz + 1), n11 = Hash01(seed, ix + 1, iz + 1);
+            float n = Mathf.Lerp(Mathf.Lerp(n00, n10, fx), Mathf.Lerp(n01, n11, fx), fz) - 0.5f;
+            // a slower swell on top so the width also wanders a little
+            float swell = Mathf.Sin(seed * 0.7f + q.x * 4.1f + q.z * 2.3f) * 0.5f;
+            return 0.33f + (n * 0.11f + swell * 0.02f) * pin;
+        }
+
+        /// <summary>Negative inside the channel floor, positive on the sand.</summary>
+        static float DirtField(Vector3 q, int mask, int seed) => RoadDistance(q, mask) - DirtHalfWidth(q, seed);
+
+        static int DirtSeed(Vector2Int p, int mask) => mask * 31 + ((p.x * 7 + p.y * 13) & 3) * 7 + 3;
+
+        Mesh DirtRoadMesh(Vector2Int p, Cell c)
+        {
+            int mask = c.Mask;
+            var edges = DirtEdges(p, c);
+            int parity = (p.x + p.y) & 1;
+            int variant = ((p.x * 7 + p.y * 13) & 3);
+            string key = mask + "_" + parity + "_" + variant + "_" + edges[0] + edges[1] + edges[2] + edges[3] + (theme ? theme.name : "");
+            if (dirtRoadMeshes.TryGetValue(key, out var cached) && cached) return cached;
+
+            var pal = palette;
+            float D = DirtDepth, B = TerrainBuilder.Bevel;
+            Color ground = (parity == 0 ? pal.groundA : pal.groundB).linear;
+            Color dirt = (theme ? theme.dirtColor : new Color(0.66f, 0.63f, 0.47f)).linear;
+            Color crease = (theme ? theme.dirtDarkColor : new Color(0.5f, 0.42f, 0.3f)).linear;
+            Color wallCol = Color.Lerp(ground, dirt, 0.15f);
+            Color edgeCol = pal.edge.linear, lipCol = pal.lip.linear;
+            int seed = DirtSeed(p, mask);
+            float floorY = -D + 0.004f;
+
+            const int N = 20;
+            float step = 1f / N;
+            var gp = new Vector3[N + 1, N + 1];
+            var gf = new float[N + 1, N + 1];
+            for (int z = 0; z <= N; z++)
+                for (int x = 0; x <= N; x++)
+                {
+                    var q = new Vector3(x * step - 0.5f, 0f, z * step - 0.5f);
+                    bool border = x == 0 || z == 0 || x == N || z == N;
+                    float fq = DirtField(q, mask, seed);
+                    // faceted sand mounds away from the channel, flat at the tile border
+                    float bd = Mathf.Min(0.5f - Mathf.Abs(q.x), 0.5f - Mathf.Abs(q.z));
+                    float mound = 0f;   // flat sand layer
+                    float g = mound;
+                    if (x == 0 && edges[3] == 2 || x == N && edges[1] == 2 || z == 0 && edges[2] == 2 || z == N && edges[0] == 2) g = -B;
+                    q.y = g + 0.003f;
+                    gp[x, z] = q; gf[x, z] = fq;
+                }
+
+            var v = new List<Vector3>(); var col = new List<Color>(); var nrm = new List<Vector3>(); var tri = new List<int>();
+            void Tri(Vector3 p0, Vector3 p1, Vector3 p2, Color cc)
+            {
+                var n = Vector3.Cross(p1 - p0, p2 - p0);
+                if (n.sqrMagnitude < 1e-14f) return;
+                n.Normalize();
+                if (n.y < -0.2f) { var t = p1; p1 = p2; p2 = t; n = -n; }
+                int o = v.Count;
+                v.Add(p0); v.Add(p1); v.Add(p2);
+                nrm.Add(n); nrm.Add(n); nrm.Add(n);
+                col.Add(cc); col.Add(cc); col.Add(cc);
+                tri.Add(o); tri.Add(o + 1); tri.Add(o + 2);
+            }
+            void Fan(List<Vector3> poly, Color cc) { for (int i = 1; i + 1 < poly.Count; i++) Tri(poly[0], poly[i], poly[i + 1], cc); }
+            Color Floor(Vector3 a0)
+            {
+                var cc = dirt;
+                cc.a = 0f; return cc;
+            }
+            Color Sand(Vector3 p0, Vector3 p1, Vector3 p2, bool rim)
+            {
+                float cy = (p0.y + p1.y + p2.y) / 3f;
+                if (rim && cy < -0.01f) return edgeCol;
+                var cc = ground; cc.a = 1f; return cc;
+            }
+
+            // clip each grid triangle by the channel outline: floor part, sand part, and a steep bank wall on the cut
+            void ClipTri(Vector3 p0, float f0, Vector3 p1, float f1, Vector3 p2, float f2, bool rim)
+            {
+                var P = new[] { p0, p1, p2 }; var F = new[] { f0, f1, f2 };
+                var inside = new List<Vector3>(); var outside = new List<Vector3>(); var cut = new List<Vector3>();
+                for (int i = 0; i < 3; i++)
+                {
+                    int j = (i + 1) % 3;
+                    Vector3 a0 = P[i], a1 = P[j]; float fa = F[i], fb = F[j];
+                    if (fa < 0f) inside.Add(new Vector3(a0.x, floorY, a0.z)); else outside.Add(a0);
+                    if ((fa < 0f) != (fb < 0f))
+                    {
+                        float t = fa / (fa - fb);
+                        var x = Vector3.Lerp(a0, a1, t);          // y = interpolated sand height
+                        inside.Add(new Vector3(x.x, floorY, x.z));
+                        outside.Add(x);
+                        cut.Add(x);
+                    }
+                }
+                if (inside.Count >= 3) { var c0 = (inside[0] + inside[1] + inside[2]) / 3f; Fan(inside, Floor(c0)); }
+                if (outside.Count >= 3)
+                    for (int i = 1; i + 1 < outside.Count; i++) Tri(outside[0], outside[i], outside[i + 1], Sand(outside[0], outside[i], outside[i + 1], rim));
+                if (cut.Count == 2)
+                {
+                    Vector3 a0 = cut[0], a1 = cut[1];
+                    var wc = wallCol; wc.a = 0f;
+                    // the sand layer's edge is tucked in a little at its foot: the step reads as one flat layer laid over the road
+                    var midA = (a0 + a1) * 0.5f;
+                    var outDir = (new Vector3(midA.x, 0f, midA.z) - ClosestOnRoad(midA, mask)).normalized;
+                    var fa0 = new Vector3(a0.x, floorY, a0.z) + outDir * 0.014f; var fa1 = new Vector3(a1.x, floorY, a1.z) + outDir * 0.014f;
+                    // wall: sand edge down to the floor
+                    int o = v.Count;
+                    var n = Vector3.Cross(a1 - a0, fa0 - a0); if (n.sqrMagnitude > 1e-12f) n.Normalize(); else n = Vector3.up;
+                    v.Add(a0); v.Add(a1); v.Add(fa1); v.Add(fa0);
+                    for (int k = 0; k < 4; k++) { nrm.Add(n); col.Add(wc); }
+                    tri.Add(o); tri.Add(o + 1); tri.Add(o + 2); tri.Add(o); tri.Add(o + 2); tri.Add(o + 3);
+                    tri.Add(o); tri.Add(o + 2); tri.Add(o + 1); tri.Add(o); tri.Add(o + 3); tri.Add(o + 2);
+                    // thin dark crease along the foot of the bank
+                    var inward = -outDir * 0.026f;
+                    fa0 = new Vector3(a0.x, floorY, a0.z); fa1 = new Vector3(a1.x, floorY, a1.z);
+                    var cc = crease; cc.a = 0f;
+                    var k0 = fa0 + Vector3.up * 0.001f; var k1 = fa1 + Vector3.up * 0.001f;
+                    Tri(k0, k1, k1 + inward, cc); Tri(k0, k1 + inward, k0 + inward, cc);
+                    // floor continues in under the overhang
+                    var u0 = k0 + outDir * 0.016f; var u1 = k1 + outDir * 0.016f;
+                    Tri(k0, u1, k1, cc); Tri(k0, u0, u1, cc);
+                }
+            }
+
+            for (int z = 0; z < N; z++)
+                for (int x = 0; x < N; x++)
+                {
+                    bool rim = x == 0 && edges[3] == 2 || x == N - 1 && edges[1] == 2 || z == 0 && edges[2] == 2 || z == N - 1 && edges[0] == 2;
+                    Vector3 p00 = gp[x, z], p10 = gp[x + 1, z], p01 = gp[x, z + 1], p11 = gp[x + 1, z + 1];
+                    float f00 = gf[x, z], f10 = gf[x + 1, z], f01 = gf[x, z + 1], f11 = gf[x + 1, z + 1];
+                    if (((x + z + variant) & 1) == 0)
+                    {
+                        ClipTri(p00, f00, p01, f01, p11, f11, rim);
+                        ClipTri(p00, f00, p11, f11, p10, f10, rim);
+                    }
+                    else
+                    {
+                        ClipTri(p00, f00, p01, f01, p10, f10, rim);
+                        ClipTri(p10, f10, p01, f01, p11, f11, rim);
+                    }
+                }
+
+            // border: skirts on every side (hidden in place, close the piece when lifted / on the rim), caps where the channel stops
+            for (int sd = 0; sd < 4; sd++)
+            {
+                Vector3 outward = DirUtil.World((Dir)sd);
+                for (int i = 0; i < N; i++)
+                {
+                    Vector3 e0, e1; float h0, h1;
+                    if (sd == 0) { e0 = gp[i, N]; e1 = gp[i + 1, N]; h0 = gf[i, N]; h1 = gf[i + 1, N]; }
+                    else if (sd == 2) { e0 = gp[i + 1, 0]; e1 = gp[i, 0]; h0 = gf[i + 1, 0]; h1 = gf[i, 0]; }
+                    else if (sd == 1) { e0 = gp[N, i + 1]; e1 = gp[N, i]; h0 = gf[N, i + 1]; h1 = gf[N, i]; }
+                    else { e0 = gp[0, i]; e1 = gp[0, i + 1]; h0 = gf[0, i]; h1 = gf[0, i + 1]; }
+                    // split the border segment where the channel outline crosses it
+                    var pieces = new List<(Vector3 a, Vector3 b, bool inFloor)>();
+                    if ((h0 < 0f) == (h1 < 0f)) pieces.Add((e0, e1, h0 < 0f));
+                    else
+                    {
+                        float t = h0 / (h0 - h1); var m = Vector3.Lerp(e0, e1, t);
+                        pieces.Add((e0, m, h0 < 0f)); pieces.Add((m, e1, h1 < 0f));
+                    }
+                    foreach (var pc in pieces)
+                    {
+                        float ya = pc.inFloor ? floorY : pc.a.y, yb = pc.inFloor ? floorY : pc.b.y;
+                        var ta = new Vector3(pc.a.x, ya, pc.a.z); var tb = new Vector3(pc.b.x, yb, pc.b.z);
+                        float bot = -D - B - 0.01f;
+                        AddWall(ta, tb, new Vector3(tb.x, bot, tb.z), new Vector3(ta.x, bot, ta.z), outward, lipCol, v, col, nrm, tri);
+                        if (edges[sd] == 3 && pc.inFloor)
+                        {
+                            var wc = wallCol; wc.a = 0f;
+                            AddWall(new Vector3(ta.x, 0.003f, ta.z), new Vector3(tb.x, 0.003f, tb.z), tb, ta, -outward, wc, v, col, nrm, tri);
+                        }
+                    }
+                }
+            }
+
+            // dry leaf litter: dense clumps of pale chips along the bank tops, a few loose ones on the sand
+            var rnd = new System.Random(seed * 101 + parity * 7 + variant);
+            int clumps = 2 + rnd.Next(2);
+            for (int ci = 0; ci < clumps; ci++)
+            {
+                // find a spot just outside the channel
+                Vector3 centre = Vector3.zero; bool found = false;
+                for (int tries = 0; tries < 20 && !found; tries++)
+                {
+                    var q = new Vector3((float)rnd.NextDouble() - 0.5f, 0f, (float)rnd.NextDouble() - 0.5f) * 0.9f;
+                    float fq = DirtField(q, mask, seed);
+                    if (fq > 0.07f && fq < 0.3f) { centre = q; found = true; }
+                }
+                if (!found) continue;
+                int chips = 12 + rnd.Next(10);
+                for (int k = 0; k < chips; k++)
+                {
+                    float r = (float)rnd.NextDouble(); r *= r;
+                    float ang0 = (float)rnd.NextDouble() * Mathf.PI * 2f;
+                    var q = centre + new Vector3(Mathf.Cos(ang0), 0f, Mathf.Sin(ang0)) * r * 0.1f;
+                    if (Mathf.Abs(q.x) > 0.48f || Mathf.Abs(q.z) > 0.48f) continue;
+                    bool onFloor = DirtField(q, mask, seed) < 0f;
+                    float y = (onFloor ? floorY : 0.003f) + 0.006f + (float)rnd.NextDouble() * 0.012f;
+                    float sz = 0.02f + (float)rnd.NextDouble() * 0.028f;
+                    float ang = (float)rnd.NextDouble() * Mathf.PI * 2f;
+                    var c0 = q + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * sz;
+                    var c1 = q + new Vector3(Mathf.Cos(ang + 2.5f), 0f, Mathf.Sin(ang + 2.5f)) * sz * 0.5f;
+                    var c2 = q + new Vector3(Mathf.Cos(ang + 3.8f), 0f, Mathf.Sin(ang + 3.8f)) * sz * 0.6f;
+                    c0.y = y + (float)rnd.NextDouble() * 0.018f; c1.y = y; c2.y = y + (float)rnd.NextDouble() * 0.01f;
+                    double pick = rnd.NextDouble();
+                    Color cc = pick < 0.4 ? new Color(0.99f, 0.95f, 0.84f) : pick < 0.75 ? new Color(0.95f, 0.84f, 0.62f) : pick < 0.93 ? new Color(0.88f, 0.68f, 0.42f) : new Color(0.85f, 0.42f, 0.22f);
+                    cc = cc.linear; cc.a = 0f;
+                    Tri(c0, c1, c2, cc);
+                }
+            }
+
+            var mesh = new Mesh { name = "DirtRoad_" + key };
+            mesh.SetVertices(v); mesh.SetNormals(nrm); mesh.SetColors(col); mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            dirtRoadMeshes[key] = mesh;
+            return mesh;
+        }
+
+        /// <summary>Nearest point on the road's centre line (for the crease's inward direction).</summary>
+        static Vector3 ClosestOnRoad(Vector3 p, int mask)
+        {
+            int n = 0; Vector3 d0 = Vector3.zero, d1 = Vector3.zero;
+            for (int d = 0; d < 4; d++) if ((mask & (1 << d)) != 0) { if (n == 0) d0 = DirUtil.World((Dir)d); else d1 = DirUtil.World((Dir)d); n++; }
+            var pp = new Vector3(p.x, 0f, p.z);
+            if (n == 2 && Vector3.Dot(d0, d1) > -0.5f)
+            {
+                var corner = (d0 + d1) * 0.5f;
+                var dir = (pp - corner); if (dir.sqrMagnitude < 1e-8f) dir = -corner;
+                return corner + dir.normalized * 0.5f;
+            }
+            Vector3 best = Vector3.zero; float bd = float.MaxValue;
+            System.Action<Vector3, Vector3> Seg = (a0, a1) =>
+            {
+                var ab = a1 - a0; float t = Mathf.Clamp01(Vector3.Dot(pp - a0, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+                var cpt = a0 + ab * t; float dd = (pp - cpt).sqrMagnitude;
+                if (dd < bd) { bd = dd; best = cpt; }
+            };
+            if (n == 2) Seg(d0 * 0.5f, d1 * 0.5f);
+            else for (int d = 0; d < 4; d++) if ((mask & (1 << d)) != 0) Seg(Vector3.zero, DirUtil.World((Dir)d) * 0.5f);
+            return best;
+        }
+
+        /// <summary>Small palms / ferns growing right at the edge of the channel, casting shade onto it.</summary>
+        void DirtRoadPlants(Transform parent, Vector2Int p, Cell c, float top, System.Random rnd)
+        {
+            var trees = theme && theme.trees != null && theme.trees.Length > 0 ? theme.trees : set.trees;
+            if (trees == null || trees.Length == 0) return;
+            int seed = DirtSeed(p, c.Mask);
+            int want = rnd.Next(3);
+            for (int i = 0, tries = 0; i < want && tries < 24; tries++)
+            {
+                var q = new Vector3((float)rnd.NextDouble() - 0.5f, 0f, (float)rnd.NextDouble() - 0.5f) * 0.86f;
+                float fq = DirtField(q, c.Mask, seed);
+                if (fq < 0.05f || fq > 0.2f) continue;
+                var t = Spawn(trees[rnd.Next(trees.Length)], parent, new Vector3(q.x, top, q.z), rnd.Next(360));
+                if (t) { t.name = "Plant"; t.transform.localScale = Vector3.one * (0.42f + (float)rnd.NextDouble() * 0.22f); Recolor(t); }
+                i++;
+            }
+        }
+
+        static void AddWall(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Color cc,
+                            List<Vector3> v, List<Color> col, List<Vector3> nrm, List<int> tri)
+        {
+            int o = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+            for (int i = 0; i < 4; i++) { nrm.Add(n); col.Add(cc); }
+            tri.Add(o); tri.Add(o + 1); tri.Add(o + 2); tri.Add(o); tri.Add(o + 2); tri.Add(o + 3);
+            tri.Add(o); tri.Add(o + 2); tri.Add(o + 1); tri.Add(o); tri.Add(o + 3); tri.Add(o + 2);
+        }
+
+        void DirtRoadPiece(Transform parent, Vector2Int p, Cell c, float top)
+        {
+            var go = new GameObject("road-dirt", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, top, 0f);
+            go.GetComponent<MeshFilter>().sharedMesh = DirtRoadMesh(p, c);
+            var mr = go.GetComponent<MeshRenderer>();
+            // the island's own material: same shading and sand pattern (vertex alpha keeps the pattern off the dirt)
+            mr.sharedMaterial = terrainMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.receiveShadows = true;
+        }
+
+        /// <summary>A dirt tile's trench ends and rim skirts depend on its neighbours: rebuild the pieces around p.</summary>
+        void RefreshDirtAround(Vector2Int p)
+        {
+            if (!dirtRoad || views == null) return;
+            for (int sd = 0; sd < 4; sd++)
+            {
+                var q = p + DirUtil.Delta[sd];
+                if (!shown.InBounds(q) || !views[q.x, q.y]) continue;
+                var old = views[q.x, q.y].transform.Find("road-dirt");
+                if (!old) continue;
+                var c = shown[q];
+                var top = old.localPosition.y;
+                var sc = old.localScale;
+                Destroy(old.gameObject);
+                DirtRoadPiece(views[q.x, q.y].transform, q, c, top);
+                var fresh = views[q.x, q.y].transform.Find("road-dirt");
+                // keep the pop-in scale if the intro is still running
+                foreach (Transform ch in views[q.x, q.y].transform) if (ch.name == "road-dirt" && ch.gameObject != old.gameObject) ch.localScale = sc;
+            }
+        }
+        public bool IsTrail => trail;
+        static readonly Dictionary<Mesh, Mesh> trailMeshes = new Dictionary<Mesh, Mesh>();
+        readonly Dictionary<string, Material> trailMats = new Dictionary<string, Material>();
+
+        /// <summary>A Kenney path tile without its own grass (the island's ground shows instead), dirt in the theme's colours.</summary>
+        void MakeTrail(GameObject go)
+        {
+            if (!go) return;
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                var mr = mf.GetComponent<MeshRenderer>();
+                var src = mf.sharedMesh;
+                if (!src || !mr) continue;
+                var mats = mr.sharedMaterials;
+                if (!trailMeshes.TryGetValue(src, out var m))
+                {
+                    m = Instantiate(src);
+                    for (int i = 0; i < m.subMeshCount && i < mats.Length; i++)
+                        if (mats[i] && mats[i].name.ToLowerInvariant().Contains("grass")) m.SetTriangles(new int[0], i);
+                    trailMeshes[src] = m;
+                }
+                mf.sharedMesh = m;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (!mats[i]) continue;
+                    string n = mats[i].name.ToLowerInvariant();
+                    if (!n.Contains("dirt")) continue;
+                    string key = n + (theme ? theme.name : "");
+                    if (!trailMats.TryGetValue(key, out var tm))
+                    {
+                        tm = new Material(mats[i]) { name = mats[i].name + "_trail" };
+                        tm.color = theme ? (n.Contains("dark") ? theme.dirtDarkColor : theme.dirtColor) : mats[i].color;
+                        tm.enableInstancing = true;
+                        trailMats[key] = tm;
+                    }
+                    mats[i] = tm;
+                }
+                mr.sharedMaterials = mats;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        // a soft dirt trail drawn along the same centre line the animal walks: lighter dirt over a darker edge,
+        // straight through, a quarter circle on bends, rounded at dead ends and junctions
+        static readonly Dictionary<int, Mesh> trailPieceMeshes = new Dictionary<int, Mesh>();
+
+        static void Ribbon(List<Vector3> line, float w, float y, List<Vector3> v, List<int> tri)
+        {
+            for (int i = 0; i < line.Count - 1; i++)
+            {
+                var a = line[i]; var b = line[i + 1];
+                var ta = (i > 0 ? b - line[i - 1] : b - a); ta.y = 0f; ta.Normalize();
+                var tb = (i + 2 < line.Count ? line[i + 2] - a : b - a); tb.y = 0f; tb.Normalize();
+                var na = new Vector3(-ta.z, 0f, ta.x) * (w * 0.5f);
+                var nb = new Vector3(-tb.z, 0f, tb.x) * (w * 0.5f);
+                int o = v.Count;
+                v.Add(a - na + Vector3.up * y); v.Add(a + na + Vector3.up * y); v.Add(b + nb + Vector3.up * y); v.Add(b - nb + Vector3.up * y);
+                tri.Add(o); tri.Add(o + 1); tri.Add(o + 2); tri.Add(o); tri.Add(o + 2); tri.Add(o + 3);
+                tri.Add(o); tri.Add(o + 2); tri.Add(o + 1); tri.Add(o); tri.Add(o + 3); tri.Add(o + 2);   // double-sided
+            }
+        }
+
+        static void Disc(float r, float y, List<Vector3> v, List<int> tri)
+        {
+            int o = v.Count; v.Add(Vector3.up * y);
+            const int n = 14;
+            for (int i = 0; i <= n; i++) { float a = i / (float)n * Mathf.PI * 2f; v.Add(new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r)); }
+            for (int i = 0; i < n; i++) { tri.Add(o); tri.Add(o + 1 + i); tri.Add(o + 2 + i); tri.Add(o); tri.Add(o + 2 + i); tri.Add(o + 1 + i); }
+        }
+
+        static Mesh TrailMesh(int mask)
+        {
+            if (trailPieceMeshes.TryGetValue(mask, out var cached)) return cached;
+            var dirs = new List<Vector3>();
+            for (int d = 0; d < 4; d++) if ((mask & (1 << d)) != 0) dirs.Add(DirUtil.World((Dir)d));
+            var lines = new List<List<Vector3>>();
+            bool disc = false;
+            if (dirs.Count == 2 && Vector3.Dot(dirs[0], dirs[1]) < -0.5f) lines.Add(new List<Vector3> { dirs[0] * 0.5f, dirs[1] * 0.5f });
+            else if (dirs.Count == 2)
+            {
+                var corner = (dirs[0] + dirs[1]) * 0.5f;
+                Vector3 s0 = dirs[0] * 0.5f - corner, s1 = dirs[1] * 0.5f - corner;
+                var arc = new List<Vector3>();
+                for (int k = 0; k <= 8; k++) arc.Add(corner + Vector3.Slerp(s0, s1, k / 8f));
+                lines.Add(arc);
+            }
+            else { foreach (var d in dirs) lines.Add(new List<Vector3> { Vector3.zero, d * 0.5f }); disc = true; }
+            var mesh = new Mesh { name = "Trail_" + mask };
+            var v = new List<Vector3>(); var dark = new List<int>(); var light = new List<int>();
+            foreach (var l in lines) Ribbon(l, 0.5f, 0.006f, v, dark);
+            if (disc) Disc(0.25f, 0.006f, v, dark);
+            foreach (var l in lines) Ribbon(l, 0.36f, 0.012f, v, light);
+            if (disc) Disc(0.18f, 0.012f, v, light);
+            mesh.SetVertices(v);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(dark, 0); mesh.SetTriangles(light, 1);
+            var nrm = new Vector3[v.Count]; for (int i = 0; i < nrm.Length; i++) nrm[i] = Vector3.up;
+            mesh.normals = nrm;
+            mesh.RecalculateBounds();
+            trailPieceMeshes[mask] = mesh;
+            return mesh;
+        }
+
+        Material TrailMat(bool darkEdge)
+        {
+            string key = (darkEdge ? "dark" : "dirt") + (theme ? theme.name : "");
+            if (!trailMats.TryGetValue(key, out var m))
+            {
+                m = new Material(terrainMat.shader.name.Contains("VertexColor") && false ? terrainMat : new Material(Shader.Find("Standard"))) { name = "Trail_" + key };
+                m.color = theme ? (darkEdge ? theme.dirtDarkColor : theme.dirtColor) : new Color(0.6f, 0.45f, 0.3f);
+                m.SetFloat("_Glossiness", 0.05f);
+                m.enableInstancing = true;
+                trailMats[key] = m;
+            }
+            return m;
+        }
+
+        void TrailPiece(Transform parent, int mask, float top)
+        {
+            var go = new GameObject("road-trail", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, top, 0f);
+            go.GetComponent<MeshFilter>().sharedMesh = TrailMesh(mask);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { TrailMat(true), TrailMat(false) };
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        // ------------------------------------------------------------ intro: decor appears after the map
+        class PopItem { public Transform t; public Vector3 scale, pos; public int cat; public Vector2Int cell; }
+        readonly List<PopItem> popItems = new List<PopItem>();
+
+        /// <summary>Hides every object standing on the map (roads, signs, flag, car, trees...) so the bare island shows first.</summary>
+        public void HideDecor()
+        {
+            popItems.Clear();
+            foreach (var p in DrawnCells())
+            {
+                var v = ViewAt(p);
+                if (!v) continue;
+                foreach (Transform ch in v.transform)
+                {
+                    string n = ch.name;
+                    if (n == "Slab" || n == "Piece" || n == "Block" || n == "Blades" || n == "Car") continue;
+                    int cat = n.StartsWith("road") ? 0 : (n.Contains("Flag") || n.Contains("sign") || n.Contains("Sign")) ? 1 : 3;
+                    popItems.Add(new PopItem { t = ch, scale = ch.localScale, pos = ch.localPosition, cat = cat, cell = p });
+                    ch.localScale = Vector3.zero;
+                }
+            }
+            foreach (var car in FindCars())
+            {
+                var cc = new Vector2Int(Mathf.RoundToInt(car.localPosition.x), Mathf.RoundToInt(car.localPosition.z));
+                popItems.Add(new PopItem { t = car, scale = car.localScale, pos = car.localPosition, cat = 2, cell = cc });
+                car.localScale = Vector3.zero;
+            }
+        }
+
+        /// <summary>
+        /// The original's level build-up: the road is laid tile by tile from the start, then the sign, flag and car
+        /// drop in, while the forest grows outward from the middle of the map.
+        /// </summary>
+        public IEnumerator PopInDecor()
+        {
+            if (popItems.Count == 0) yield break;
+            Vector2Int start = Vector2Int.zero;
+            board.FindStartGoal(out start, out _);
+            var center = new Vector2(board.W - 1, board.H - 1) * 0.5f;
+            float roadEnd = 0f;
+            var rnd = new System.Random(levelSeed * 7 + 1);
+            var delays = new float[popItems.Count];
+            for (int i = 0; i < popItems.Count; i++)
+                if (popItems[i].cat == 0)
+                {
+                    var d = popItems[i].cell - start;
+                    delays[i] = (Mathf.Abs(d.x) + Mathf.Abs(d.y)) * 0.05f;
+                    roadEnd = Mathf.Max(roadEnd, delays[i]);
+                }
+            for (int i = 0; i < popItems.Count; i++)
+            {
+                var it = popItems[i];
+                if (it.cat == 1) delays[i] = roadEnd + 0.12f;
+                else if (it.cat == 2) delays[i] = roadEnd + 0.22f;
+                else if (it.cat == 3) delays[i] = 0.1f + Vector2.Distance(it.cell, center) * 0.06f + (float)rnd.NextDouble() * 0.18f;
+            }
+            float total = 0f;
+            for (int i = 0; i < popItems.Count; i++) total = Mathf.Max(total, delays[i] + 0.4f);
+            bool carLanded = false;
+            for (float time = 0f; time < total;)
+            {
+                time += Mathf.Min(Time.deltaTime, 1f / 30f);
+                for (int i = 0; i < popItems.Count; i++)
+                {
+                    var it = popItems[i];
+                    if (!it.t) continue;
+                    float dur = it.cat == 3 ? 0.32f : it.cat == 2 ? 0.36f : 0.24f;
+                    float k = Mathf.Clamp01((time - delays[i]) / dur);
+                    if (k <= 0f) { it.t.localScale = Vector3.zero; continue; }
+                    float e = EaseOutBack(k);
+                    if (it.cat == 3)
+                    {
+                        // trees grow up out of the ground with a little overshoot
+                        it.t.localScale = new Vector3(it.scale.x * Mathf.Min(1f, k * 1.6f), it.scale.y * e, it.scale.z * Mathf.Min(1f, k * 1.6f));
+                    }
+                    else
+                    {
+                        // road tiles, signs and the car drop in from above and settle
+                        it.t.localScale = it.scale * Mathf.Min(1f, k * 1.8f);
+                        float drop = (1f - k) * (1f - k) * (it.cat == 2 ? 1.4f : 0.6f);
+                        it.t.localPosition = it.pos + Vector3.up * drop;
+                        if (it.cat == 2 && !carLanded && k >= 1f) { carLanded = true; SfxPlayer.Play(Sfx.ToolLand); SpawnRing(it.pos + Vector3.up * 0.03f, new Color(1f, 1f, 1f, 0.6f), 1.6f, 0.35f); }
+                    }
+                }
+                yield return null;
+            }
+            foreach (var it in popItems) if (it.t) { it.t.localScale = it.scale; it.t.localPosition = it.pos; }
+            popItems.Clear();
+        }
+
+        static Dir DirBetween(Vector2Int from, Vector2Int to)
+        {
+            var d = to - from;
+            for (int k = 0; k < 4; k++) if (DirUtil.Delta[k] == d) return (Dir)k;
+            return Dir.N;
+        }
+
+        /// <summary>
+        /// Points along the road through the given cells, following the road pieces themselves: straight through
+        /// straight tiles, a quarter circle around the inner corner on bends (the old centre-to-edge polyline cut
+        /// across every bend).
+        /// </summary>
         public List<Vector3> RoutePoints(List<Vector2Int> path)
         {
             var pts = new List<Vector3>();
             for (int i = 0; i < path.Count; i++)
             {
                 var c = board[path[i]];
-                float cy = TopY(c) + (c.isRamp ? HeightUnit * 0.5f : 0f) + 0.02f;
-                pts.Add(CellPos(path[i]) + Vector3.up * cy);
-                if (i < path.Count - 1)
+                var cp = CellPos(path[i]);
+                float dip = RoadDip(c);
+                float cy = TopY(c) - dip + (c.isRamp ? HeightUnit * 0.5f : 0f) + 0.02f;
+                bool hasIn = i > 0, hasOut = i < path.Count - 1;
+                Dir din = hasIn ? DirBetween(path[i], path[i - 1]) : Dir.N;
+                Dir dout = hasOut ? DirBetween(path[i], path[i + 1]) : Dir.N;
+                // the route stops on this tile but its road piece carries on (a bend / straight leading nowhere yet):
+                // keep following the piece's own centre line to its far edge instead of cutting to the cell centre
+                if (hasIn && !hasOut && !c.isGoal && c.HasRoad)
                 {
-                    var delta = path[i + 1] - path[i];
-                    Dir d = Dir.N;
-                    for (int k = 0; k < 4; k++) if (DirUtil.Delta[k] == delta) d = (Dir)k;
-                    float ey = c.EdgeHeight(d) * HeightUnit + 0.02f;
-                    var mid = (CellPos(path[i]) + CellPos(path[i + 1])) * 0.5f;
-                    pts.Add(new Vector3(mid.x, ey, mid.z));
+                    int others = 0; Dir only = Dir.N;
+                    for (int d = 0; d < 4; d++)
+                        if ((Dir)d != din && (c.Mask & DirUtil.Bit((Dir)d)) != 0) { others++; only = (Dir)d; }
+                    if (others == 1) { hasOut = true; dout = only; }
+                    else if (others > 1 && (c.Mask & DirUtil.Bit(DirUtil.Opp(din))) != 0) { hasOut = true; dout = DirUtil.Opp(din); }
                 }
+                Vector3 a = hasIn ? DirUtil.World(din) : Vector3.zero, b = hasOut ? DirUtil.World(dout) : Vector3.zero;
+                float ya = hasIn ? c.EdgeHeight(din) * HeightUnit - dip + 0.02f : cy;
+                float yb = hasOut ? c.EdgeHeight(dout) * HeightUnit - dip + 0.02f : cy;
+                if (hasIn && hasOut && Vector3.Dot(a, b) > -0.5f)
+                {
+                    // bend: arc of radius 0.5 around the corner between the two open edges
+                    var corner = cp + (a + b) * 0.5f;
+                    Vector3 s0 = cp + a * 0.5f - corner, s1 = cp + b * 0.5f - corner;
+                    const int seg = 6;
+                    for (int k = 1; k <= seg; k++)
+                    {
+                        float t = k / (float)seg;
+                        var v = Vector3.Slerp(s0, s1, t);
+                        var q = corner + v;
+                        pts.Add(new Vector3(q.x, Mathf.Lerp(ya, yb, t), q.z));
+                    }
+                    continue;
+                }
+                if (!hasIn) pts.Add(new Vector3(cp.x, cy, cp.z));
+                else pts.Add(new Vector3(cp.x, cy, cp.z));
+                if (hasOut) { var e = cp + b * 0.5f; pts.Add(new Vector3(e.x, yb, e.z)); }
             }
             return pts;
         }

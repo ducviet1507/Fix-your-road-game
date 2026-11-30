@@ -46,6 +46,13 @@ namespace RoadPuzzle
         public Color leafColor2 = new Color32(90, 170, 120, 255);
         public GameObject[] trees;
         public GameObject[] smallDecor;
+
+        [Header("Trail levels (dirt path + an animal instead of road + car)")]
+        public GameObject animal;
+        public Color dirtColor = new Color(0.66f, 0.47f, 0.3f);
+        public Color dirtDarkColor = new Color(0.52f, 0.36f, 0.22f);
+        [Tooltip("Car levels on this map drive on a wide dirt road instead of asphalt (levels without ramps).")]
+        public bool dirtRoads;
         [Range(0f, 1f)] public float treeDensity = 0.55f;
     }
 }

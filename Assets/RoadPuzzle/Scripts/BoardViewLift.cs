@@ -7,6 +7,126 @@ namespace RoadPuzzle
     /// <summary>Clickable in-world target marker (dark tile with a tool icon).</summary>
     public class MarkerRef : MonoBehaviour { public Vector2Int pos; }
 
+    /// <summary>A lit fuse: the spark flickers and jitters.</summary>
+    public class FuseSpark : MonoBehaviour
+    {
+        public float size = 0.09f;
+        void Update()
+        {
+            float f = size * (0.75f + Mathf.PerlinNoise(Time.time * 18f, 0.3f) * 0.6f);
+            transform.localScale = Vector3.one * f;
+            transform.localRotation = Quaternion.Euler(0f, Time.time * 720f, Time.time * 410f);
+        }
+    }
+
+    /// <summary>The armed bomb hovering over its target: bobs and sways a little.</summary>
+    public class BombBob : MonoBehaviour
+    {
+        public float baseY;
+        float t0;
+        void OnEnable() { t0 = Time.time; }
+        void Update()
+        {
+            float t = Time.time - t0;
+            float appear = Mathf.Clamp01(t / 0.2f);
+            float e = 1f - (1f - appear) * (1f - appear);
+            transform.localPosition = Vector3.up * (baseY + Mathf.Sin(t * 4.5f) * 0.06f + (1f - e) * 0.5f);
+            transform.localRotation = Quaternion.Euler(Mathf.Sin(t * 3.1f) * 8f, t * 40f, Mathf.Cos(t * 2.7f) * 8f);
+            transform.localScale = Vector3.one * Mathf.Lerp(0.3f, 1f, e);
+        }
+    }
+
+    /// <summary>The armed target of a one-tap tool: hovers over its tile and pulses until confirmed.</summary>
+    /// <summary>Guide line of short dashes at the four corners of a cell; clipped to a (moving) top.</summary>
+    public class DashLine : MonoBehaviour
+    {
+        const float Dash = 0.08f, Gap = 0.07f, Corner = 0.44f;
+        float fromY, toY, offset;
+        Transform follow; bool hasFollow;
+        readonly List<Transform> dashes = new List<Transform>();
+        readonly List<Renderer> rends = new List<Renderer>();
+        readonly Transform[] diamonds = new Transform[4];
+        int perCorner;
+
+        public void Build(Material mat, float from, float to, Transform follow, float followOffset, BoardView view)
+        {
+            fromY = from; toY = to; this.follow = follow; hasFollow = follow; offset = followOffset;
+            perCorner = Mathf.Max(1, Mathf.CeilToInt((Mathf.Max(to, from) + 0.6f - from) / (Dash + Gap)));
+            for (int i = 0; i < 4; i++)
+            {
+                for (int j = 0; j < perCorner; j++)
+                {
+                    var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(c.GetComponent<Collider>());
+                    c.transform.SetParent(transform, false);
+                    var r = c.GetComponent<Renderer>();
+                    r.sharedMaterial = mat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                    dashes.Add(c.transform); rends.Add(r);
+                }
+                var d = view.MakeDiamond(transform, mat);
+                diamonds[i] = d;
+            }
+            Refresh();
+        }
+
+        void LateUpdate() { Refresh(); }
+
+        void Refresh()
+        {
+            float top = toY, spread = 1f;
+            if (hasFollow)
+            {
+                if (follow)
+                {
+                    top = transform.InverseTransformPoint(follow.position).y + offset;
+                    spread = Mathf.Clamp01(follow.lossyScale.x / Mathf.Max(0.0001f, transform.lossyScale.x));
+                }
+                else top = fromY;
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                var off = new Vector3((i & 1) == 0 ? -Corner : Corner, 0f, (i & 2) == 0 ? -Corner : Corner) * spread;
+                for (int j = 0; j < perCorner; j++)
+                {
+                    int k = i * perCorner + j;
+                    float y = fromY + j * (Dash + Gap);
+                    float len = Mathf.Min(Dash, top - y);
+                    bool on = len > 0.006f;
+                    if (rends[k].enabled != on) rends[k].enabled = on;
+                    if (!on) continue;
+                    dashes[k].localPosition = off + new Vector3(0f, y + len * 0.5f, 0f);
+                    dashes[k].localScale = new Vector3(0.03f, len, 0.03f);
+                }
+                if (diamonds[i])
+                {
+                    diamonds[i].localPosition = off + new Vector3(0f, fromY + 0.01f, 0f);
+                    diamonds[i].gameObject.SetActive(top > fromY + 0.02f);
+                }
+            }
+        }
+    }
+
+    public class ArmedBob : MonoBehaviour
+    {
+        public float baseY;
+        float t0;
+        void OnEnable() { t0 = Time.time; }
+        void Update()
+        {
+            float t = Time.time - t0;
+            float appear = Mathf.Clamp01(t / 0.3f);
+            // springs up out of the tile (overshoots a touch), then settles into a slow bob
+            float c1 = 1.5f, c3 = c1 + 1f, a1 = appear - 1f;
+            float e = 1f + c3 * a1 * a1 * a1 + c1 * a1 * a1;
+            float bobIn = Mathf.Clamp01((t - 0.2f) / 0.3f);
+            transform.localPosition = Vector3.up * (Mathf.LerpUnclamped(0.2f, baseY, e) + Mathf.Sin((t - 0.2f) * 4f) * 0.05f * bobIn);
+            float s = Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(e)) * (1f + Mathf.Sin(t * 6f) * 0.03f * bobIn);
+            transform.localScale = new Vector3(s, 1f, s);
+        }
+    }
+
     /// <summary>
     /// "Lift and place" presentation, like the original game: a picked tile rises into the air with a
     /// shadow and a dashed guide line, valid targets show dark marker tiles with the tool icon,
@@ -15,7 +135,14 @@ namespace RoadPuzzle
     public partial class BoardView
     {
         public UiSkin icons;
-        public const float LiftHeight = 2.1f;
+        // high enough to read as "picked up", low enough that in the tilted view it still sits over its own cell
+        // instead of covering the row behind it (2.1 did on a phone)
+        public const float LiftHeight = 1.9f;     // a picked tile floats high above the board, like the original
+        public const float ArmedHeight = 1.5f;   // where a one-tap tool's target (bomb, rotate, raise, lower) hovers
+        GameObject armedGo, slamGo;
+
+        /// <summary>The armed marker is about to be used: keep it (ShowArmed(null) won't remove it) so the tool's animation can slam it down.</summary>
+        public void KeepArmedForSlam() { if (slamGo) Destroy(slamGo); slamGo = armedGo; armedGo = null; }
 
         class LiftFx { public GameObject shadow, line; public float height; public bool settled; }
         readonly Dictionary<Vector2Int, LiftFx> lifted = new Dictionary<Vector2Int, LiftFx>();
@@ -28,6 +155,8 @@ namespace RoadPuzzle
         Texture2D roundTex, frameTex;
         Color accent = Color.white;
 
+        Material dashDarkMat, bombPlateMat;
+
         void EnsureFxMats()
         {
             if (shadowMat) return;
@@ -38,6 +167,9 @@ namespace RoadPuzzle
             shadowMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = roundTex, color = new Color(0f, 0f, 0f, 0.3f) };
             dashMat = new Material(overlay);
             dashMat.SetFloat("_HiddenAlpha", 0f);   // guide lines stop at the floating tile instead of showing through it
+            dashDarkMat = new Material(overlay) { color = new Color(0.12f, 0.12f, 0.18f, 0.9f) };
+            dashDarkMat.SetFloat("_HiddenAlpha", 0f);
+            bombPlateMat = new Material(overlay) { mainTexture = roundTex, color = new Color(0.26f, 0.1f, 0.36f, 0.86f) };
             markerMat = new Material(overlay) { mainTexture = roundTex };
             fillMat = new Material(overlay) { mainTexture = roundTex };
             frameMat = new Material(overlay) { mainTexture = frameTex };
@@ -110,32 +242,25 @@ namespace RoadPuzzle
         /// Selection guide under a lifted tile, like the original: dashed lines dropping straight down from the
         /// floating tile's four corners, each ending in a small diamond on the ground.
         /// </summary>
-        GameObject DashedLine(Vector3 basePos, float fromY, float toY)
+        /// <summary>
+        /// Dashed guide line from the ground up to a floating tile / marker. With a 'follow' transform the top of the
+        /// line tracks it every frame (rising, bobbing, slamming down), so the dashes never poke out above it.
+        /// </summary>
+        GameObject DashedLine(Vector3 basePos, float fromY, float toY, Transform follow = null, float followOffset = 0f)
         {
             var root = new GameObject("DashLine");
             root.transform.SetParent(transform, false);
             root.transform.localPosition = basePos;
-            const float dash = 0.08f, gap = 0.07f, corner = 0.44f;
-            for (int i = 0; i < 4; i++)
-            {
-                var off = new Vector3((i & 1) == 0 ? -corner : corner, 0f, (i & 2) == 0 ? -corner : corner);
-                for (float y = fromY; y + dash <= toY; y += dash + gap)
-                {
-                    var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    Destroy(c.GetComponent<Collider>());
-                    c.transform.SetParent(root.transform, false);
-                    c.transform.localPosition = off + new Vector3(0f, y + dash * 0.5f, 0f);
-                    c.transform.localScale = new Vector3(0.03f, dash, 0.03f);
-                    var r = c.GetComponent<Renderer>();
-                    r.sharedMaterial = dashMat;
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    r.receiveShadows = false;
-                }
-                var diamond = FlatQuad("Diamond", root.transform, dashMat, 0.09f);
-                diamond.transform.localPosition = off + new Vector3(0f, fromY + 0.01f, 0f);
-                diamond.transform.localRotation = Quaternion.Euler(90f, 45f, 0f);
-            }
+            var dl = root.AddComponent<DashLine>();
+            dl.Build(dashMat, fromY, toY, follow, followOffset, this);
             return root;
+        }
+
+        internal Transform MakeDiamond(Transform parent, Material mat)
+        {
+            var d = FlatQuad("Diamond", parent, mat, 0.09f);
+            d.transform.localRotation = Quaternion.Euler(90f, 45f, 0f);
+            return d.transform;
         }
 
         public bool IsLifted(Vector2Int p) => lifted.ContainsKey(p);
@@ -152,7 +277,7 @@ namespace RoadPuzzle
             go.transform.SetParent(view.transform, false);
             var pal = palette;
             Color top = c.IsWater ? (theme ? theme.waterColor : new Color(0.55f, 0.8f, 0.95f)) : (((c.decorSeed & 1) == 0) ? pal.groundA : pal.groundB);
-            float y1 = TopY(c), y0 = y1 - SlabThickness;
+            float y0 = TopY(c) - SlabThickness, y1 = TopY(c) - RoadDip(c);   // a sunken road's slab tops out at the road floor
             go.GetComponent<MeshFilter>().sharedMesh = SlabMesh(y0, y1, 0.98f, top, pal.lip, pal.sideTop);
             var mr = go.GetComponent<MeshRenderer>();
             mr.sharedMaterial = terrainMat;
@@ -196,7 +321,7 @@ namespace RoadPuzzle
         }
 
         /// <summary>Raises a tile's surface (decor on a thin slab) into the air; its ground column stays put.</summary>
-        public IEnumerator Lift(Vector2Int p, float height = LiftHeight)
+        public IEnumerator Lift(Vector2Int p, float height = LiftHeight, Sprite plateIcon = null)
         {
             if (lifted.ContainsKey(p) || !board.InBounds(p)) yield break;
             EnsureFxMats();
@@ -213,7 +338,7 @@ namespace RoadPuzzle
             shadowRoot.transform.localPosition = CellPos(p) + Vector3.up * (ground + 0.01f);
             FlatQuad("Shadow", shadowRoot.transform, shadowMat, 0.95f);
             fx.shadow = shadowRoot;
-            fx.line = DashedLine(CellPos(p), ground + 0.01f, height + TopY(c) - SlabThickness - 0.02f);
+            fx.line = DashedLine(CellPos(p), ground + 0.01f, height + TopY(c) - SlabThickness - 0.02f, v.transform, TopY(c) - SlabThickness - 0.03f);
             lifted[p] = fx;
 
             var start = v.transform.localPosition;
@@ -232,6 +357,9 @@ namespace RoadPuzzle
         public void ReleaseLift(Vector2Int p)
         {
             if (!lifted.TryGetValue(p, out var fx)) return;
+            var pv = board.InBounds(p) ? views[p.x, p.y] : null;
+            var plateT = pv ? pv.transform.Find("ToolPlate") : null;
+            if (plateT) Destroy(plateT.gameObject);
             if (fx.shadow) Destroy(fx.shadow);
             if (fx.line) Destroy(fx.line);
             lifted.Remove(p);
@@ -247,15 +375,15 @@ namespace RoadPuzzle
             float k = 0f;
             while (k < 1f && v)
             {
-                k += Time.deltaTime / 0.2f;
+                k += Time.deltaTime / 0.22f;
                 float e = Mathf.Clamp01(k);
-                v.transform.localPosition = CellPos(p) + Vector3.up * Mathf.Lerp(from, 0f, e * e);
+                v.transform.localPosition = CellPos(p) + Vector3.up * Mathf.Lerp(from, 0f, e * e * e);
                 yield return null;
             }
             ReleaseLift(p);
             DestroySlab(v);
             SetSocket(p, false);
-            SpawnPoof(CellPos(p) + Vector3.up * (TopY(board[p]) + 0.05f), new Color(1f, 1f, 1f), 0.9f);
+            if (v) StartCoroutine(LandSquash(v.transform));
             LandDust(p);
             MergeBack(p);
         }
@@ -300,10 +428,88 @@ namespace RoadPuzzle
         }
 
         /// <summary>Dust ring spreading over the neighbours when a tile lands.</summary>
+        /// <summary>
+        /// The confirm hit shared by the one-tap tools: the hovering marker winds up a little and slams straight
+        /// down onto the tile — tool-coloured shockwave, dust, a squash of the tile and a small jolt of the island.
+        /// </summary>
+        IEnumerator SlamMarker(Vector2Int p, Sprite icon, Color col)
+        {
+            EnsureFxMats();
+            var go = slamGo; slamGo = null;
+            if (!go)
+            {
+                // used by a swipe (no armed marker yet): the marker appears above the tile and comes straight down
+                go = TargetTile("Slam", p, icon, float.NaN, markerMat, frameMat, 0.56f);
+                go.transform.GetChild(0).localPosition = Vector3.up * ArmedHeight;
+            }
+            foreach (var bob in go.GetComponentsInChildren<ArmedBob>()) bob.enabled = false;
+            var fl = go.transform.GetChild(0);
+            float y0 = fl.localPosition.y;
+            var s0 = fl.localScale;
+            // wind-up: eases up a little and stretches thin, like drawing back a hammer
+            for (float k = 0f; k < 1f;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.11f);
+                float e = 1f - (1f - k) * (1f - k);
+                fl.localPosition = Vector3.up * (y0 + 0.16f * e);
+                fl.localScale = s0 * (1f - 0.08f * e);
+                yield return null;
+            }
+            // slam: accelerates straight down
+            for (float k = 0f; k < 1f;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.08f);
+                fl.localPosition = Vector3.up * Mathf.Lerp(y0 + 0.16f, 0.01f, k * k * k);
+                fl.localScale = s0 * Mathf.Lerp(0.92f, 1.05f, k);
+                yield return null;
+            }
+            float surf = SurfaceY(p);
+            SpawnRing(CellPos(p) + Vector3.up * (surf + 0.02f), new Color(col.r, col.g, col.b, 0.9f), 2.4f, 0.32f);
+            DustBurst(CellPos(p) + Vector3.up * (surf + 0.04f), new Color(1f, 1f, 1f), 16, 0.45f);
+            EmitFx(CellPos(p) + Vector3.up * (surf + 0.08f), Vector3.zero, Color.Lerp(col, Color.white, 0.55f), 6, 0.14f, 0.9f, 0.35f, 1.1f, 0.25f);
+            StartCoroutine(ShakeIsland(0.18f, 0.045f));
+            var v = views[p.x, p.y];
+            if (v) StartCoroutine(LandSquash(v.transform));
+            // the marker splats flat and is gone
+            for (float k = 0f; k < 1f && go;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.14f);
+                float e = 1f - (1f - k) * (1f - k);
+                fl.localScale = new Vector3(s0.x * (1.05f + 0.4f * e), s0.y, s0.z * (1.05f + 0.4f * e)) * (1f - e);
+                yield return null;
+            }
+            if (go) Destroy(go);
+        }
+
+        /// <summary>A quick squash-and-stretch as a dropped tile hits the ground.</summary>
+        IEnumerator LandSquash(Transform t)
+        {
+            for (float k = 0f; k < 1f && t;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.22f);
+                float a = Mathf.Sin(k * Mathf.PI * 2f) * (1f - k) * 0.12f;
+                t.localScale = new Vector3(1f + a, 1f - a * 1.4f, 1f + a);
+                yield return null;
+            }
+            if (t) t.localScale = Vector3.one;
+        }
+
         void LandDust(Vector2Int p)
         {
             if (!board.InBounds(p)) return;
             SpawnRing(CellPos(p) + Vector3.up * (TopY(board[p]) + 0.04f), new Color(1f, 1f, 1f, 0.75f), 2.2f, 0.45f);
+            DustBurst(CellPos(p) + Vector3.up * (TopY(board[p]) + 0.05f), new Color(1f, 0.98f, 0.94f), 14, 0.5f);
+        }
+
+        /// <summary>Soft dust puffs pushed out radially from the edges of a cell.</summary>
+        public void DustBurst(Vector3 center, Color color, int count, float radius)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = (i + Random.value * 0.6f) / count * Mathf.PI * 2f;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                EmitFx(center + dir * radius, dir, color, 1, 0.26f, 0.9f, 0.5f, 0.25f, 0.04f);
+            }
         }
 
         public IEnumerator DropAll()
@@ -315,6 +521,7 @@ namespace RoadPuzzle
 
         void LateUpdate()
         {
+            UpdateRoutes();
             float t = Time.time;
             foreach (var kv in lifted)
             {
@@ -364,9 +571,7 @@ namespace RoadPuzzle
             var pal = palette;
             float top = Mathf.Max(1, c.height) * HeightUnit;
             float bottom = TerrainBuilder.Bottom;
-            const int n = 3;
-            const float cell = 1f / n;
-            float topThick = 0.12f;
+            float topThick = 0.16f;
             float bodyH = top - bottom - topThick;
             var layers = new List<(float y0, float y1, Color col)>
             {
@@ -375,8 +580,13 @@ namespace RoadPuzzle
                 (bottom, bottom + bodyH * 0.5f, pal.sideBottom),
             };
             var rnd = new System.Random(c.decorSeed + 99);
+            var cols = new List<Collider>();
+            bool topLayer = true;
             foreach (var layer in layers)
             {
+                int n = topLayer ? 2 : 3;
+                float cell = 1f / n;
+                topLayer = false;
                 for (int ix = 0; ix < n; ix++)
                     for (int iz = 0; iz < n; iz++)
                     {
@@ -394,11 +604,19 @@ namespace RoadPuzzle
                         rb.mass = 0.2f;
                         var outward = new Vector3(local.x, 0f, local.z).normalized;
                         if (outward == Vector3.zero) outward = Random.insideUnitSphere.normalized;
-                        rb.linearVelocity = outward * (1.5f + (float)rnd.NextDouble() * 2.5f) + Vector3.up * (2.5f + (float)rnd.NextDouble() * 3f);
-                        rb.angularVelocity = Random.insideUnitSphere * 14f;
-                        StartCoroutine(ShrinkAway(go.transform, 0.9f + (float)rnd.NextDouble() * 0.6f));
+                        // blown up and out of the hole (the deeper the block, the harder it is thrown up), so the pieces
+                        // land around the crater instead of piling up in it
+                        float depth01 = Mathf.Clamp01((top - local.y) / Mathf.Max(0.01f, top - bottom));
+                        rb.linearVelocity = outward * (2.6f + (float)rnd.NextDouble() * 2.2f) + Vector3.up * (4.2f + depth01 * 2.5f + (float)rnd.NextDouble() * 1.8f);
+                        rb.angularVelocity = Random.insideUnitSphere * 16f;
+                        cols.Add(go.GetComponent<Collider>());
+                        StartCoroutine(ShrinkAway(go.transform, 0.45f + (float)rnd.NextDouble() * 0.4f));
                     }
             }
+            // the pieces bounce off the island but not off each other (no jam in the crater)
+            for (int i = 0; i < cols.Count; i++)
+                for (int j = i + 1; j < cols.Count; j++)
+                    Physics.IgnoreCollision(cols[i], cols[j]);
         }
 
         IEnumerator ShrinkAway(Transform t, float delay)
@@ -555,6 +773,33 @@ namespace RoadPuzzle
             markers.Clear();
         }
 
+        /// <summary>
+        /// Mobile stand-in for the original's mouse-hover preview: the first tap "arms" a one-tap tool on a tile
+        /// (its icon hovers over the tile on a dashed line), the second tap on the same tile confirms.
+        /// </summary>
+        public void ShowArmed(Vector2Int? p, Sprite icon, bool bomb = false)
+        {
+            if (armedGo) Destroy(armedGo);
+            armedGo = null;
+            if (!p.HasValue || !board.InBounds(p.Value)) return;
+            EnsureFxMats();
+            if (bomb)
+            {
+                // Destroy (like the original): a dark purple plate with the bomb icon hovers high over the tile
+                armedGo = TargetTile("Armed", p.Value, icon, float.NaN, bombPlateMat, frameMat, 0.6f);
+                armedGo.transform.GetChild(0).gameObject.AddComponent<ArmedBob>().baseY = ArmedHeight;
+                var y0b = SurfaceY(p.Value);
+                var lineB = DashedLine(CellPos(p.Value), y0b, y0b + ArmedHeight - 0.02f, armedGo.transform.GetChild(0), -0.03f);
+                if (lineB) lineB.transform.SetParent(armedGo.transform, true);
+                return;
+            }
+            armedGo = TargetTile("Armed", p.Value, icon, float.NaN, markerMat, frameMat, 0.56f);
+            armedGo.transform.GetChild(0).gameObject.AddComponent<ArmedBob>().baseY = ArmedHeight;
+            var y0 = SurfaceY(p.Value);
+            var line = DashedLine(CellPos(p.Value), y0, y0 + ArmedHeight - 0.02f, armedGo.transform.GetChild(0), -0.03f);
+            if (line) line.transform.SetParent(armedGo.transform, true);
+        }
+
         /// <summary>Touch-down preview (the original shows this on mouse hover): tool tile on a valid cell, red frame otherwise.</summary>
         public void ShowHover(Vector2Int? p, Sprite icon, bool valid, float yaw = float.NaN)
         {
@@ -570,14 +815,16 @@ namespace RoadPuzzle
         // ------------------------------------------------------------ tool animations (lift → act → drop)
         public IEnumerator AnimateRotateLift(Vector2Int p)
         {
-            yield return Lift(p, 0.9f);
+            yield return SlamMarker(p, icons ? icons.iconRotate : null, ToolInfo.Color(ToolType.Rotate));
+            yield return Lift(p, 1.2f, icons ? icons.iconRotate : null);
             var v = views[p.x, p.y];
             if (lifted.TryGetValue(p, out var fx)) fx.settled = false;
             float k = 0f;
             while (k < 1f && v)
             {
-                k += Time.deltaTime / 0.3f;
-                v.transform.localRotation = Quaternion.Euler(0f, 90f * EaseOutBack(Mathf.Clamp01(k)), 0f);
+                k += Time.deltaTime / 0.34f;
+                float kk = Mathf.Clamp01(k);
+                v.transform.localRotation = Quaternion.Euler(0f, 90f * EaseOutBack(kk * kk * (3f - 2f * kk)), 0f);
                 yield return null;
             }
             yield return new WaitForSeconds(0.05f);
@@ -585,10 +832,39 @@ namespace RoadPuzzle
             RebuildCell(p, false);
         }
 
+        /// <summary>A small cartoon bomb: round dark body with a shine, a cap, a fuse and a flickering spark.</summary>
+        GameObject CreateBomb(Transform parent)
+        {
+            var root = new GameObject("Bomb");
+            root.transform.SetParent(parent, false);
+            System.Func<PrimitiveType, string, Color, Vector3, Vector3, Vector3, GameObject> Part = (type, name, col, pos, scale, euler) =>
+            {
+                var go = GameObject.CreatePrimitive(type);
+                Destroy(go.GetComponent<Collider>());
+                go.name = name;
+                go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = pos;
+                go.transform.localScale = scale;
+                go.transform.localEulerAngles = euler;
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = ShardMat(col);
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                return go;
+            };
+            Part(PrimitiveType.Sphere, "Body", new Color(0.17f, 0.18f, 0.24f), Vector3.zero, Vector3.one * 0.46f, Vector3.zero);
+            Part(PrimitiveType.Sphere, "Shine", new Color(0.55f, 0.58f, 0.7f), new Vector3(-0.09f, 0.11f, -0.12f), new Vector3(0.09f, 0.06f, 0.09f), new Vector3(30f, 0f, 20f));
+            Part(PrimitiveType.Cylinder, "Cap", new Color(0.42f, 0.44f, 0.52f), new Vector3(0.09f, 0.2f, 0f), new Vector3(0.13f, 0.045f, 0.13f), new Vector3(0f, 0f, -28f));
+            Part(PrimitiveType.Cylinder, "Fuse", new Color(0.86f, 0.74f, 0.52f), new Vector3(0.15f, 0.29f, 0f), new Vector3(0.035f, 0.07f, 0.035f), new Vector3(0f, 0f, -38f));
+            var spark = Part(PrimitiveType.Cube, "Spark", new Color(1f, 0.85f, 0.25f), new Vector3(0.2f, 0.36f, 0f), Vector3.one * 0.09f, Vector3.zero);
+            spark.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            spark.AddComponent<FuseSpark>();
+            return root;
+        }
+
         /// <summary>
-        /// Destroy, after the original: a bomb target drops onto the tile, then the tile's surface blows apart —
-        /// its own road / trees / rocks are flung out and tumble away with chunks of turf — and the emptied
-        /// ground sinks into the water gap it leaves behind.
+        /// Destroy, after the original's bomb: the bomb drops onto the tile, swells as the fuse burns down and
+        /// blows the block apart — the whole ground column breaks into small blocks that fly out, bounce on the
+        /// island and shrink away, the tile's own trees / road pieces are flung off, and water fills the hole.
         /// </summary>
         public IEnumerator AnimateDestroyLift(Vector2Int p)
         {
@@ -598,42 +874,43 @@ namespace RoadPuzzle
             float top = TopY(oldCell);
             var center = CellPos(p) + Vector3.up * top;
 
-            // 1. the bomb target falls from above onto the tile (its own red, whatever tool is active now)
-            var red = ToolInfo.Color(ToolType.Destroy);
-            var bombMat = new Material(markerMat) { color = new Color(red.r, red.g, red.b, 0.85f) };
-            var bomb = TargetTile("Bomb", p, icons ? icons.iconDestroy : null, float.NaN, bombMat, frameMat);
-            bomb.transform.localPosition = center + Vector3.up * 0.03f;
-            var bombFloat = bomb.transform.GetChild(0);
-            SfxPlayer.Play(Sfx.TileSelect);
-            for (float k = 0f; k < 1f;)
+            // 1. the bomb plate slams straight down onto the tile (made fresh when the tool was used by a swipe)
+            if (!slamGo)
             {
-                k = Mathf.Min(1f, k + Time.deltaTime / 0.24f);
-                bombFloat.localPosition = Vector3.up * Mathf.Lerp(1.6f, 0.02f, k * k);
-                yield return null;
+                slamGo = TargetTile("Slam", p, icons ? icons.iconDestroy : null, float.NaN, bombPlateMat, frameMat, 0.6f);
+                slamGo.transform.GetChild(0).localPosition = Vector3.up * ArmedHeight;
             }
-            Destroy(bomb);
-            Destroy(bombMat);
+            yield return SlamMarker(p, icons ? icons.iconDestroy : null, ToolInfo.Color(ToolType.Destroy));
 
-            // 2. impact: flash, fireball, shockwave, the island jolts
+            // 3. boom: flash, fireball, shockwave, the island jolts
             SfxPlayer.Play(Sfx.Destroy);
-            SpawnPoof(center + Vector3.up * 0.25f, new Color(1f, 1f, 0.85f), 1.9f);
-            SpawnPoof(center + Vector3.up * 0.25f, new Color(1f, 0.6f, 0.2f), 1.3f);
-            SpawnPoof(center + Vector3.up * 0.15f, new Color(1f, 0.9f, 0.35f), 0.8f);
-            SpawnRing(center + Vector3.up * 0.04f, new Color(1f, 0.8f, 0.45f, 0.9f), 3.2f, 0.4f);
-            StartCoroutine(ShakeIsland(0.25f, 0.08f));
+            SpawnPoof(center + Vector3.up * 0.3f, new Color(1f, 1f, 0.85f), 2.1f);
+            SpawnPoof(center + Vector3.up * 0.3f, new Color(1f, 0.6f, 0.2f), 1.5f);
+            SpawnPoof(center + Vector3.up * 0.2f, new Color(1f, 0.9f, 0.35f), 0.9f);
+            SpawnRing(center + Vector3.up * 0.04f, new Color(1f, 0.8f, 0.45f, 0.9f), 3.4f, 0.4f);
+            StartCoroutine(ShakeIsland(0.28f, 0.09f));
 
-            // 3. the surface bursts: decor flies off, turf chunks scatter
+            // 4. the block breaks: its decor is flung off and the ground column bursts into small blocks
             if (v)
             {
                 BurstDecor(v.transform, center);
                 v.SetActive(false);
             }
-            SpawnTurfChunks(center, oldCell);
-            SpawnPoof(center + Vector3.up * 0.1f, new Color(0.75f, 0.72f, 0.68f), 1.7f);   // dust
+            if (oldCell.height > 0)
+            {
+                shown[p] = board[p];          // the hole shows water right away
+                detached.Remove(p);
+                RebuildTerrain();
+                SpawnShards(CellPos(p), oldCell);
+            }
+            SpawnPoof(center + Vector3.up * 0.1f, new Color(0.75f, 0.72f, 0.68f), 1.8f);   // dust
+            EmitFx(center + Vector3.up * 0.25f, Vector3.zero, new Color(0.82f, 0.8f, 0.78f), 18, 0.42f, 1.6f, 0.8f, 1.2f, 0.35f);
+            DustBurst(center + Vector3.up * 0.05f, new Color(0.9f, 0.88f, 0.84f), 18, 0.55f);
+            yield return new WaitForSeconds(0.22f);
 
-            // 4. the bare ground column sinks away; the water closes over it with a ripple
-            if (oldCell.height > 0) yield return AnimateColumn(p, top, 0, 0.32f, false);
+            // 5. the water settles over the gap
             SpawnRing(CellPos(p) + Vector3.up * (TerrainBuilder.WaterLevel + 0.02f), new Color(0.85f, 0.95f, 1f, 0.8f), 1.7f, 0.5f);
+            yield return new WaitForSeconds(0.15f);
             RebuildCell(p, false);
         }
 
@@ -685,8 +962,9 @@ namespace RoadPuzzle
             for (float k = 0f; k < 1f;)
             {
                 k = Mathf.Min(1f, k + Time.deltaTime / duration);
-                var j = Random.insideUnitSphere * amount * (1f - k);
-                transform.localPosition = home + new Vector3(j.x, j.y * 0.4f, j.z);
+                float damp = (1f - k) * (1f - k) * amount;
+                float w = k * duration * 60f;
+                transform.localPosition = home + new Vector3(Mathf.Sin(w * 2.1f) * damp, -Mathf.Abs(Mathf.Sin(w * 1.7f)) * damp * 0.6f, Mathf.Cos(w * 2.5f) * damp * 0.8f);
                 yield return null;
             }
             transform.localPosition = home;
@@ -699,14 +977,16 @@ namespace RoadPuzzle
         public IEnumerator AnimateHeightLift(Vector2Int p)
         {
             float oldTop = TopY(shown[p]);
+            bool up = TopY(board[p]) > oldTop;
+            var tool = up ? ToolType.Raise : ToolType.Lower;
+            yield return SlamMarker(p, icons ? (up ? icons.iconRaise : icons.iconLower) : null, ToolInfo.Color(tool));
             if (views[p.x, p.y]) Destroy(views[p.x, p.y]);
             shown[p] = board[p];
             views[p.x, p.y] = CreateCell(p);
             float newTop = TopY(board[p]);
-            bool up = newTop > oldTop;
             SpawnRing(CellPos(p) + Vector3.up * (Mathf.Min(oldTop, newTop) + 0.03f), new Color(1f, 1f, 1f, 0.6f), 1.8f, 0.35f);
-            yield return AnimateColumn(p, oldTop, board[p].height, up ? 0.42f : 0.34f, up, views[p.x, p.y]);
-            SpawnPoof(CellPos(p) + Vector3.up * (newTop + 0.05f), new Color(0.9f, 0.85f, 0.75f), 0.7f);
+            // lower: hammered straight down (quick, overshoots and bounces back); raise: springs up
+            yield return AnimateColumn(p, oldTop, board[p].height, up ? 0.32f : 0.2f, true, views[p.x, p.y]);
             LandDust(p);
         }
 
@@ -757,9 +1037,9 @@ namespace RoadPuzzle
                 if (vb) vb.transform.localPosition = CellPos(a) + Vector3.up * y;
                 yield return null;
             }
-            SpawnPoof(CellPos(a) + Vector3.up * 0.6f, Color.white, 0.9f);
-            SpawnPoof(CellPos(b) + Vector3.up * 0.6f, Color.white, 0.9f);
             LandDust(a); LandDust(b);
+            if (va) StartCoroutine(LandSquash(va.transform));
+            if (vb) StartCoroutine(LandSquash(vb.transform));
             RebuildAll();
         }
 
@@ -771,8 +1051,8 @@ namespace RoadPuzzle
             var ghost = Instantiate(vs, transform);
             ghost.name = "CopyGhost";
             foreach (var c in ghost.GetComponentsInChildren<Collider>()) Destroy(c);
-            var line = DashedLine(CellPos(dst), TopY(board[dst]) + 0.01f, LiftHeight + TerrainBuilder.Bottom - 0.02f);
-            SpawnPoof(vs.transform.localPosition + Vector3.up * 0.3f, new Color(0.3f, 1f, 0.9f), 0.9f);
+            var line = DashedLine(CellPos(dst), TopY(board[dst]) + 0.01f, LiftHeight + TerrainBuilder.Bottom - 0.02f, ghost.transform, TerrainBuilder.Bottom - 0.03f);
+            EmitFx(vs.transform.localPosition + Vector3.up * 0.3f, Vector3.zero, new Color(0.55f, 1f, 0.92f), 10, 0.2f, 1.1f, 0.45f, 0.6f, 0.3f);
             // the target's surface goes, its column takes the copied height while the copy flies over
             var dstView = views[dst.x, dst.y];
             if (dstView) dstView.SetActive(false);
@@ -788,7 +1068,7 @@ namespace RoadPuzzle
                 yield return null;
             }
             Destroy(line);
-            SpawnPoof(CellPos(dst) + Vector3.up * 0.6f, new Color(0.3f, 1f, 0.9f), 1.0f);
+            EmitFx(CellPos(dst) + Vector3.up * (TopY(board[dst]) + 0.15f), Vector3.zero, new Color(0.55f, 1f, 0.92f), 10, 0.2f, 1.1f, 0.45f, 0.8f, 0.3f);
             LandDust(dst);
             yield return new WaitForSeconds(0.05f);
             Destroy(ghost);

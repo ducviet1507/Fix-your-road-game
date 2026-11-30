@@ -38,6 +38,8 @@ namespace RoadPuzzle
         public Dir rampUp;
         public bool isStart, isGoal, locked;
         public int decorSeed;  // visual variety only, travels with the tile
+        public int vehicle;     // which vehicle a start / goal belongs to (0 = the first car)
+        public bool crossing;   // 4-way crossing: traffic goes straight over it, no turning (two roads cross)
 
         public bool IsWater => height <= 0;
         public bool HasRoad => !IsWater && (isRamp || roadMask != 0);
@@ -71,7 +73,7 @@ namespace RoadPuzzle
                 case ToolType.Push: return "Tap a tile, then tap an arrow (or swipe the tile)";
                 case ToolType.Swap: return "Tap the first tile to swap";
                 case ToolType.Copy: return "Tap the tile to copy";
-                default: return "Tap a tile to " + t.ToString().ToLower();
+                default: return "Tap a tile to aim, tap it again to " + (t == ToolType.Destroy ? "blow it up" : t == ToolType.Rotate ? "turn it" : t.ToString().ToLower() + " it");
             }
         }
 

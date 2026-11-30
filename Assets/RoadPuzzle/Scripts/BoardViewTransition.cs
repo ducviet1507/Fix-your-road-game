@@ -37,6 +37,24 @@ namespace RoadPuzzle
         readonly List<Piece> pieces = new List<Piece>();
         readonly List<Transform> rowSlabs = new List<Transform>();
         readonly HashSet<Vector2Int> restCells = new HashSet<Vector2Int>();
+        readonly Dictionary<Vector2Int, int> moving = new Dictionary<Vector2Int, int>();   // pieces of a cell not at rest
+
+        // Open ground (grass, forest, water, border) is split into Sub x Sub small blocks for the per-cell styles, so the
+        // wave is made of many small blocks like the original. Tiles carrying a road / ramp / flag / boulder stay whole
+        // so the road never breaks apart mid-flip.
+        const int Sub = 2;
+        readonly List<GameObject> subRoots = new List<GameObject>();
+        readonly List<Mesh> subMeshes = new List<Mesh>();
+        struct MovedDecor { public Transform t, parent; public Vector3 pos, scale; public Quaternion rot; }
+        readonly List<MovedDecor> movedDecor = new List<MovedDecor>();
+        const float RippleAccel = 0.35f;   // the wave front speeds up over this long instead of starting at full speed
+
+        bool CanSubdivide(Vector2Int p)
+        {
+            if (!shown.InBounds(p)) return true;   // forest border
+            var c = shown[p];
+            return !(c.HasRoad || c.isRamp || c.isStart || c.isGoal || c.locked);
+        }
         int restTotal;
         bool restDirty;
         GameObject islandShadow;
@@ -77,7 +95,8 @@ namespace RoadPuzzle
             foreach (var p in new List<Vector2Int>(detached)) MergeBack(p);   // drop any standalone ground blocks
             splitStyle = style;
             var rnd = new System.Random(levelSeed * 31 + (int)style);
-            var car = transform.Find("Car");
+            var cars = new List<Transform>();
+            foreach (Transform ch in transform) if (ch.name == "Car") cars.Add(ch);
 
             if (style == TransitionStyle.Rows)
             {
@@ -97,7 +116,7 @@ namespace RoadPuzzle
                     pc.t = slab.transform; pc.block = mr;
                     pieces.Add(pc);
                 }
-                if (car) car.SetParent(rowSlabs[Mathf.Clamp(Mathf.RoundToInt(car.localPosition.z) + BorderRing, 0, rowSlabs.Count - 1)], true);
+                foreach (var car in cars) car.SetParent(rowSlabs[Mathf.Clamp(Mathf.RoundToInt(car.localPosition.z) + BorderRing, 0, rowSlabs.Count - 1)], true);
             }
             else
             {
@@ -111,11 +130,7 @@ namespace RoadPuzzle
                     var v = ViewAt(p);
                     if (!v) continue;
                     int h = ShownHeight(p);
-                    var block = new GameObject("Piece", typeof(MeshFilter), typeof(MeshRenderer));
-                    block.transform.SetParent(v.transform, false);
-                    block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, -CellPos(p));
-                    var mr = block.GetComponent<MeshRenderer>();
-                    mr.sharedMaterials = new[] { terrainMat, waterMat };
+                    var cellMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, -CellPos(p));
                     float d01 = Vector3.Distance(CellPos(p), center) / maxDist;
                     float delay;
                     switch (style)
@@ -125,11 +140,69 @@ namespace RoadPuzzle
                         default: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.5f + (float)rnd.NextDouble() * 0.12f; break;   // rain falls in a loose diagonal sweep
                     }
                     var spin = new Vector3((float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f);
-                    var pc = new Piece { t = v.transform, block = mr, home = CellPos(p), delay = delay, spin = spin };
-                    pc.cells.Add(p);
-                    pieces.Add(pc);
+                    if (!CanSubdivide(p))
+                    {
+                        var block = new GameObject("Piece", typeof(MeshFilter), typeof(MeshRenderer));
+                        block.transform.SetParent(v.transform, false);
+                        block.GetComponent<MeshFilter>().sharedMesh = cellMesh;
+                        var mr = block.GetComponent<MeshRenderer>();
+                        mr.sharedMaterials = new[] { terrainMat, waterMat };
+                        var pc = new Piece { t = v.transform, block = mr, home = CellPos(p), delay = delay, spin = spin };
+                        pc.cells.Add(p);
+                        pieces.Add(pc);
+                        continue;
+                    }
+
+                    // small blocks: each has its own (slightly earlier/later) timing along the sweep
+                    subMeshes.Add(cellMesh);
+                    float stepPerCell = (style == TransitionStyle.Wave ? 0.55f : 0.5f) / diagMax;
+                    var outward = CellPos(p) - center; outward.y = 0f;
+                    outward = outward.sqrMagnitude > 0.0001f ? outward.normalized : Vector3.right;
+                    var quads = new Transform[Sub * Sub];
+                    for (int i = 0; i < Sub; i++)
+                        for (int j = 0; j < Sub; j++)
+                        {
+                            var off = new Vector3((i + 0.5f) / Sub - 0.5f, 0f, (j + 0.5f) / Sub - 0.5f);
+                            var root = new GameObject("Sub").transform;
+                            root.SetParent(transform, false);
+                            root.localPosition = CellPos(p) + off;
+                            var g = new GameObject("Ground", typeof(MeshFilter), typeof(MeshRenderer));
+                            g.transform.SetParent(root, false);
+                            g.transform.localScale = new Vector3(1f / Sub, 1f, 1f / Sub);
+                            g.GetComponent<MeshFilter>().sharedMesh = cellMesh;
+                            var gmr = g.GetComponent<MeshRenderer>();
+                            gmr.sharedMaterials = new[] { terrainMat, waterMat };
+                            subRoots.Add(root.gameObject);
+                            quads[i * Sub + j] = root;
+                            float lag;
+                            switch (style)
+                            {
+                                case TransitionStyle.Vortex: lag = -Vector3.Dot(off, outward) * 0.4f / Mathf.Max(1f, maxDist) + (float)rnd.NextDouble() * 0.03f; break;
+                                case TransitionStyle.Wave: lag = (off.x + off.z) * stepPerCell + (float)rnd.NextDouble() * 0.015f; break;
+                                default: lag = (off.x + off.z) * stepPerCell + (float)rnd.NextDouble() * 0.06f; break;
+                            }
+                            var sspin = new Vector3((float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f);
+                            var sp = new Piece { t = root, block = gmr, home = root.localPosition, delay = Mathf.Max(0f, delay + lag), spin = sspin };
+                            sp.cells.Add(p);
+                            pieces.Add(sp);
+                        }
+                    // trees / rocks / flowers ride on the small block they stand on; the grass blades stay with the cell
+                    var kids = new List<Transform>();
+                    foreach (Transform ch in v.transform) kids.Add(ch);
+                    foreach (var ch in kids)
+                    {
+                        if (ch.name == "Blades" || ch.name == "Car") continue;
+                        var lp = ch.localPosition;
+                        int qi = Mathf.Clamp(Mathf.FloorToInt((lp.x + 0.5f) * Sub), 0, Sub - 1);
+                        int qj = Mathf.Clamp(Mathf.FloorToInt((lp.z + 0.5f) * Sub), 0, Sub - 1);
+                        movedDecor.Add(new MovedDecor { t = ch, parent = v.transform, pos = lp, rot = ch.localRotation, scale = ch.localScale });
+                        ch.SetParent(quads[qi * Sub + qj], true);
+                    }
+                    var cpc = new Piece { t = v.transform, block = null, home = CellPos(p), delay = delay, spin = spin };
+                    cpc.cells.Add(p);
+                    pieces.Add(cpc);
                 }
-                if (car)
+                foreach (var car in cars)
                 {
                     var cp = new Vector2Int(Mathf.RoundToInt(car.localPosition.x), Mathf.RoundToInt(car.localPosition.z));
                     var cv = ViewAt(cp);
@@ -139,14 +212,19 @@ namespace RoadPuzzle
 
             // at rest = drawn by the island mesh; moving = drawn by its own block
             restCells.Clear();
-            restTotal = 0;
+            moving.Clear();
+            var allCells = new HashSet<Vector2Int>();
             foreach (var pc in pieces)
             {
-                restTotal += pc.cells.Count;
                 pc.atRest = startAtRest;
-                pc.block.enabled = !startAtRest;
-                if (startAtRest) foreach (var c in pc.cells) restCells.Add(c);
+                foreach (var c in pc.cells)
+                {
+                    allCells.Add(c);
+                    if (!startAtRest) { int m; moving.TryGetValue(c, out m); moving[c] = m + 1; }
+                }
             }
+            restTotal = allCells.Count;
+            if (startAtRest) foreach (var c in allCells) restCells.Add(c);
             RebuildRest();
         }
 
@@ -154,8 +232,14 @@ namespace RoadPuzzle
         {
             if (pc.atRest == rest) return;
             pc.atRest = rest;
-            if (pc.block) pc.block.enabled = !rest;
-            foreach (var c in pc.cells) { if (rest) restCells.Add(c); else restCells.Remove(c); }
+            // a cell is drawn by the island mesh only once ALL of its pieces are at rest
+            foreach (var c in pc.cells)
+            {
+                int m; moving.TryGetValue(c, out m);
+                if (rest) { m = Mathf.Max(0, m - 1); if (m == 0) restCells.Add(c); }
+                else { if (m == 0) restCells.Remove(c); m++; }
+                moving[c] = m;
+            }
             restDirty = true;
         }
 
@@ -165,6 +249,14 @@ namespace RoadPuzzle
             restDirty = false;
             BuildTerrain(q => restCells.Contains(q) ? ShownHeight(q) : -1, restCells, Vector3.zero, terrainMesh);
             terrainFilter.GetComponent<MeshRenderer>().enabled = true;
+            // a piece shows its own block while its cell is not part of the island mesh
+            foreach (var pc in pieces)
+            {
+                if (!pc.block) continue;
+                bool inMesh = true;
+                foreach (var c in pc.cells) if (!restCells.Contains(c)) { inMesh = false; break; }
+                if (pc.block.enabled == inMesh) pc.block.enabled = !inMesh;
+            }
             if (islandShadow)
             {
                 islandShadow.SetActive(true);
@@ -176,8 +268,15 @@ namespace RoadPuzzle
         void Join()
         {
             if (pieces.Count == 0 && rowSlabs.Count == 0) return;
-            var car = FindCar();
-            if (car) car.SetParent(transform, true);
+            foreach (var car in FindCars()) car.SetParent(transform, true);
+            foreach (var md in movedDecor)
+                if (md.t && md.parent) { md.t.SetParent(md.parent, false); md.t.localPosition = md.pos; md.t.localRotation = md.rot; md.t.localScale = md.scale; }
+            movedDecor.Clear();
+            foreach (var go in subRoots) if (go) Destroy(go);
+            subRoots.Clear();
+            foreach (var m in subMeshes) if (m) Destroy(m);
+            subMeshes.Clear();
+            moving.Clear();
             foreach (var p in DrawnCells())
             {
                 var v = ViewAt(p);
@@ -205,6 +304,14 @@ namespace RoadPuzzle
         {
             foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == "Car") return t;
             return null;
+        }
+
+        /// <summary>Every vehicle on the island (levels can have several).</summary>
+        List<Transform> FindCars()
+        {
+            var list = new List<Transform>();
+            foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == "Car") list.Add(t);
+            return list;
         }
 
         // ------------------------------------------------------------ poses (k = 0 at home, 1 fully away)
@@ -305,7 +412,7 @@ namespace RoadPuzzle
                     if (pc.t.gameObject.activeSelf == hidden) pc.t.gameObject.SetActive(!hidden);
                     if (hidden) continue;
                     Pose(pc, rest ? 0f : K(t01, leaving), leaving);
-                    if (!leaving && splitStyle == TransitionStyle.Rain && !pc.landed && t01 >= 0.8f)
+                    if (!leaving && splitStyle == TransitionStyle.Rain && !pc.landed && t01 >= 0.8f && pc.t.name != "Sub")
                     {
                         pc.landed = true;
                         var cell = pc.cells[0];
@@ -331,6 +438,13 @@ namespace RoadPuzzle
                 lo = Mathf.Min(lo, w.x + w.z); hi = Mathf.Max(hi, w.x + w.z);
             }
             return new Vector2(lo, hi);
+        }
+
+        /// <summary>Wave front position: accelerates smoothly for RippleAccel seconds, then moves at full speed.</summary>
+        float RippleFront(float time)
+        {
+            float d = time < RippleAccel ? time * time / (2f * RippleAccel) : time - RippleAccel * 0.5f;
+            return rippleStart + rippleSpeed * d;
         }
 
         void PoseRipple(Piece pc, float u, bool leaving)
@@ -364,10 +478,10 @@ namespace RoadPuzzle
             if (float.IsNaN(rippleStart)) rippleStart = range.x - 0.5f;
             foreach (var pc in pieces) { var w = transform.TransformPoint(pc.home); pc.s = w.x + w.z; }
             float end = leaving ? range.y + RippleWidth : range.y + RippleSettle * RippleWidth;
-            for (float time = 0f; rippleStart + rippleSpeed * time < end;)
+            for (float time = 0f; RippleFront(time) < end;)
             {
                 time += Mathf.Min(Time.deltaTime, MaxStep);
-                float front = rippleStart + rippleSpeed * time;
+                float front = RippleFront(time);
                 foreach (var pc in pieces)
                 {
                     if (!pc.t) continue;
@@ -406,6 +520,7 @@ namespace RoadPuzzle
             if (waterMat) Destroy(waterMat);
             if (islandShadowMat) Destroy(islandShadowMat);
             foreach (var m in recolor.Values) if (m) Destroy(m);
+            foreach (var m in subMeshes) if (m) Destroy(m);
         }
 
         /// <summary>Puts a freshly built island's pieces in their "away" pose so the first rendered frame is already empty.</summary>

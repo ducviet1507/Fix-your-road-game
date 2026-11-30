@@ -18,10 +18,16 @@ namespace RoadPuzzle
         public GameObject roadT;
         public GameObject roadCross;
         public GameObject roadRamp;
+    [Tooltip("Optional material for the asphalt road pieces (the Kenney colormap without the painted centre line).")]
+    public Material roadMaterial;
 
         [Header("Decor")]
         public GameObject[] trees;
         public GameObject[] smallDecor;
+
+        [Header("Dirt trail pieces (Kenney Nature Kit ground_path*)")]
+        public GameObject pathStraight, pathBend, pathEnd, pathT, pathCross;
+        public float pathYaw = 0f;
         public GameObject[] waterDecor;
         public GameObject[] lockedDecor;   // shown on locked tiles (boulders)
         public GameObject goalFlag;

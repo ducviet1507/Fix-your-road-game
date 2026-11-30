@@ -47,7 +47,7 @@ namespace RoadPuzzle.EditorTools
                     for (int y = 0; y < b.H; y++)
                     {
                         var c = b[x, y];
-                        h = (h ^ (c.height * 1000 + c.roadMask * 10 + (c.isRamp ? 1 + (int)c.rampUp : 0) + (c.isStart ? 5000 : 0) + (c.isGoal ? 7000 : 0))) * 1099511628211;
+                        h = (h ^ (c.height * 1000 + c.roadMask * 10 + (c.isRamp ? 1 + (int)c.rampUp : 0) + (c.isStart ? 5000 : 0) + (c.isGoal ? 7000 : 0) + (c.crossing ? 90000 : 0) + c.vehicle * 300000)) * 1099511628211;
                     }
                 foreach (var t in tools) h = (h ^ t) * 1099511628211;
                 return h;

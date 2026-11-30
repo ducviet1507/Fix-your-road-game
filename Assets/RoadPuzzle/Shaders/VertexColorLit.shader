@@ -25,7 +25,7 @@ Shader "RoadPuzzle/VertexColorLit"
             float3 c = IN.color.rgb;
             float up = saturate((IN.worldNormal.y - 0.7) * 10.0);
             float p = tex2D(_PatternTex, IN.worldPos.xz * _PatternScale).a;
-            c = lerp(c, _PatternColor.rgb, p * _PatternColor.a * up);
+            c = lerp(c, _PatternColor.rgb, p * _PatternColor.a * up * IN.color.a);
             o.Albedo = c;
             o.Smoothness = _Glossiness;
             o.Metallic = 0;

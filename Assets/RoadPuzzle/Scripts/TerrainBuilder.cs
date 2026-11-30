@@ -22,6 +22,9 @@ namespace RoadPuzzle
             public Color groundA, groundB, edge, lip, sideTop, sideBottom;
         }
 
+        /// <summary>Optional extra sink of a cell's own top that its neighbours ignore (the cell's view fills the gap, e.g. a sunken road).</summary>
+        public static Func<Vector2Int, float> SoftDip;
+
         public static Palette Colors = new Palette
         {
             groundA = new Color32(128, 198, 98, 255),
@@ -116,7 +119,7 @@ namespace RoadPuzzle
         static void BuildLand(Builder b, Vector2Int p, int h, Func<Vector2Int, int> heightAt, Func<Vector2Int, float> dipAt, Vector3 o)
         {
             var pal = Colors;
-            float top = LandTop(p, h, dipAt);
+            float top = LandTop(p, h, dipAt) - (SoftDip != null ? SoftDip(p) : 0f);
             var drop = new bool[4];
             var low = new float[4];
             for (int s = 0; s < 4; s++)

@@ -959,79 +959,74 @@ namespace RoadPuzzle
                     }
                 }
 
-                // the goal's spring pad catches the car and flicks it into the air (elastic), then boom
+                // the whole finish block catches the car and flings it up (an elastic kick), then boom
                 var start = car.transform.localPosition;
                 var lastDir = pts.Count >= 2 ? (pts[pts.Count - 1] - pts[pts.Count - 2]) : Vector3.forward;
                 lastDir.y = 0f; if (lastDir.sqrMagnitude < 1e-6f) lastDir = Vector3.forward; lastDir.Normalize();
                 var sideAxis = Vector3.Cross(Vector3.up, lastDir).normalized;
                 var baseRot = car.transform.localRotation;
                 var baseScale = car.transform.localScale;
-                var padCol = Board.VehicleCount > 1 ? BoardView.VehicleColor(vehicle) : new Color(1f, 0.78f, 0.2f);
-                var pad = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(pad.GetComponent<Collider>());
-                pad.name = "LaunchPad";
-                pad.transform.SetParent(car.transform.parent, false);
-                var padMat = new Material(Shader.Find("Standard")) { color = padCol };
-                padMat.SetFloat("_Glossiness", 0.35f);
-                pad.GetComponent<Renderer>().sharedMaterial = padMat;
-                var padBase = start + Vector3.down * 0.01f;
-                pad.transform.localPosition = padBase;
-                pad.transform.localScale = new Vector3(0f, 0.02f, 0f);
+                var goal = path[path.Count - 1];
+                view.KickBegin(goal);
 
-                // 1. brake: the car's nose dips and rocks back elastically while the pad pops out under it
+                // 1. brake: the car's nose dips and rocks back elastically
                 for (float k = 0f; k < 1f;)
                 {
-                    k = Mathf.Min(1f, k + Time.deltaTime / 0.28f);
+                    k = Mathf.Min(1f, k + Time.deltaTime / 0.24f);
                     float pitch = Mathf.Sin(k * Mathf.PI * 3f) * (1f - k) * 14f;
                     car.transform.localRotation = Quaternion.AngleAxis(pitch, sideAxis) * baseRot;
-                    float ps = EaseOutBack01(k) * 0.62f;
-                    pad.transform.localScale = new Vector3(ps, 0.02f, ps);
                     yield return null;
                 }
                 car.transform.localRotation = baseRot;
-                // 2. load: car and pad sink down, the car squashes
+                // 2. load: the block sinks under the car's weight, the car squashes with it
+                const float sink = 0.09f;
                 for (float k = 0f; k < 1f;)
                 {
-                    k = Mathf.Min(1f, k + Time.deltaTime / 0.16f);
+                    k = Mathf.Min(1f, k + Time.deltaTime / 0.18f);
                     float e = k * k;
-                    car.transform.localPosition = start + Vector3.down * (0.06f * e);
+                    view.KickSet(goal, -sink * e, 0.04f * e);
+                    car.transform.localPosition = start + Vector3.down * (sink * e);
                     car.transform.localScale = new Vector3(baseScale.x * (1f + 0.14f * e), baseScale.y * (1f - 0.22f * e), baseScale.z * (1f + 0.14f * e));
-                    pad.transform.localPosition = padBase + Vector3.down * (0.05f * e);
                     yield return null;
                 }
-                // 3. flick: the pad snaps up with an elastic overshoot and throws the car, which stretches, flips and climbs
+                // 3. kick: the block springs up past its rest height and wobbles back (damped spring); the car is thrown
                 if (lead) SfxPlayer.EngineRpm(4200f, 0.6f);
                 SfxPlayer.Play(Sfx.ToolLand);
-                view.SpawnRing(start + Vector3.up * 0.02f, new Color(1f, 1f, 1f, 0.8f), 1.8f, 0.3f);
-                view.EmitFx(start + Vector3.up * 0.05f, Vector3.zero, new Color(1f, 0.95f, 0.85f), 10, 0.18f, 1.2f, 0.4f, 0.6f, 0.2f);
+                view.SpawnRing(start + Vector3.up * 0.02f, new Color(1f, 1f, 1f, 0.8f), 2.2f, 0.32f);
+                view.EmitFx(start + Vector3.up * 0.05f, Vector3.zero, new Color(1f, 0.95f, 0.85f), 12, 0.2f, 1.3f, 0.45f, 0.6f, 0.3f);
                 float nextTrail = 0f;
-                const float flight = 0.75f;
-                for (float k = 0f; k < 1f;)
+                const float flight = 0.75f, settle = 1.0f;
+                for (float tt = 0f; tt < settle;)
                 {
-                    k = Mathf.Min(1f, k + Time.deltaTime / flight);
-                    // pad: elastic spring back and forth around its rest height
-                    float pk = Mathf.Clamp01(k / 0.8f);
-                    float spring = ElasticOut01(pk);
-                    pad.transform.localPosition = padBase + Vector3.up * (Mathf.LerpUnclamped(-0.05f, 0f, spring) + 0.13f * Mathf.Exp(-pk * 6f) * Mathf.Sin(pk * 18f));
-                    float ps = 0.62f * (1f + 0.25f * Mathf.Exp(-pk * 5f) * Mathf.Sin(pk * 26f));
-                    pad.transform.localScale = new Vector3(ps, 0.02f, ps);
-                    // car: thrown up on an arc, elastic stretch along the throw, a forward flip
-                    float rise = 1f - (1f - k) * (1f - k);
-                    car.transform.localPosition = start + Vector3.up * (-0.06f + rise * 3.2f) + lastDir * (k * 0.6f);
-                    float st = 1f + 0.35f * Mathf.Exp(-k * 7f) * Mathf.Cos(k * 28f);
-                    car.transform.localScale = new Vector3(baseScale.x / Mathf.Sqrt(st), baseScale.y * st, baseScale.z / Mathf.Sqrt(st));
-                    car.transform.localRotation = Quaternion.AngleAxis(EaseInOut01(k) * 400f, sideAxis) * baseRot;
-                    if (Time.time >= nextTrail)
+                    tt = Mathf.Min(settle, tt + Time.deltaTime);
+                    // block: damped spring from the loaded dip, overshooting well above rest first
+                    float dy = 0.34f * Mathf.Exp(-5.5f * tt) * Mathf.Sin(13f * tt) - sink * Mathf.Exp(-9f * tt) * Mathf.Cos(13f * tt);
+                    float sq = -0.06f * Mathf.Exp(-6f * tt) * Mathf.Sin(13f * tt + 0.6f);
+                    view.KickSet(goal, dy, sq);
+                    if (car && tt <= flight)
                     {
-                        nextTrail = Time.time + 0.035f;
-                        var jitter = Random.insideUnitSphere * 0.12f;
-                        view.SpawnPoof(car.transform.localPosition + jitter, Random.value < 0.7f ? Color.white : new Color(1f, 0.85f, 0.4f), 0.22f + Random.value * 0.12f);
+                        float k = tt / flight;
+                        // first instant: riding the block's top; then thrown up on an arc, flipping and stretching
+                        float rise = 1f - (1f - k) * (1f - k);
+                        var ride = start + Vector3.up * Mathf.Max(dy, -sink);
+                        var fly = start + Vector3.up * (rise * 3.2f) + lastDir * (k * 0.6f);
+                        float w = Mathf.Clamp01(k / 0.08f);
+                        car.transform.localPosition = Vector3.Lerp(ride, fly, w);
+                        float st = 1f + 0.35f * Mathf.Exp(-k * 7f) * Mathf.Cos(k * 28f);
+                        car.transform.localScale = new Vector3(baseScale.x / Mathf.Sqrt(st), baseScale.y * st, baseScale.z / Mathf.Sqrt(st));
+                        car.transform.localRotation = Quaternion.AngleAxis(EaseInOut01(k) * 400f, sideAxis) * baseRot;
+                        if (Time.time >= nextTrail)
+                        {
+                            nextTrail = Time.time + 0.035f;
+                            var jitter = Random.insideUnitSphere * 0.12f;
+                            view.SpawnPoof(car.transform.localPosition + jitter, Random.value < 0.7f ? Color.white : new Color(1f, 0.85f, 0.4f), 0.22f + Random.value * 0.12f);
+                        }
+                        if (tt + Time.deltaTime > flight) { Explode(car.transform.position, lead); Destroy(car); car = null; }
                     }
                     yield return null;
                 }
-                StartCoroutine(RetractPad(pad, padMat));
-                Explode(car.transform.position, lead);
-                Destroy(car);
+                view.KickEnd(goal);
+                if (car) { Explode(car.transform.position, lead); Destroy(car); }
             }
         }
 

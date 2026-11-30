@@ -167,7 +167,7 @@ namespace RoadPuzzle
         /// <summary>Terrain sink under a dirt-road tile whose road view is in place (not lifted / cut out).</summary>
         float RoadDipAt(Vector2Int p)
         {
-            if (!dirtRoad || shown == null || !shown.InBounds(p) || sockets.Contains(p) || detached.Contains(p)) return 0f;
+            if (!dirtRoad || shown == null || !shown.InBounds(p) || sockets.Contains(p) || (detached.Contains(p) && !keepDip.Contains(p))) return 0f;
             return RoadDip(shown[p]);
         }
         public Vector3 BoardCenter => new Vector3((board.W - 1) * 0.5f, 0f, (board.H - 1) * 0.5f);
@@ -326,6 +326,47 @@ namespace RoadPuzzle
         void SetSocket(Vector2Int p, bool on)
         {
             if (on ? sockets.Add(p) : sockets.Remove(p)) { RebuildTerrain(); RefreshDirtAround(p); }
+        }
+
+        // ------------------------------------------------------------ goal kick: the whole finish block flings the car
+        readonly HashSet<Vector2Int> keepDip = new HashSet<Vector2Int>();   // detached but still showing its sunken road
+
+        /// <summary>Cuts the goal block out of the island so it can move on its own (its road / flag ride with it).</summary>
+        public void KickBegin(Vector2Int p)
+        {
+            if (!board.InBounds(p)) return;
+            keepDip.Add(p);
+            Detach(p);
+            RebuildTerrain();
+        }
+
+        /// <summary>Moves the goal block: dy lifts (or sinks) its top while its foot stays put; squash flattens it a touch.</summary>
+        public void KickSet(Vector2Int p, float dy, float squash)
+        {
+            if (!board.InBounds(p)) return;
+            var v = views[p.x, p.y];
+            if (!v) return;
+            v.transform.localPosition = CellPos(p) + Vector3.up * dy;
+            v.transform.localScale = new Vector3(1f + squash, 1f, 1f + squash);
+            var blk = v.transform.Find("Block");
+            if (blk)
+            {
+                // keep the column's foot on the island bottom: stretch it to fill the gap the lift opens
+                float top = TopY(shown[p]), bottom = TerrainBuilder.Bottom;
+                float k = (top - bottom + dy) / Mathf.Max(0.01f, top - bottom);
+                blk.localScale = new Vector3(1f, k, 1f);
+                blk.localPosition = new Vector3(0f, bottom - dy - bottom * k, 0f);
+            }
+        }
+
+        /// <summary>Puts the goal block back into the island.</summary>
+        public void KickEnd(Vector2Int p)
+        {
+            if (!board.InBounds(p)) return;
+            var v = views[p.x, p.y];
+            if (v) { v.transform.localPosition = CellPos(p); v.transform.localScale = Vector3.one; }
+            keepDip.Remove(p);
+            MergeBack(p);
         }
 
         /// <summary>Cuts a cell out of the terrain and gives its view a standalone ground block (from the displayed state).</summary>

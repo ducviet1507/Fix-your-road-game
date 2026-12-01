@@ -1,9 +1,11 @@
-# Handoff – continue development on a new device
+# Handoff – continue development (new device or new Claude session)
 
-_Last updated: 2026-11-27_ (dev machine: `D:\Games\Fix-your-road-game`, opened directly in Unity)
+_Last updated: 2026-12-01_ · last commit before this file: `6e5cc8a` · dev machine: `D:\Games\Fix-your-road-game` (opened directly in Unity)
 
-## Set up a new machine
-1. Install **Unity 6000.4.0f1** (or newer 6000.4.x) with **Android Build Support**.
+> **Rule:** every commit also updates this file (date, state, open items). Read it first when starting a new session.
+
+## 1. Set up a new machine
+1. Install **Unity 6000.4.0f1** (or newer 6000.4.x) with **Android Build Support** (SDK/NDK/JDK modules).
 2. Install Git (with Git Credential Manager), then:
    ```
    git clone https://github.com/ducviet1507/Fix-your-road-game.git
@@ -11,126 +13,110 @@ _Last updated: 2026-11-27_ (dev machine: `D:\Games\Fix-your-road-game`, opened d
    git config user.name ducviet1507
    git config user.email buiducviet03756@gmail.com
    ```
-3. Open the folder in Unity Hub. The first import takes a while (Library is not committed).
-4. Open `Assets/Scenes/Puzzle Scene.unity`. Set the Game view to portrait **1080x2400**, then press Play.
-5. Optional (to keep working with Claude in the Unity editor):
-   - The `com.coplaydev.unity-mcp` package is already in `Packages/manifest.json`.
-   - Install `uv` (e.g. `winget install astral-sh.uv`).
-   - Register the server in Claude Code as a **stdio** server for this project:
+3. Open the folder in Unity Hub (first import is slow; `Library/` is not committed).
+4. Open `Assets/Scenes/Puzzle Scene.unity`, set the Game view to portrait **1080x2400**, press Play.
+5. Optional – work with Claude in the editor:
+   - `com.coplaydev.unity-mcp` is already in `Packages/manifest.json`.
+   - Install `uv` (`winget install astral-sh.uv`) and register the stdio server:
      ```
      claude mcp add -s local -t stdio unityMCP -- <path-to>/uvx.exe --from mcpforunityserver==10.1.0 mcp-for-unity --transport stdio
      ```
-   - Keep the Unity Editor open. The server finds the Editor's bridge port by itself via `~/.unity-mcp/` (it was 64000 on the last machine).
-6. On first open after a pull, Unity re-resolves packages and regenerates `Packages/packages-lock.json`; this takes a minute.
-7. GitHub sign-in: the first `git push` on a new machine opens a Git Credential Manager window (it can hide behind Unity). Sign in as **ducviet1507**.
+   - Keep the Unity Editor open; the server finds the bridge port via `~/.unity-mcp/`.
+6. The first `git push` opens a Git Credential Manager window (may hide behind Unity). Sign in as **ducviet1507**.
 
-## Current state
+## 2. Working rules (for Claude sessions)
+- Commit as **ducviet1507 / buiducviet03756@gmail.com** with the local repo config only. Never change the global git config; never type passwords.
+- Commit messages end with the Claude `Co-Authored-By` and `Claude-Session` lines.
+- **Commit `HANDOFF.md` together with every commit.** Push only when the user asks.
+- The cloud sandbox cannot push to this repo. Run git on the user's machine through Unity MCP `execute_code` + `System.Diagnostics.Process("git", ...)` (needs `safety_checks=false`). Run `git push` detached (`cmd /c git push > Temp/push.log 2>&1`) so Unity doesn't block on the sign-in window.
+- Unity MCP tips:
+  - codedom = C# 6. Avoid reusing variable names inside lambdas; `ZipArchive` is not available.
+  - Long jobs (builds, captures over time): schedule via a one-shot `EditorApplication.update` callback that writes results to `Temp/*.txt`, then poll. Unity stops answering during `BuildPipeline.BuildPlayer`.
+  - Screenshots: `ScreenCapture.CaptureScreenshot` (includes UI) into `Temp/`; world-only shots via `cam.Render()` into a RenderTexture.
+- Audio and music must be **original/synthesised or public domain** – never copy the original game's sounds or melodies.
 
-### Project cleanup (2026-11-27)
-- **Built-in render pipeline only.** HDRP, URP and Shader Graph were removed, together with the pipeline default assets they generated. Don't re-add them; the game's shaders are built-in RP.
-- **Legacy Input Manager only** (`activeInputHandler: 0`). The game uses `UnityEngine.Input` and a `StandaloneInputModule`. The Input System package was removed. The console notice "Input Manager is marked for deprecation" is expected.
-- **Other removed packages:** Visual Scripting, Timeline, AI Assistant/Inference, Multiplayer Center, Collab, VS Code.
-- **Remaining packages:** Unity MCP, UGUI, Rider/Visual Studio, Test Framework and the built-in modules.
-- **Kenney assets:** only the 81 models used by `TileSet_Kenney.asset`, the themes and the scene are kept, plus each kit's `Textures/colormap.png` and `License.txt`. Kenney went from 26 MB to 3.5 MB.
-  - To add a model, copy it from the original Kenney pack together with its `.meta`.
-  - To find unused assets again, compare `AssetDatabase.GetDependencies` of `Assets/RoadPuzzle` + `Assets/Scenes` against `Assets/Kenney`.
-- **Ignored:** `Assets/Screenshots/` (MCP test captures).
-- **Platform:** Android, portrait only. UI is built in code at 1080x1920 reference (`GameUI.cs`).
-- **Tools:** Push, Rotate, Swap, Copy, Destroy, Raise, Lower.
-- **Levels:** 55, all generated into `GeneratedLevels.cs` by `Editor/LevelGenerator.cs` (menu *RoadPuzzle > Generate Levels*, seed 20261129). `LevelLibrary.Handmade` is empty; hand-made levels listed there would be played first.
-  - **Layout after the original:**
-    - Square-ish islands: 5×5 for the tutorials, 6×6 to 7×8 later.
-    - One long winding road from coast to coast. Bends are kept a cell apart, so it always reads as one road.
-    - Rivers the road fords, ponds, bays bitten out of corners, and plateaus reached by a ramp.
-  - **Plan:** set per level in `PlanFor`.
-    - Worlds of 5 levels cycle Meadow → Winter → Desert → Autumn.
-    - Levels 1–7 introduce Rotate, Push, Swap, Copy, Destroy, then Raise/Lower.
-    - Breaks grow from 2 to 6.
-  - **Verification:** each level breaks a solved road with inverse tool moves, and the forward fix is replayed on the parsed board.
-    - Levels with 2–3 cards are also rejected if `LevelSolver.MinMoves` finds a shorter fix within 0.5 s.
-    - One known spare-card level remains: #14 *Camel Crossing* is solvable with 2 of its 3 cards.
-  - `Editor/LevelSolver.cs` is a brute-force checker (`Solve(levelIndex, …)`, `MinMoves(board, …)`).
-- **Difficulty / timer / loading:** colored difficulty badge, per-level countdown (`LevelDef.TimeLimit`), loading splash on launch.
-- **Audio/haptics:** `SoundSet_Kenney.asset`, procedural engine (`EngineSynth.cs`), Android vibration (`Haptics.cs`).
-- **Progress:** PlayerPrefs (`RP_*` keys). `RoadGameManager.startLevel` should stay `-1` for normal play.
+## 3. Current state
 
-### UI/UX (reworked after studying the original "Please, Fix The Road")
-- **Bottom bar:** Undo (left) · tool buttons · Restart (right).
-  - Each tool shows a chunky round **count badge**. The selected tool's badge uses the tool colour; it turns grey "0" when used up.
-- **Top bar:** Levels · level title · Settings, with ⟲ ⟳ map-rotate buttons beside the difficulty/timer row.
-- **Step hint** above the bar: tool chip + instruction + step pips (for 2-step tools). A ✕ button puts a lifted tile back.
-- **Selecting a tile** (Push/Swap/Copy):
-  - The tile lifts high (`BoardView.LiftHeight` = 2.1) with a ground shadow.
-  - Tool-coloured **dashed lines** drop straight down from its 4 corners, ending in small diamonds. No colour frames.
-- **Targets (step 2):** tool-coloured marker tiles with the tool icon, gently bobbing. They become lighter and smaller when there are more than 6.
-- **Touch-down preview:** a tool tile on a valid cell, a red frame on an invalid one.
-- **Overlay shader** `Resources/RoadPuzzleOverlay.shader`: markers stay faintly visible through trees. Dashed lines do not show through the lifted tile.
-- **Background:** spotlight in `Shaders/Backdrop.shader`, so the map is bright and the screen edges are darker.
+### Project basics
+- **Built-in render pipeline only**, **legacy Input Manager only** (`activeInputHandler: 0`). Don't re-add URP/HDRP/Input System.
+- Remaining packages: Unity MCP, UGUI, Rider/VS, Test Framework, built-in modules.
+- Kenney assets trimmed to what is used (models + `colormap.png` + `License.txt`). To add a model, copy it with its `.meta` from the original pack.
+- Ignored: `Assets/Screenshots/`, `/Builds/`, `/.utmp/` (Android native build cache).
+- **Platform:** Android, portrait. UI is built in code at 1080x1920 reference (`GameUI.cs`).
+- **Progress:** PlayerPrefs `RP_*` keys. `RoadGameManager.startLevel` must stay `-1` for normal play. Editor window **Tools ▸ Player Prefs** (Ctrl+Shift+P) shows/edits them.
 
-### Map view and visuals
-- **Map rotation (yaw only, pitch fixed):**
-  - Drag horizontally, twist with two fingers, or tap the ⟲ ⟳ buttons.
-  - On release it snaps to the nearest diagonal (45° + k·90°). It resets on level load and restart.
-  - Marker icons stay upright; push arrows keep their world direction.
-- **Forest border:** one ring of non-playable cells around the board (`BoardView.borderH` / `borderViews`), with dense trees and boulders.
-  - Some corners are dropped for a rounder island.
-  - The border is fixed per level via `SetLevelSeed`, so it stays the same after undo/restart.
-- **Roads come first:** trees are placed by distance to the nearest road (`RoadDistance`, Chebyshev).
-  - 1 cell from a road: no trees.
-  - 2 cells: at most one small tree.
-  - 3 or more: full clusters.
-  - Rocks appear only on the border, because on playable cells a rock means "locked".
+### Levels (65)
+- `LevelLibrary.Handmade` (played first) has 5 mechanic showcase levels: **Colour Gates, One Way, Seesaw Bridge, Tunnel Run, Deer Crossing**.
+- Then 60 generated levels in `GeneratedLevels.cs` (`Editor/LevelGenerator.cs`, menu *RoadPuzzle ▸ Generate Levels*). Worlds of 5 cycle Meadow → Winter → Desert → Autumn.
+- Multi-vehicle levels, crossings and dirt roads are supported. Editor **AUTO SOLVE** (`AutoSolver.cs`, `RoadGameManagerAutoSolve.cs`) and `Editor/LevelSolver.cs` verify solvability.
+- Token format: `<height><road>[flags]`, rows north to south. Mechanic flags (rules in `Board.cs`, visuals in `BoardViewMechanics.cs`):
+  - `G<v>` colour gate · `>N/E/S/W` one-way · `K<n>` linked tiles · `Q<n>` seesaw
+  - `P<1|2>` overpass/bridge · `T<n>` tunnel pair · `I` ice (slides when pushed) · `Z` animal blocker · `S` star
+- **Linked (`K`) level is postponed** (user wants a UX upgrade first); the code is kept.
+- Driving: no U-turns (`Board.CanDrive`). Route line skips tunnel hops (split LineRenderers in `BoardViewRoutes.cs`) and is hidden under bridges/trees (`_HiddenAlpha` = 0).
+
+### Tools and input
+- Tools: Push, Rotate, Swap, Copy, Destroy, Raise, Lower, with count badges in the bottom bar (Undo left, Restart right).
+- Selected tile lifts (`LiftHeight` 2.1) with dashed corner guides; step-2 targets are tool-coloured bobbing markers. Markers sit at least at ground level (`TargetTile`: `Max(SurfaceY, HeightUnit + 0.03)`). The Destroy marker uses the same marker style as the others.
+- Ice push: chained slides merge into one glide (`BoardView.AnimateMoves`).
+- Map rotation: drag / two-finger twist / ⟲ ⟳ buttons, snapping to diagonals.
+- Zoom: pinch or mouse wheel up to `maxUserZoom` 2.2; two-finger or right/middle-drag pans, clamped to the map; reset each level.
+
+### Visuals
+- Island mesh from `TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt)`. Bevels are clamped to the step height; rims only where the real island steps down.
+- Goal kick: the goal block springs up and sinks inside the island mesh (`kickLift` → `TerrainDip`), no detach/merge seam.
+- Dirt roads: `RefreshDirtAround` removes every `road-dirt` child; dirt border is flush (fixes desert hairlines and post-rotate seams).
+- Forest border ring, road-aware tree placement, backdrop spotlight shader.
 
 ### Level transitions (`BoardViewTransition.cs`)
-- **4 styles from the original**, cycling by level index (`RoadGameManager.StyleFor`):
-  - **Rows:** strips slide along their length.
-  - **Vortex:** tiles whirl out and shrink.
-  - **Wave:** a diagonal sink, then the new tiles rise like piano keys.
-  - **Rain:** tiles tumble down; new tiles drop from the sky with a dust ring.
-- **Overlapped morph** (`RoadGameManager.TransitionTo`):
-  - The old `BoardView` is cut into pieces and a new `BoardView` is built in the first frame.
-  - The new island starts arriving 0.35 s after the old one starts leaving (0.3 s for Rows). Its sweep follows right behind the leaving one instead of piling on top of it.
-  - Camera pose, sky gradient, sun and ambient light blend over 1.2 s. The old view is then destroyed.
-  - The whole change settles in about 1.3 s.
-- **Smoothing pass (2026-11-27):**
-  - Every per-cell style sweeps in a readable order. Wave and Rain go diagonally; Vortex goes from the centre outwards. There is only a little random jitter.
-  - Pieces that haven't started arriving are hidden, so nothing hovers in the sky on the first frame. Pieces that have finished leaving are hidden too.
-  - Leaving tiles shrink to 0; arriving Rain tiles fall straight down, growing in, with no tumble.
-  - Rain height is 4.5 and Wave depth 3.5. Vortex spins less.
-  - Each step is clamped to 1/30 s (`MaxStep`, and in `Blend`), so a hitch frame never makes pieces jump.
-  - To check visually, render `Camera.main` into a RenderTexture every ~0.12 s during `GoToLevel` and tile the frames into a contact sheet.
-- Used for Next (after a win), level select, and the first island after the loading splash. Restart/Retry reload instantly.
+- 11 styles, `StyleFor = index % 11`: Rows, Vortex, Wave, Rain, Ripple, Scroll, Tilt, Fold, Shuffle, Checker, Spin.
+- Trees and road ride in on their tiles (`HideDecor(keepScenery: true)`); only flags/vehicles pop in after landing.
+- Wave/Rain/Shuffle/Checker use a shared world-space sweep (`SetSweep`, `Hash01`, `RetimeSweep`) so old and new tiles on one spot morph together.
+- Nothing freezes then vanishes: Rows travel 16 and shrink away, Scroll's roll shrinks, Tilt/Fold use `ScaleAbout`.
+- Cinematic blend (1.4–2.0 s): camera pulls back ~12 % and orbits up to 8°, backdrop washes lighter; arrivals ease out (quart). `TransitionTo` waits for the blend. Measured max frame ~25–35 ms in editor.
 
-### FX
-- Dust ring when a tile lands (drop, swap, copy).
-- Sparkle trail behind the launched car.
-- Explosion with a bright flash, a shockwave ring and sparks.
+### Audio (`SfxPlayer.cs`, `SoundSet.cs`, `SoundSet_Kenney.asset`)
+- All new sounds are synthesised in C# (biquad filters, Schroeder reverb, WAV writer) – see `Assets/RoadPuzzle/Audio/`:
+  - brick_break_00–02 (destroy), car_boom_00–01, ui_pop_00–01, win_jingle_00, all_complete_00, transition_whoosh_00–01, transition_land_00.
+- BGM playlist of public-domain Christmas tunes (own arrangements): Jingle Bells, Silent Night, We Wish You a Merry Christmas, Deck the Halls. Vorbis, streaming.
+- `musicVolume` 0.14 (well under SFX); 1.8 s gap between tracks; `MusicDuck(seconds, level)` on win/all-complete and level change. Procedural engine (`EngineSynth.cs`, mix 0.65), Android haptics (`Haptics.cs`).
 
-## Key files
+### UI
+- Top bar: Levels · title · Settings; status row (difficulty, timer, ⟲ ⟳) aligned with the turn buttons (`top - size - 28`).
+- Toast in the safe area (y −330, 860×120, wraps, best-fit); `Toast(text, seconds, info)` – info = dark blue-grey, otherwise error colour.
+
+### App icon and build
+- `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
+- **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
+- Last build: `Builds/FixYourRoad-0.1.apk` (~26 MB) – Android ARM64, IL2CPP, release, **debug keystore**.
+
+## 4. Key files
 | File | Purpose |
 |---|---|
-| `Scripts/RoadGameManager.cs` | Game flow, input (tap / swipe-push / spin / twist), tools, undo, timer, win sequence, transitions, camera fit + view rotation |
-| `Scripts/GameUI.cs` | All UI (top bar, tool bar with badges, step hint, panels, level select, loading) |
-| `Scripts/Board.cs` | Board model and tool rules |
-| `Scripts/BoardView.cs` | Island mesh, cell decor, forest border, road-aware tree placement, FX rings/poofs |
-| `Scripts/BoardViewLift.cs` | Lift/drop, dashed guides, markers, hover preview, tool animations |
-| `Scripts/BoardViewTransition.cs` | Split/join into pieces and the 4 transition styles |
-| `Scripts/TerrainBuilder.cs` | Builds the flat-shaded island mesh from a height grid |
-| `Scripts/LevelLibrary.cs`, `GeneratedLevels.cs` | Level data. Token: `<height><road>[A/B/L]`; rows north to south |
-| `Resources/RoadPuzzleOverlay.shader`, `Shaders/Backdrop.shader` | Overlay markers; sky gradient with spotlight |
-| `Editor/LevelGenerator.cs`, `Editor/LevelSolver.cs` | Level tools |
+| `Scripts/RoadGameManager.cs` | Game flow, input, tools, undo, timer, win, transitions, camera fit/zoom/pan/rotation |
+| `Scripts/GameUI.cs` | All UI (bars, badges, step hint, panels, level select, toast, loading) |
+| `Scripts/Board.cs`, `RoadTypes.cs` | Board model, tool and driving rules, mechanics |
+| `Scripts/BoardView.cs` | Island, decor, forest border, dirt roads, kick, move animations |
+| `Scripts/BoardViewLift.cs` | Lift/drop, guides, markers, previews, tool FX |
+| `Scripts/BoardViewMechanics.cs` | Gate/one-way/seesaw/bridge/tunnel/ice/animal/star visuals |
+| `Scripts/BoardViewRoutes.cs` | Floating route lines |
+| `Scripts/BoardViewTransition.cs` | Level transition styles |
+| `Scripts/TerrainBuilder.cs` | Flat-shaded island mesh |
+| `Scripts/SfxPlayer.cs`, `SoundSet.cs`, `EngineSynth.cs` | SFX, music playlist/ducking, engine sound |
+| `Scripts/LevelLibrary.cs`, `GeneratedLevels.cs` | Level data |
+| `Scripts/AutoSolver.cs`, `Editor/LevelSolver.cs`, `Editor/LevelGenerator.cs` | Solvers and generator |
+| `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
-## Known notes / ideas for next steps
-- **Build risk:** `Backdrop`, `Water` and `VertexColorLit` shaders are loaded with `Shader.Find` but are not in `Resources` or *Always Included Shaders*. Fix this before the Android build (the overlay shader is already in `Resources`).
-- **Untested on a real phone:** touch rotation, the two-finger twist and transition smoothness have only been checked in the Editor.
-- **Win sequence:** the car still launches straight up from the goal tile. In the original it drives off the edge of the map first, then flies away.
-- **Push off the edge:** the tile slides into the forest border and sinks, and can clip through border trees.
-- **Generated levels** are verified solvable. On large maps they may have a shorter solution than intended, so play-test and hand-tune them if needed.
-- **Possible next features:**
-  - Star rating by time left
-  - Background music
-  - Hint button
-  - App icon and splash
-  - Android build and signing
-  - Ads / IAP
-- Unity MCP screenshots of the Screen Space Overlay UI can look washed out or come back black; `ScreenCapture.CaptureScreenshot` into `Temp/` is more reliable.
+## 5. Open items / next steps
+- Not tested on a real phone yet (APK built, install and check touch, zoom, transitions, audio levels).
+- Release signing: replace the debug keystore before publishing; bump version/bundle code.
+- Linked tiles: improve UX, then bring the level back.
+- Winter theme: roads are pale and hard to read.
+- Win sequence: the car launches straight up; the original drives off the map edge first.
+- Push off the edge can clip through border trees.
+- Not built: close-up camera fly-in intro from the start tile.
+- Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
+
+## 6. Session log
+- **2026-12-01** (`6e5cc8a`): mechanic levels, 11 transitions + cinematic blend, synthesised SFX + Christmas BGM, zoom/pan, marker/UI polish, PlayerPrefs window, app icon, shaders included, first APK.
+- 2026-11-27 and earlier: original-style levels and generator, tool UX rework, map rotation, multi-vehicle/crossings/dirt roads, route line, goal kick, AUTO SOLVE, asset cleanup.

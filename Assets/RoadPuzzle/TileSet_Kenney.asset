@@ -55,6 +55,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 947cdb977fd7ec8448a835c74a39ede3, type: 3}
   - {fileID: 919132149155446097, guid: c3f3461aee09d5e47a2e3283671d2c3b, type: 3}
   goalFlag: {fileID: 919132149155446097, guid: 9c5a8a3327376c94da6214c7e12512cc, type: 3}
+  blockerAnimal: {fileID: 1336733872479956100, guid: 6066023b03c42f5469b1ce4479d27540, type: 3}
   startSign: {fileID: 919132149155446097, guid: 6e87064868fc8844fa05bf2a4b2cc97e, type: 3}
   themes:
   - {fileID: 11400000, guid: c2e470a155021ed43b8088905d7f0df9, type: 2}

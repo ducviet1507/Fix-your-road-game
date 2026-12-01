@@ -12,6 +12,12 @@ namespace RoadPuzzle
         Wave,    // a diagonal wave sinks the tiles; the next island rises tile by tile like piano keys
         Rain,    // tiles tumble down one by one; the next island's tiles drop from the sky and bounce
         Ripple,  // one rolling wave sweeps across: each tile rises, flips over like a card and lands as the new map's tile
+        Scroll,  // the island rolls up like a carpet / scroll; the next one unrolls right behind it
+        Tilt,    // the island tips over its far edge and drops away; the next swings down from above and rocks to rest
+        Fold,    // the rows fold up like an accordion and sink; the next island rises folded and opens out
+        Shuffle, // every tile bobs to its own random height like equalizer bars, then sinks; the next pops up the same way
+        Checker, // tiles part into a checkerboard, alternate ones hop up / down and shrink away; the next closes back up
+        Spin,    // the island spins away and shrinks to nothing; the next spins in and pops to full size
     }
 
     /// <summary>
@@ -31,6 +37,8 @@ namespace RoadPuzzle
             public float delay;
             public Vector3 spin;      // random tumble axis/amount
             public float s;           // ripple: position along the wave direction (world x + z)
+            public bool isSub;        // a small ground block of a subdivided cell
+            public Vector3 subOff;    // ... and its offset inside the cell
             public bool landed, atRest;
         }
 
@@ -61,7 +69,7 @@ namespace RoadPuzzle
         TransitionStyle splitStyle;
 
         const float RowStagger = 0.07f;
-        const float RowTravel = 7f;     // extra distance past the island's own length
+        const float RowTravel = 16f;    // extra distance past the island's own length (well clear of the screen)
         const float RowDip = 1.6f;
         const float RainHeight = 4.5f;
         const float WaveDepth = 3.5f;
@@ -93,22 +101,25 @@ namespace RoadPuzzle
             Join();
             ClearLiftFx();
             foreach (var p in new List<Vector2Int>(detached)) MergeBack(p);   // drop any standalone ground blocks
+            kickLift.Clear(); keepDip.Clear();
             splitStyle = style;
             var rnd = new System.Random(levelSeed * 31 + (int)style);
             var cars = new List<Transform>();
             foreach (Transform ch in transform) if (ch.name == "Car") cars.Add(ch);
 
-            if (style == TransitionStyle.Rows)
+            if (IsRowStyle(style))
             {
                 int y0 = -BorderRing, y1 = shown.H - 1 + BorderRing;
-                for (int y = y0; y <= y1; y++)
+                // Tilt moves the island as one rigid block: a single slab, so no seams show between rows
+                bool whole = style == TransitionStyle.Tilt || style == TransitionStyle.Spin;
+                for (int y = y0; y <= (whole ? y0 : y1); y++)
                 {
                     int row = y;
-                    var pc = new Piece { home = Vector3.zero, delay = (y - y0) * RowStagger };   // nearest row moves first when leaving
-                    foreach (var p in DrawnCells()) if (p.y == row) pc.cells.Add(p);
-                    var slab = new GameObject("Row_" + y, typeof(MeshFilter), typeof(MeshRenderer));
+                    var pc = new Piece { home = Vector3.zero, delay = (y - y0) * RowStagger, s = y };   // nearest row moves first when leaving
+                    foreach (var p in DrawnCells()) if (whole || p.y == row) pc.cells.Add(p);
+                    var slab = new GameObject(whole ? "Island" : "Row_" + y, typeof(MeshFilter), typeof(MeshRenderer));
                     slab.transform.SetParent(transform, false);
-                    slab.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => q.y == row ? ShownHeight(q) : -1, pc.cells, Vector3.zero);
+                    slab.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => whole || q.y == row ? ShownHeight(q) : -1, pc.cells, Vector3.zero, trueHeightAt: ShownHeight);
                     var mr = slab.GetComponent<MeshRenderer>();
                     mr.sharedMaterials = new[] { terrainMat, waterMat };
                     foreach (var p in pc.cells) { var v = ViewAt(p); if (v) v.transform.SetParent(slab.transform, true); }
@@ -125,21 +136,29 @@ namespace RoadPuzzle
                 float maxDist = 0.01f;
                 foreach (var p in DrawnCells()) maxDist = Mathf.Max(maxDist, Vector3.Distance(CellPos(p), center));
                 int diagMax = shown.W + shown.H + 2 * BorderRing;
+                // sweeps are timed by WORLD position (shared with the other island) and the jitter is hashed from it too,
+                // so the old tile and the new tile on the same spot run one continuous morph instead of two unrelated ones
+                float sweep0 = float.IsNaN(sweepBase) ? SweepMin() : sweepBase;
                 foreach (var p in DrawnCells())
                 {
                     var v = ViewAt(p);
                     if (!v) continue;
+                    var wp = transform.TransformPoint(CellPos(p));
+                    float diag = wp.x + wp.z - sweep0;
+                    int wpar = (Mathf.RoundToInt(wp.x) + Mathf.RoundToInt(wp.z)) & 1;
                     int h = ShownHeight(p);
-                    var cellMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, -CellPos(p));
+                    var cellMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, -CellPos(p), trueHeightAt: ShownHeight);   // rim only where the island really steps down
                     float d01 = Vector3.Distance(CellPos(p), center) / maxDist;
                     float delay;
                     switch (style)
                     {
                         case TransitionStyle.Vortex: delay = (1f - d01) * 0.4f + (float)rnd.NextDouble() * 0.04f; break;
-                        case TransitionStyle.Wave: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.55f + (float)rnd.NextDouble() * 0.03f; break;
-                        default: delay = (p.x + p.y + 2 * BorderRing) / (float)diagMax * 0.5f + (float)rnd.NextDouble() * 0.12f; break;   // rain falls in a loose diagonal sweep
+                        case TransitionStyle.Wave: delay = diag * WaveRate + Hash01(wp, 1) * 0.03f; break;
+                        case TransitionStyle.Shuffle: delay = Hash01(wp, 2) * 0.45f; break;
+                        case TransitionStyle.Checker: delay = (wpar == 0 ? 0f : 0.16f) + diag * 0.009f; break;
+                        default: delay = diag * RainRate + Hash01(wp, 3) * 0.12f; break;   // rain falls in a loose diagonal sweep
                     }
-                    var spin = new Vector3((float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f);
+                    var spin = new Vector3(Hash01(wp, 4) * 2f - 1f, Hash01(wp, 5) * 2f - 1f, Hash01(wp, 6) * 2f - 1f);
                     if (!CanSubdivide(p))
                     {
                         var block = new GameObject("Piece", typeof(MeshFilter), typeof(MeshRenderer));
@@ -155,7 +174,7 @@ namespace RoadPuzzle
 
                     // small blocks: each has its own (slightly earlier/later) timing along the sweep
                     subMeshes.Add(cellMesh);
-                    float stepPerCell = (style == TransitionStyle.Wave ? 0.55f : 0.5f) / diagMax;
+                    float stepPerCell = style == TransitionStyle.Wave ? WaveRate : RainRate;
                     var outward = CellPos(p) - center; outward.y = 0f;
                     outward = outward.sqrMagnitude > 0.0001f ? outward.normalized : Vector3.right;
                     var quads = new Transform[Sub * Sub];
@@ -178,11 +197,13 @@ namespace RoadPuzzle
                             switch (style)
                             {
                                 case TransitionStyle.Vortex: lag = -Vector3.Dot(off, outward) * 0.4f / Mathf.Max(1f, maxDist) + (float)rnd.NextDouble() * 0.03f; break;
-                                case TransitionStyle.Wave: lag = (off.x + off.z) * stepPerCell + (float)rnd.NextDouble() * 0.015f; break;
-                                default: lag = (off.x + off.z) * stepPerCell + (float)rnd.NextDouble() * 0.06f; break;
+                                case TransitionStyle.Wave: lag = (off.x + off.z) * stepPerCell + Hash01(wp + off, 7) * 0.015f; break;
+                                case TransitionStyle.Shuffle: lag = Hash01(wp + off, 8) * 0.12f; break;
+                                case TransitionStyle.Checker: lag = 0f; break;
+                                default: lag = (off.x + off.z) * stepPerCell + Hash01(wp + off, 9) * 0.06f; break;
                             }
-                            var sspin = new Vector3((float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f, (float)rnd.NextDouble() * 2f - 1f);
-                            var sp = new Piece { t = root, block = gmr, home = root.localPosition, delay = Mathf.Max(0f, delay + lag), spin = sspin };
+                            var sspin = new Vector3(Hash01(wp + off, 10) * 2f - 1f, Hash01(wp + off, 11) * 2f - 1f, Hash01(wp + off, 12) * 2f - 1f);
+                            var sp = new Piece { t = root, block = gmr, home = root.localPosition, delay = Mathf.Max(0f, delay + lag), spin = sspin, isSub = true, subOff = off };
                             sp.cells.Add(p);
                             pieces.Add(sp);
                         }
@@ -247,7 +268,7 @@ namespace RoadPuzzle
         void RebuildRest()
         {
             restDirty = false;
-            BuildTerrain(q => restCells.Contains(q) ? ShownHeight(q) : -1, restCells, Vector3.zero, terrainMesh);
+            BuildTerrain(q => restCells.Contains(q) ? ShownHeight(q) : -1, restCells, Vector3.zero, terrainMesh, trueHeightAt: ShownHeight);
             terrainFilter.GetComponent<MeshRenderer>().enabled = true;
             // a piece shows its own block while its cell is not part of the island mesh
             foreach (var pc in pieces)
@@ -323,7 +344,17 @@ namespace RoadPuzzle
                 case TransitionStyle.Rows:
                 {
                     float dir = leaving ? 1f : -1f;
-                    t.localPosition = new Vector3(dir * RowDistance * Mathf.Max(0f, k), -RowDip * k, 0f);
+                    // like the original: the rows first part with gaps between them, then slide off along their length
+                    // (arriving: they slide in apart and close up at the end)
+                    float kk = Mathf.Max(0f, k);
+                    float gap = 0.32f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(kk * 4f));
+                    float spread = (pc.s - (shown.H - 1) * 0.5f) * gap;
+                    var pos = new Vector3(dir * RowDistance * Mathf.Max(0f, (kk - 0.12f) / 0.88f), -RowDip * k, spread);
+                    // far out, the row also shrinks to nothing about its own middle, so it never just stops and vanishes
+                    float sc = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((kk - 0.6f) / 0.4f));
+                    var mid = new Vector3((shown.W - 1) * 0.5f, HeightUnit * 0.5f, pc.s);
+                    t.localPosition = pos + mid * (1f - sc);
+                    t.localScale = Vector3.one * Mathf.Max(0.001f, sc);
                     break;
                 }
                 case TransitionStyle.Vortex:
@@ -346,6 +377,52 @@ namespace RoadPuzzle
                     t.localRotation = Quaternion.identity;
                     break;
                 }
+                case TransitionStyle.Shuffle:
+                {
+                    // equalizer: every tile has its own bar height (from its random spin) and bobs there
+                    float amp = 0.45f + 0.75f * Mathf.Abs(pc.spin.x);
+                    float y, sc;
+                    if (leaving)
+                    {
+                        float kk = Mathf.Clamp01(k);
+                        if (kk < 0.35f) { float u = kk / 0.35f; y = amp * (1f - (1f - u) * (1f - u)); }
+                        else { float u = (kk - 0.35f) / 0.65f; y = amp - (amp + 3f) * u * u; }
+                        sc = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((kk - 0.45f) / 0.55f));
+                    }
+                    else
+                    {
+                        float u = 1f - k;                                   // 0 → 1 (slightly past 1 is fine)
+                        y = Mathf.LerpUnclamped(-3f, 0f, EaseOutBack(Mathf.Clamp01(u))) + amp * 0.6f * Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI);
+                        sc = Mathf.Clamp01(u * 2.5f);
+                    }
+                    t.localPosition = pc.home + Vector3.up * y;
+                    t.localRotation = Quaternion.identity;
+                    t.localScale = Vector3.one * sc;
+                    break;
+                }
+                case TransitionStyle.Checker:
+                {
+                    var cell = pc.cells.Count > 0 ? pc.cells[0] : Vector2Int.zero;
+                    float sgn = ((cell.x + cell.y) & 1) == 0 ? 1f : -1f;
+                    float y, sc;
+                    if (leaving)
+                    {
+                        float kk = Mathf.Clamp01(k);
+                        float part = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(kk * 3f));          // gaps open first
+                        y = sgn * 1.4f * kk * kk;
+                        sc = (1f - 0.2f * part) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((kk - 0.4f) / 0.6f)));
+                    }
+                    else
+                    {
+                        float u = Mathf.Clamp01(1f - k);
+                        y = sgn * 1.4f * (1f - u) * (1f - u);
+                        sc = u < 0.7f ? 0.8f * Mathf.SmoothStep(0f, 1f, u / 0.7f) : 0.8f + 0.2f * EaseOutBack((u - 0.7f) / 0.3f);   // closes the gaps with a pop
+                    }
+                    t.localPosition = pc.home + Vector3.up * y;
+                    t.localRotation = Quaternion.identity;
+                    t.localScale = new Vector3(sc, Mathf.Max(0.01f, sc), sc);
+                    break;
+                }
                 case TransitionStyle.Rain:
                 {
                     float kk = Mathf.Max(0f, k);
@@ -353,7 +430,8 @@ namespace RoadPuzzle
                     t.localPosition = pc.home + Vector3.up * y;
                     // leaving tiles tip over a little and shrink away; arriving tiles fall straight and grow in
                     t.localRotation = leaving ? Quaternion.Euler(pc.spin.x * 35f * kk, 0f, pc.spin.z * 35f * kk) : Quaternion.identity;
-                    t.localScale = Vector3.one * (leaving ? 1f - kk : 1f - 0.6f * kk);
+                    t.localScale = Vector3.one * (1f - kk);   // grows in from nothing instead of popping in at 40 %
+                    if (!leaving && k < 0f) { float q = -k; t.localScale = new Vector3(1f + 0.9f * q, 1f - 1.6f * q, 1f + 0.9f * q); }   // landing squash
                     break;
                 }
             }
@@ -365,10 +443,12 @@ namespace RoadPuzzle
         {
             switch (splitStyle)
             {
-                case TransitionStyle.Rows: return leaving ? 0.45f : 0.6f;
-                case TransitionStyle.Vortex: return leaving ? 0.5f : 0.6f;
-                case TransitionStyle.Wave: return leaving ? 0.4f : 0.5f;
-                default: return leaving ? 0.4f : 0.5f;
+                case TransitionStyle.Rows: return leaving ? 0.55f : 0.75f;
+                case TransitionStyle.Vortex: return leaving ? 0.55f : 0.72f;
+                case TransitionStyle.Wave: return leaving ? 0.45f : 0.62f;
+                case TransitionStyle.Shuffle: return leaving ? 0.55f : 0.65f;
+                case TransitionStyle.Checker: return leaving ? 0.5f : 0.65f;
+                default: return leaving ? 0.45f : 0.6f;
             }
         }
 
@@ -383,13 +463,15 @@ namespace RoadPuzzle
                     if (t01 < 0.8f) { float u = t01 / 0.8f; return 1f - u * u; }
                     return -0.1f * Mathf.Sin((t01 - 0.8f) / 0.2f * Mathf.PI);
                 case TransitionStyle.Wave: return 1f - EaseOutBack(t01);
-                default: return 1f - EaseOutCubic(t01);
+                default: { float u = 1f - t01; return u * u * u * u; }   // ease-out quart: a long, soft settle
             }
         }
 
         IEnumerator Run(bool leaving)
         {
             if (splitStyle == TransitionStyle.Ripple) { yield return RunRipple(leaving); yield break; }
+            if (IsGlobalRowStyle(splitStyle)) { yield return RunRowsGlobal(leaving); yield break; }
+            RetimeSweep();   // the island may have been moved onto the other island's grid since it was cut
             float dur = PieceTime(leaving), maxDelay = 0f;
             // arriving reverses the leaving order (far row / outer ring first, ...)
             if (!leaving && (splitStyle == TransitionStyle.Rows || splitStyle == TransitionStyle.Vortex))
@@ -408,7 +490,7 @@ namespace RoadPuzzle
                     // resting = not yet taken off (leaving) / fully landed (arriving): drawn by the island mesh
                     bool rest = leaving ? time <= pc.delay : t01 >= 1f;
                     SetAtRest(pc, rest);
-                    bool hidden = splitStyle != TransitionStyle.Rows && (leaving ? t01 >= 1f : time < pc.delay);
+                    bool hidden = leaving ? t01 >= 1f : (splitStyle != TransitionStyle.Rows && time < pc.delay);
                     if (pc.t.gameObject.activeSelf == hidden) pc.t.gameObject.SetActive(!hidden);
                     if (hidden) continue;
                     Pose(pc, rest ? 0f : K(t01, leaving), leaving);
@@ -495,6 +577,278 @@ namespace RoadPuzzle
                     else PoseRipple(pc, u, leaving);
                 }
                 if (restDirty) RebuildRest();
+                yield return null;
+            }
+            rippleStart = float.NaN;
+        }
+
+        // ------------------------------------------------------------ shared sweep timing (old + new island morph together)
+        const float WaveRate = 0.028f, RainRate = 0.025f;   // seconds per world diagonal unit
+        float sweepBase = float.NaN;
+
+        /// <summary>Both islands start their diagonal sweeps from the same world x+z.</summary>
+        public void SetSweep(float worldMin) { sweepBase = worldMin; }
+
+        /// <summary>Smallest world (x + z) over this island's cells.</summary>
+        public float SweepMin()
+        {
+            float lo = float.MaxValue;
+            foreach (var p in DrawnCells()) { var w = transform.TransformPoint(CellPos(p)); lo = Mathf.Min(lo, w.x + w.z); }
+            return lo == float.MaxValue ? 0f : lo;
+        }
+
+        /// <summary>Deterministic 0..1 from a world position: the same spot gets the same jitter on both islands.</summary>
+        static float Hash01(Vector3 w, int salt)
+        {
+            float h = Mathf.Sin(Mathf.Round(w.x * 2f) * 12.9898f + Mathf.Round(w.z * 2f) * 78.233f + salt * 37.719f) * 43758.5453f;
+            return h - Mathf.Floor(h);
+        }
+
+        static bool IsSweepStyle(TransitionStyle s) => s == TransitionStyle.Wave || s == TransitionStyle.Rain || s == TransitionStyle.Shuffle || s == TransitionStyle.Checker;
+
+        /// <summary>Per-piece start times from WORLD positions and the shared sweep start.</summary>
+        void RetimeSweep()
+        {
+            if (!IsSweepStyle(splitStyle)) return;
+            float sweep0 = float.IsNaN(sweepBase) ? SweepMin() : sweepBase;
+            foreach (var pc in pieces)
+            {
+                if (pc.cells.Count == 0) continue;
+                var wp = transform.TransformPoint(CellPos(pc.cells[0]));
+                float diag = wp.x + wp.z - sweep0;
+                int wpar = (Mathf.RoundToInt(wp.x) + Mathf.RoundToInt(wp.z)) & 1;
+                float delay;
+                switch (splitStyle)
+                {
+                    case TransitionStyle.Wave: delay = diag * WaveRate + Hash01(wp, 1) * 0.03f; break;
+                    case TransitionStyle.Shuffle: delay = Hash01(wp, 2) * 0.45f; break;
+                    case TransitionStyle.Checker: delay = (wpar == 0 ? 0f : 0.16f) + diag * 0.009f; break;
+                    default: delay = diag * RainRate + Hash01(wp, 3) * 0.12f; break;
+                }
+                var key = wp;
+                if (pc.isSub)
+                {
+                    var off = pc.subOff; key = wp + off;
+                    switch (splitStyle)
+                    {
+                        case TransitionStyle.Wave: delay += (off.x + off.z) * WaveRate + Hash01(key, 7) * 0.015f; break;
+                        case TransitionStyle.Shuffle: delay += Hash01(key, 8) * 0.12f; break;
+                        case TransitionStyle.Checker: break;
+                        default: delay += (off.x + off.z) * RainRate + Hash01(key, 9) * 0.06f; break;
+                    }
+                }
+                pc.delay = Mathf.Max(0f, delay);
+                pc.spin = new Vector3(Hash01(key, 10) * 2f - 1f, Hash01(key, 11) * 2f - 1f, Hash01(key, 12) * 2f - 1f);
+            }
+        }
+
+        /// <summary>Scales a rigid pose about the island centre, so a leaving island shrinks away instead of popping out
+        /// (and an arriving one grows in) at the far ends of its motion.</summary>
+        void ScaleAbout(Piece pc, float sc)
+        {
+            if (sc >= 0.999f) return;
+            var c = BoardCenter;
+            pc.t.localPosition = c + (pc.t.localPosition - c) * sc;
+            pc.t.localScale = Vector3.one * Mathf.Max(0.001f, sc);
+        }
+
+        // ------------------------------------------------------------ scroll / tilt / fold (whole rows, one shared motion)
+        static bool IsRowStyle(TransitionStyle s) => s == TransitionStyle.Rows || IsGlobalRowStyle(s);
+        static bool IsGlobalRowStyle(TransitionStyle s) => s == TransitionStyle.Scroll || s == TransitionStyle.Tilt || s == TransitionStyle.Fold || s == TransitionStyle.Spin;
+
+        const float ScrollRadius = 0.95f;
+        const float ScrollLag = 4.2f;   // the unrolling island trails the rolling one by this much (just clear of its roll)
+        static float ScrollPad => Mathf.Max(ScrollLag + 0.5f, 2f * Mathf.PI * ScrollRadius + 0.3f);
+
+        /// <summary>World z where this island's scroll starts / is fully rolled (both islands share one roll front).</summary>
+        public Vector2 ScrollSpan()
+        {
+            float z = transform.position.z;
+            return new Vector2(z - BorderRing - 0.5f, z + shown.H - 1 + BorderRing + ScrollPad);
+        }
+
+        float GlobalTime(bool leaving)
+        {
+            switch (splitStyle)
+            {
+                case TransitionStyle.Tilt: return leaving ? 0.6f : 0.85f;
+                case TransitionStyle.Fold: return leaving ? 0.85f : 0.95f;
+                case TransitionStyle.Spin: return leaving ? 0.6f : 0.8f;
+                default: return 1f;
+            }
+        }
+
+        /// <summary>Places a row slab so the row's surface point (0, top, row) lands on 'target' with rotation r.</summary>
+        static void PlaceRow(Piece pc, Quaternion r, Vector3 target)
+        {
+            const float top = HeightUnit;
+            pc.t.localRotation = r;
+            pc.t.localPosition = target - r * new Vector3(0f, top, pc.s);
+            if (pc.t.localScale != Vector3.one) pc.t.localScale = Vector3.one;
+        }
+
+        static void PlaceHome(Piece pc)
+        {
+            pc.t.localPosition = Vector3.zero; pc.t.localRotation = Quaternion.identity; pc.t.localScale = Vector3.one;
+        }
+
+        /// <summary>a = roll front (local z) for Scroll, else time 0..1.</summary>
+        void PoseGlobal(Piece pc, float a, bool leaving, float zMin, float zMax, out bool rest, out bool hidden)
+        {
+            const float top = HeightUnit;
+            rest = hidden = false;
+            float y = pc.s;
+            switch (splitStyle)
+            {
+                case TransitionStyle.Scroll:
+                {
+                    // rolled with the grass inside: a row that the front has passed wraps onto a cylinder of ScrollRadius
+                    float th = leaving ? (a - y) / ScrollRadius : (y - a) / ScrollRadius;
+                    if (th <= 0f) { rest = true; PlaceHome(pc); return; }
+                    if (th >= 2f * Mathf.PI - 0.05f) { hidden = true; return; }
+                    float r = ScrollRadius, lift = r * (1f - Mathf.Cos(th)), along = r * Mathf.Sin(th);
+                    PlaceRow(pc, Quaternion.AngleAxis((leaving ? th : -th) * Mathf.Rad2Deg, Vector3.right),
+                             new Vector3(0f, top + lift, leaving ? a - along : a + along));
+                    // leaving: once the whole island is rolled, the roll shrinks to nothing as it rolls on (arriving: grows
+                    // in before it starts unrolling)
+                    float past = leaving ? (a - (zMax + 0.5f)) / 2.5f : ((zMin - 0.5f) - a) / 2.5f;
+                    float rs = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(past));
+                    if (rs < 0.999f)
+                    {
+                        var axis = new Vector3((shown.W - 1) * 0.5f, top + r, a);
+                        pc.t.localPosition = axis + (pc.t.localPosition - axis) * rs;
+                        pc.t.localScale = Vector3.one * Mathf.Max(0.001f, rs);
+                    }
+                    return;
+                }
+                case TransitionStyle.Tilt:
+                {
+                    float ang, rise, slide; Vector3 pivot;
+                    if (leaving)
+                    {
+                        if (a <= 0f) { rest = true; PlaceHome(pc); return; }
+                        if (a >= 1f) { hidden = true; return; }
+                        float e = Mathf.Pow(a, 1.6f);                      // tips, then drops away fast
+                        ang = 42f * e; rise = -6.5f * e * e; slide = 2.2f * e;
+                        pivot = new Vector3(0f, TerrainBuilder.Bottom, zMax + 0.5f);
+                    }
+                    else
+                    {
+                        if (a >= 1f) { rest = true; PlaceHome(pc); return; }
+                        float kk = 1f - EaseOutBack(a);                    // swings down and rocks once past rest
+                        ang = -38f * kk; rise = 5.5f * kk; slide = -1.5f * kk;
+                        pivot = new Vector3(0f, TerrainBuilder.Bottom, zMin - 0.5f);
+                    }
+                    var q = Quaternion.AngleAxis(ang, Vector3.right);
+                    pc.t.localRotation = q;
+                    pc.t.localPosition = pivot - q * pivot + new Vector3(0f, rise, slide);
+                    pc.t.localScale = Vector3.one;
+                    ScaleAbout(pc, leaving ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((a - 0.55f) / 0.45f)) : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(a / 0.3f)));
+                    return;
+                }
+                case TransitionStyle.Spin:
+                {
+                    // rigid island: spins about its own centre while it shrinks away / pops in with an overshoot
+                    var c = BoardCenter;
+                    float yaw, sc, lift;
+                    if (leaving)
+                    {
+                        if (a <= 0f) { rest = true; PlaceHome(pc); return; }
+                        if (a >= 1f) { hidden = true; return; }
+                        float e = a * a;
+                        yaw = 220f * e; sc = 1f - Mathf.SmoothStep(0f, 1f, a); lift = 1.2f * Mathf.Sin(a * Mathf.PI * 0.5f);
+                    }
+                    else
+                    {
+                        if (a >= 1f) { rest = true; PlaceHome(pc); return; }
+                        float e = 1f - (1f - a) * (1f - a) * (1f - a);
+                        yaw = -220f * (1f - e); sc = Mathf.Max(0f, EaseOutBack(a)); lift = 1.2f * (1f - e);
+                    }
+                    var q = Quaternion.Euler(0f, yaw, 0f);
+                    pc.t.localRotation = q;
+                    pc.t.localScale = Vector3.one * Mathf.Max(0.001f, sc);
+                    pc.t.localPosition = c + Vector3.up * lift - q * (c * sc);
+                    return;
+                }
+                default: // Fold
+                {
+                    float phi, sink; int i; float centre;
+                    if (leaving)
+                    {
+                        if (a <= 0f) { rest = true; PlaceHome(pc); return; }
+                        if (a >= 1f) { hidden = true; return; }
+                        phi = 86f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(a / 0.62f));
+                        float u = Mathf.Clamp01((a - 0.5f) / 0.5f);
+                        sink = 5.5f * u * u;
+                        i = Mathf.RoundToInt(zMax - y);
+                        float c = Mathf.Cos(phi * Mathf.Deg2Rad);
+                        centre = zMax + 0.5f - (i + 0.5f) * c;
+                    }
+                    else
+                    {
+                        if (a >= 1f) { rest = true; PlaceHome(pc); return; }
+                        float ur = 1f - Mathf.Clamp01(a / 0.35f);
+                        sink = 5.5f * ur * ur;                             // the folded stack rises from below
+                        float uo = Mathf.Clamp01((a - 0.25f) / 0.75f);
+                        phi = 86f * (1f - EaseOutBack(uo));                // then opens out, overshooting a touch
+                        i = Mathf.RoundToInt(y - zMin);
+                        float c = Mathf.Cos(phi * Mathf.Deg2Rad);
+                        centre = zMin - 0.5f + (i + 0.5f) * c;
+                    }
+                    float sn = Mathf.Sin(phi * Mathf.Deg2Rad);
+                    bool even = (i & 1) == 0;
+                    float alpha = leaving ? (even ? phi : -phi) : (even ? -phi : phi);
+                    PlaceRow(pc, Quaternion.AngleAxis(alpha, Vector3.right), new Vector3(0f, top + sn * 0.5f - sink, centre));
+                    ScaleAbout(pc, leaving ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((a - 0.6f) / 0.4f)) : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(a / 0.3f)));
+                    return;
+                }
+            }
+        }
+
+        IEnumerator RunRowsGlobal(bool leaving)
+        {
+            float zMin = -BorderRing, zMax = shown.H - 1 + BorderRing;
+            bool scroll = splitStyle == TransitionStyle.Scroll;
+            if (scroll && float.IsNaN(rippleStart))
+            {
+                var span = ScrollSpan();
+                rippleStart = span.x;
+                rippleSpeed = (span.y - span.x) / 1.7f;
+            }
+            float scrollEnd = ScrollSpan().y;
+            float dur = GlobalTime(leaving);
+            for (float time = 0f; ;)
+            {
+                time += Mathf.Min(Time.deltaTime, MaxStep);
+                float a; bool done;
+                if (scroll)
+                {
+                    float front = RippleFront(time);
+                    done = front >= scrollEnd;
+                    a = front - transform.position.z - (leaving ? 0f : ScrollLag);
+                }
+                else
+                {
+                    a = Mathf.Clamp01(time / dur);
+                    done = a >= 1f;
+                }
+                foreach (var pc in pieces)
+                {
+                    if (!pc.t) continue;
+                    bool rest, hidden;
+                    PoseGlobal(pc, a, leaving, zMin, zMax, out rest, out hidden);
+                    SetAtRest(pc, rest);
+                    if (pc.t.gameObject.activeSelf == hidden) pc.t.gameObject.SetActive(!hidden);
+                }
+                if (restDirty) RebuildRest();
+                // the whole island moves at once: fade its shadow with the motion instead of popping it
+                if (!scroll && islandShadowMat)
+                {
+                    var sc = islandShadowMat.color;
+                    sc.a = IslandShadowAlpha * (leaving ? 1f - a : a * a);
+                    islandShadowMat.color = sc;
+                }
+                if (done) break;
                 yield return null;
             }
             rippleStart = float.NaN;

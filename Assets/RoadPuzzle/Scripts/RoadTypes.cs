@@ -40,11 +40,27 @@ namespace RoadPuzzle
         public int decorSeed;  // visual variety only, travels with the tile
         public int vehicle;     // which vehicle a start / goal belongs to (0 = the first car)
         public bool crossing;   // 4-way crossing: traffic goes straight over it, no turning (two roads cross)
+        public int gate;        // 0 none, v + 1 = a coloured gate: only vehicle v may drive over this tile
+        public int oneWay;      // 0 none, 1 + Dir = one-way: traffic must leave this tile towards Dir (Rotate turns the arrow)
+        public int link;        // 0 none, group id: linked tiles rotate / raise / lower together
+        public int seesaw;      // 0 none, group id: raising one tile of the group lowers the others (and back)
+        public int overpass;    // 0 none, 1 = bridge runs N-S one level up (E-W road under it), 2 = bridge runs E-W
+        public int tunnel;      // 0 none, pair id: driving into this tunnel mouth comes out of its partner
+        public bool ice;        // ice tile: pushed, it keeps sliding over water until it hits land
+        public bool blocker;    // an animal stands here: no vehicle can pass (it moves with its tile)
+        public bool star;       // optional star on the road: a vehicle driving over it collects it
 
         public bool IsWater => height <= 0;
         public bool HasRoad => !IsWater && (isRamp || roadMask != 0);
         public int Mask => isRamp ? (DirUtil.Bit(rampUp) | DirUtil.Bit(DirUtil.Opp(rampUp))) : roadMask;
-        public int EdgeHeight(Dir side) => isRamp && side == rampUp ? height + 1 : height;
+        public int EdgeHeight(Dir side)
+        {
+            if (isRamp && side == rampUp) return height + 1;
+            if (overpass != 0) { bool ns = side == Dir.N || side == Dir.S; if ((overpass == 1) == ns) return height + 1; }
+            return height;
+        }
+        /// <summary>Traffic must go straight over this tile (a crossing or an overpass).</summary>
+        public bool StraightOnly => crossing || overpass != 0;
     }
 
     public static class ToolInfo

@@ -8,7 +8,8 @@ namespace RoadPuzzle
         Rotate, Push, Swap, Copy, Destroy, Raise, Lower,
         Undo, Restart, LevelStart, PopupOpen, OutOfTools,
         CarLaunch, CarExplode, Win, AllComplete,
-        ToolLand, ToolDone
+        ToolLand, ToolDone,
+        Transition, TransitionLand
     }
 
     /// <summary>Maps game events to audio clips. A random clip is picked per play, with slight pitch variation.</summary>
@@ -30,6 +31,12 @@ namespace RoadPuzzle
         public AudioClip engineLoop;
         [Range(0f, 1f)] public float engineVolume = 0.3f;
         public float enginePitch = 1.2f;
+
+        [Header("Background music (loops, under everything)")]
+        public AudioClip music;
+        [Tooltip("Played one after another (random start), with a short pause between tracks. Overrides 'music' when set.")]
+        public AudioClip[] musicTracks;
+        [Range(0f, 1f)] public float musicVolume = 0.28f;
 
         public Entry Get(Sfx id)
         {

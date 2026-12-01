@@ -18,6 +18,8 @@ namespace RoadPuzzle
         [Range(0f, 0.4f)] public float topUiFraction = 0.09f;
         [Tooltip("Extra zoom on top of 'fit between the UI bars' (clamped so the map never gets wider than the screen).")]
         public float mapZoom = 1.36f;
+        [Tooltip("How far the player may zoom in (pinch / mouse wheel), as a multiple of the fitted view.")]
+        [Range(1f, 4f)] public float maxUserZoom = 2.2f;
         [Range(0f, 0.4f)] public float bottomUiFraction = 0.22f;
 
         const string KeyUnlocked = "RP_Unlocked";
@@ -64,6 +66,7 @@ namespace RoadPuzzle
             Screen.orientation = ScreenOrientation.Portrait;
 
             SfxPlayer.Create(gameObject, soundSet);
+            SfxPlayer.MusicPlay();
             cam = Camera.main;
             if (cam)
             {
@@ -171,7 +174,8 @@ namespace RoadPuzzle
             ui.HideOverlays();
             ui.SetToolbarVisible(false);
             ui.SetStep(null, 0, 0, "", false);
-            SfxPlayer.Play(Sfx.Push);
+            SfxPlayer.Play(Sfx.Transition);                // a soft whoosh as the old island leaves
+            SfxPlayer.MusicDuck(1.6f, 0.45f);              // like the original: the music dips under the change
             var style = StyleFor(index);
 
             // Both islands live side by side for the whole change so the old one can still be leaving while the
@@ -191,7 +195,7 @@ namespace RoadPuzzle
             SetupLevel(index);                             // new island, theme, camera fit
             ui.SetToolbarVisible(false);                   // it comes back once the new island has landed
             transitioning = busy = true;
-            view.HideDecor();
+            view.HideDecor(true);                          // trees + road ride in on their tiles; flags / cars pop in after
             view.PrepareIntro(style);
             view.HideRoute();
             oldView.HideRoute();
@@ -204,6 +208,9 @@ namespace RoadPuzzle
             shift = new Vector3(Mathf.Round(shift.x), 0f, Mathf.Round(shift.z));
             oldView.transform.position += shift;
             cam0.pos += shift;
+            // one shared sweep start for both islands: each old tile hands over to the new tile on the same spot
+            float sweep = Mathf.Min(oldView.SweepMin(), view.SweepMin());
+            oldView.SetSweep(sweep); view.SetSweep(sweep);
             ApplyLook(look0);
             ApplyCamera(cam0);
 
@@ -219,16 +226,58 @@ namespace RoadPuzzle
                 view.SetRipple(lo - 2.6f, speed);
             }
 
+            bool scroll = style == TransitionStyle.Scroll;
+            if (scroll)
+            {
+                // one roll front for both: the old island rolls up and the new one unrolls a roll's length behind it
+                Vector2 s0 = oldView.ScrollSpan(), s1 = view.ScrollSpan();
+                float lo = Mathf.Min(s0.x, s1.x), hi = Mathf.Max(s0.y, s1.y);
+                float speed = (hi - lo) / 1.75f;
+                oldView.SetRipple(lo, speed);
+                view.SetRipple(lo, speed);
+            }
+
             // the new island follows right behind the leaving sweep instead of piling on top of it
-            float overlap = ripple ? 0f : style == TransitionStyle.Rows ? 0.3f : 0.35f;
-            float blend = ripple ? 1.7f : 1.2f;
+            float overlap;
+            switch (style)
+            {
+                case TransitionStyle.Ripple: case TransitionStyle.Scroll: overlap = 0f; break;
+                case TransitionStyle.Rows: overlap = 0.3f; break;
+                case TransitionStyle.Tilt: overlap = 0.48f; break;
+                case TransitionStyle.Fold: overlap = 0.42f; break;
+                case TransitionStyle.Shuffle: overlap = 0.3f; break;
+                case TransitionStyle.Checker: overlap = 0.28f; break;
+                case TransitionStyle.Wave: overlap = 0.22f; break;
+                case TransitionStyle.Rain: overlap = 0.2f; break;
+                case TransitionStyle.Spin: overlap = 0.4f; break;
+                default: overlap = 0.35f; break;
+            }
+            float blend = ripple ? 1.8f : scroll ? 2.0f : style == TransitionStyle.Fold ? 1.5f : 1.4f;
             yield return null;                             // the first animated frame gets a normal delta time
-            StartCoroutine(Blend(blend, k => { ApplyLook(LerpLook(look0, look1, k)); ApplyCamera(LerpCamera(cam0, cam1, k)); }));
+            var blending = StartCoroutine(Blend(blend, k =>
+            {
+                // the backdrop washes a little lighter in the middle of the colour change, like the original's flash
+                var l = LerpLook(look0, look1, k);
+                float flash = Mathf.Sin(k * Mathf.PI) * 0.22f;
+                l.bgBottom = Color.Lerp(l.bgBottom, Color.white, flash); l.bgTop = Color.Lerp(l.bgTop, Color.white, flash);
+                ApplyLook(l);
+                // cinematic: the camera breathes out a little and orbits gently around the change, then settles
+                var c = LerpCamera(cam0, cam1, k);
+                float w = Mathf.Sin(k * Mathf.PI);
+                float yaw = 8f * w * w;
+                var orbit = Quaternion.Euler(0f, yaw, 0f);
+                var pivot = view ? view.WorldCenter : Vector3.zero;
+                c.pos = pivot + orbit * (c.pos - pivot);
+                c.rot = orbit * c.rot;
+                c.size *= 1f + 0.12f * w;
+                ApplyCamera(c);
+            }));
             var leaving = StartCoroutine(oldView.RunOut());
             if (overlap > 0f) yield return new WaitForSeconds(overlap);
-            SfxPlayer.Play(Sfx.Swap);
+            SfxPlayer.Play(Sfx.TransitionLand);           // an airy shimmer as the new one arrives
             yield return view.AnimateIn();
             yield return leaving;
+            yield return blending;                         // never snap the camera / colours to their end values
             Destroy(oldView.gameObject);
             leavingView = null;
             ApplyLook(look1);
@@ -352,6 +401,8 @@ namespace RoadPuzzle
                 SfxPlayer.Play(Sfx.PopupOpen);
                 ui.ShowNewTools(def.newTools, null);
             }
+            // a level that introduces a map mechanic says what it does
+            if (!string.IsNullOrEmpty(def.note)) ui.Toast(def.note, 4.5f, true);
         }
 
         void TickTimer()
@@ -799,6 +850,20 @@ namespace RoadPuzzle
         {
             // finish drawing every route all the way to its goal first, then all vehicles set off together
             var paths = Board.FindAllPaths() ?? new List<List<Vector2Int>> { path };
+            // stars: route a vehicle over each star it can reach on its way
+            var stars = new List<Vector2Int>();
+            for (int x = 0; x < Board.W; x++) for (int y = 0; y < Board.H; y++) if (Board[x, y].star) stars.Add(new Vector2Int(x, y));
+            foreach (var st in stars)
+                for (int v = 0; v < paths.Count; v++)
+                {
+                    if (paths[v].Contains(st)) break;
+                    // keep stars already on this vehicle's route
+                    var via = Board.FindPathVia(v, st);
+                    if (via == null) continue;
+                    bool keeps = true;
+                    foreach (var other in stars) if (other != st && paths[v].Contains(other) && !via.Contains(other)) keeps = false;
+                    if (keeps) { paths[v] = via; break; }
+                }
             for (int v = 0; v < paths.Count; v++) view.ShowRoute(v, paths[v]);
             busy = true; won = true;
             ClearPicks();
@@ -816,7 +881,24 @@ namespace RoadPuzzle
                 StartCoroutine(CountDown(DriveVehicle(vc, paths[v], v == 0, v), running));
                 if (paths.Count > 1) yield return new WaitForSeconds(0.12f);   // a small stagger reads nicer
             }
-            while (running[0] > 0) yield return null;
+            int collected = 0;
+            while (running[0] > 0)
+            {
+                // a star pops when any vehicle passes over it
+                foreach (var st in stars)
+                {
+                    var sp = BoardView.CellPos(st);
+                    for (int v = 0; v < paths.Count; v++)
+                    {
+                        var vc = VehicleCar(v);
+                        if (!vc) continue;
+                        var lp = vc.transform.localPosition;
+                        if (new Vector2(lp.x - sp.x, lp.z - sp.z).sqrMagnitude < 0.2f && view.CollectStar(st)) { collected++; SfxPlayer.Play(Sfx.Copy); }
+                    }
+                }
+                yield return null;
+            }
+            if (stars.Count > 0) ui.Toast("★ " + collected + " / " + stars.Count + " stars", 2.2f, true);
 
             UnlockNext();
             yield return new WaitForSeconds(1.1f);
@@ -847,6 +929,33 @@ namespace RoadPuzzle
             if (mat) Destroy(mat);
         }
 
+        /// <summary>The finish block's elastic spring after the kick: overshoots up, wobbles, settles back into the island.</summary>
+        IEnumerator GoalBlockSpring(Vector2Int goal, float sink)
+        {
+            const float settle = 1.0f;
+            for (float tt = 0f; tt < settle;)
+            {
+                tt = Mathf.Min(settle, tt + Time.deltaTime);
+                float dy = 0.34f * Mathf.Exp(-5.5f * tt) * Mathf.Sin(13f * tt) - sink * Mathf.Exp(-9f * tt) * Mathf.Cos(13f * tt);
+                float sq = -0.06f * Mathf.Exp(-6f * tt) * Mathf.Sin(13f * tt + 0.6f);
+                if (view) view.KickSet(goal, dy, sq);
+                yield return null;
+            }
+            if (view) view.KickEnd(goal);
+        }
+
+        /// <summary>How far from p along dir until outside the board (plus a margin for the decorative border).</summary>
+        static float DistanceToLeave(Vector2 p, Vector2 dir, int w, int h, float margin)
+        {
+            float minX = -0.5f - margin, maxX = w - 0.5f + margin, minY = -0.5f - margin, maxY = h - 0.5f + margin;
+            float t = float.MaxValue;
+            if (dir.x > 1e-4f) t = Mathf.Min(t, (maxX - p.x) / dir.x);
+            if (dir.x < -1e-4f) t = Mathf.Min(t, (minX - p.x) / dir.x);
+            if (dir.y > 1e-4f) t = Mathf.Min(t, (maxY - p.y) / dir.y);
+            if (dir.y < -1e-4f) t = Mathf.Min(t, (minY - p.y) / dir.y);
+            return t == float.MaxValue ? 2f : Mathf.Max(0.5f, t);
+        }
+
         static IEnumerator CountDown(IEnumerator e, int[] counter)
         {
             yield return e;
@@ -870,6 +979,16 @@ namespace RoadPuzzle
                     var a = pts[i]; var b = pts[i + 1];
                     float len = Vector3.Distance(a, b);
                     if (len < 0.001f) continue;
+                    if (len > 0.9f)
+                    {
+                        // tunnel: vanish into one mouth, pop out of the other
+                        view.SpawnPoof(a + Vector3.up * 0.1f, new Color(0.3f, 0.3f, 0.32f), 0.5f);
+                        car.transform.localPosition = b;
+                        view.SpawnPoof(b + Vector3.up * 0.1f, new Color(0.3f, 0.3f, 0.32f), 0.5f);
+                        car.transform.localRotation = Quaternion.LookRotation(i + 2 < pts.Count ? new Vector3(pts[i + 2].x - b.x, 0f, pts[i + 2].z - b.z).normalized + Vector3.forward * 1e-4f : car.transform.forward) * Quaternion.Euler(0, AnimalLevel && lead ? 0f : tileSet.carYawOffset, 0);
+                        yield return new WaitForSeconds(0.12f);
+                        continue;
+                    }
                     var look = Quaternion.LookRotation(new Vector3(b.x - a.x, 0f, b.z - a.z).normalized);
                     for (float t = 0f; t < 1f;)
                     {
@@ -928,6 +1047,16 @@ namespace RoadPuzzle
                     var a = pts[i]; var b = pts[i + 1];
                     float len = Vector3.Distance(a, b);
                     if (len < 0.001f) continue;
+                    if (len > 0.9f)
+                    {
+                        // tunnel: vanish into one mouth, pop out of the other
+                        view.SpawnPoof(a + Vector3.up * 0.1f, new Color(0.3f, 0.3f, 0.32f), 0.5f);
+                        car.transform.localPosition = b;
+                        view.SpawnPoof(b + Vector3.up * 0.1f, new Color(0.3f, 0.3f, 0.32f), 0.5f);
+                        car.transform.localRotation = Quaternion.LookRotation(i + 2 < pts.Count ? new Vector3(pts[i + 2].x - b.x, 0f, pts[i + 2].z - b.z).normalized + Vector3.forward * 1e-4f : car.transform.forward) * Quaternion.Euler(0, AnimalLevel && lead ? 0f : tileSet.carYawOffset, 0);
+                        yield return new WaitForSeconds(0.12f);
+                        continue;
+                    }
                     // engine: accelerate through the first segments, work harder uphill, lift off at the end
                     float climb = (b.y - a.y) / len;
                     float rpm = Mathf.Lerp(2100f, 2700f, Mathf.Clamp01(i / 4f)) + Mathf.Max(0f, climb) * 900f - Mathf.Max(0f, -climb) * 400f;
@@ -989,44 +1118,58 @@ namespace RoadPuzzle
                     car.transform.localScale = new Vector3(baseScale.x * (1f + 0.14f * e), baseScale.y * (1f - 0.22f * e), baseScale.z * (1f + 0.14f * e));
                     yield return null;
                 }
-                // 3. kick: the block springs up past its rest height and wobbles back (damped spring); the car is thrown
+                // 3. kick: the block springs up past its rest height and wobbles back; the car is thrown clear of the
+                //    island in a high arc, tumbling, and only blows up when it hits the ground below
                 if (lead) SfxPlayer.EngineRpm(4200f, 0.6f);
                 SfxPlayer.Play(Sfx.ToolLand);
                 view.SpawnRing(start + Vector3.up * 0.02f, new Color(1f, 1f, 1f, 0.8f), 2.2f, 0.32f);
                 view.EmitFx(start + Vector3.up * 0.05f, Vector3.zero, new Color(1f, 0.95f, 0.85f), 12, 0.2f, 1.3f, 0.45f, 0.6f, 0.3f);
+                StartCoroutine(GoalBlockSpring(goal, sink));
+
+                // throw: outward from the island (and on along the road), far enough to clear its edge
+                var centre = new Vector3((Board.W - 1) * 0.5f, 0f, (Board.H - 1) * 0.5f);
+                var away = new Vector3(start.x - centre.x, 0f, start.z - centre.z);
+                // lean the throw towards the camera so the fall and the crash are always in view (never behind the island)
+                var camFwd = cam ? view.transform.InverseTransformDirection(cam.transform.forward) : new Vector3(1f, 0f, 1f);
+                var toCam = new Vector3(-camFwd.x, 0f, -camFwd.z).normalized;
+                var throwDir = toCam * 1.2f + (away.sqrMagnitude > 0.01f ? away.normalized : lastDir) * 0.5f + lastDir * 0.3f;
+                throwDir.y = 0f; if (throwDir.sqrMagnitude < 1e-4f) throwDir = toCam; throwDir.Normalize();
+                float clear = DistanceToLeave(new Vector2(start.x, start.z), new Vector2(throwDir.x, throwDir.z), Board.W, Board.H, 1.4f) + 0.6f;
+                const float floorY = -2.4f, grav = 15f;
+                float v0 = Mathf.Lerp(5.2f, 7.5f, Mathf.Clamp01((clear - 2f) / 6f));   // longer throws go higher
+                float y0 = start.y - sink;
+                float tLand = (v0 + Mathf.Sqrt(v0 * v0 + 2f * grav * (y0 - floorY))) / grav;
+                float hSpeed = clear / tLand;
+                var spinAxis = Vector3.Cross(Vector3.up, throwDir).normalized;
+                var twist = Random.Range(-160f, 160f);
                 float nextTrail = 0f;
-                const float flight = 0.75f, settle = 1.0f;
-                for (float tt = 0f; tt < settle;)
+                var launchPos = start + Vector3.down * sink;
+                for (float tt = 0f; ; )
                 {
-                    tt = Mathf.Min(settle, tt + Time.deltaTime);
-                    // block: damped spring from the loaded dip, overshooting well above rest first
-                    float dy = 0.34f * Mathf.Exp(-5.5f * tt) * Mathf.Sin(13f * tt) - sink * Mathf.Exp(-9f * tt) * Mathf.Cos(13f * tt);
-                    float sq = -0.06f * Mathf.Exp(-6f * tt) * Mathf.Sin(13f * tt + 0.6f);
-                    view.KickSet(goal, dy, sq);
-                    if (car && tt <= flight)
+                    tt += Time.deltaTime;
+                    float tc = Mathf.Min(tt, tLand);
+                    var pos = launchPos + throwDir * (hSpeed * tc) + Vector3.up * (v0 * tc - 0.5f * grav * tc * tc);
+                    car.transform.localPosition = pos;
+                    float k = tc / tLand;
+                    // elastic stretch from the kick, then a tumble all the way down
+                    float st = 1f + 0.35f * Mathf.Exp(-tc * 9f) * Mathf.Cos(tc * 36f);
+                    car.transform.localScale = new Vector3(baseScale.x / Mathf.Sqrt(st), baseScale.y * st, baseScale.z / Mathf.Sqrt(st));
+                    car.transform.localRotation = Quaternion.AngleAxis(k * 540f, spinAxis) * Quaternion.AngleAxis(k * twist, Vector3.up) * baseRot;
+                    if (Time.time >= nextTrail)
                     {
-                        float k = tt / flight;
-                        // first instant: riding the block's top; then thrown up on an arc, flipping and stretching
-                        float rise = 1f - (1f - k) * (1f - k);
-                        var ride = start + Vector3.up * Mathf.Max(dy, -sink);
-                        var fly = start + Vector3.up * (rise * 3.2f) + lastDir * (k * 0.6f);
-                        float w = Mathf.Clamp01(k / 0.08f);
-                        car.transform.localPosition = Vector3.Lerp(ride, fly, w);
-                        float st = 1f + 0.35f * Mathf.Exp(-k * 7f) * Mathf.Cos(k * 28f);
-                        car.transform.localScale = new Vector3(baseScale.x / Mathf.Sqrt(st), baseScale.y * st, baseScale.z / Mathf.Sqrt(st));
-                        car.transform.localRotation = Quaternion.AngleAxis(EaseInOut01(k) * 400f, sideAxis) * baseRot;
-                        if (Time.time >= nextTrail)
-                        {
-                            nextTrail = Time.time + 0.035f;
-                            var jitter = Random.insideUnitSphere * 0.12f;
-                            view.SpawnPoof(car.transform.localPosition + jitter, Random.value < 0.7f ? Color.white : new Color(1f, 0.85f, 0.4f), 0.22f + Random.value * 0.12f);
-                        }
-                        if (tt + Time.deltaTime > flight) { Explode(car.transform.position, lead); Destroy(car); car = null; }
+                        nextTrail = Time.time + 0.035f;
+                        var jitter = Random.insideUnitSphere * 0.12f;
+                        view.SpawnPoof(pos + jitter, Random.value < 0.7f ? Color.white : new Color(1f, 0.85f, 0.4f), 0.22f + Random.value * 0.12f);
                     }
+                    if (tt >= tLand) break;
                     yield return null;
                 }
-                view.KickEnd(goal);
-                if (car) { Explode(car.transform.position, lead); Destroy(car); }
+                // crash on the ground below: dust ring + boom
+                var landLocal = car.transform.localPosition;
+                view.SpawnRing(landLocal + Vector3.up * 0.03f, new Color(1f, 0.95f, 0.85f, 0.85f), 3.2f, 0.45f);
+                view.EmitFx(landLocal + Vector3.up * 0.1f, Vector3.zero, new Color(0.9f, 0.86f, 0.8f), 16, 0.35f, 1.6f, 0.7f, 1f, 0.3f);
+                Explode(car.transform.position, lead);
+                Destroy(car);
             }
         }
 
@@ -1065,6 +1208,13 @@ namespace RoadPuzzle
         bool spinning, twisting;
         float lastSpinX, lastTwist;
 
+        // player zoom (1 = whole map fitted) and pan (world offset of the view centre, on the ground plane)
+        float userZoom = 1f, targetZoom = 1f;
+        Vector3 pan;
+        float lastPinch;
+        Vector2 lastMid;
+        bool mousePanning;
+
         /// <summary>Degrees of yaw for a drag across the full screen width.</summary>
         const float SpinPerScreen = 270f;
 
@@ -1083,6 +1233,7 @@ namespace RoadPuzzle
         {
             viewYaw = targetYaw = cameraEuler.y;
             yawVel = 0f; spinning = twisting = false;
+            userZoom = targetZoom = 1f; pan = Vector3.zero; mousePanning = false;
         }
 
         void EaseViewYaw()
@@ -1113,13 +1264,20 @@ namespace RoadPuzzle
             {
                 var a = Input.GetTouch(0).position; var b = Input.GetTouch(1).position;
                 float ang = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+                float dist = (b - a).magnitude;
+                var mid = (a + b) * 0.5f;
                 if (!twisting)
                 {
                     twisting = spinning = true; tracking = false;
                     view.ShowHover(null, null, true);
                 }
-                else Spin(Mathf.DeltaAngle(lastTwist, ang));   // fingers turn counter-clockwise → map follows
-                lastTwist = ang;
+                else
+                {
+                    Spin(Mathf.DeltaAngle(lastTwist, ang));   // fingers turn counter-clockwise → map follows
+                    if (lastPinch > 1f) ZoomTo(userZoom * dist / lastPinch, true);   // pinch
+                    PanScreen(lastMid, mid);                                         // both fingers drag
+                }
+                lastTwist = ang; lastPinch = dist; lastMid = mid;
                 return true;
             }
             if (twisting) { EndSpin(); return true; }
@@ -1132,7 +1290,9 @@ namespace RoadPuzzle
             if (Screen.width != lastW || Screen.height != lastH) { FitCamera(); }
             TickTimer();
             EaseViewYaw();
+            EaseZoom();
             if (Board == null || ui.AnyOverlayOpen || loading) { tracking = false; if (spinning) EndSpin(); return; }
+            if (HandleMouseZoomPan()) return;
             if (HandleTwist()) return;
 
             // dragging (anywhere but a Push swipe) spins the map, also while a tool animation plays
@@ -1341,6 +1501,54 @@ namespace RoadPuzzle
             RenderSettings.ambientGroundColor = ground;
         }
 
+        // ------------------------------------------------------------ camera zoom / pan
+        void ZoomTo(float z, bool immediate)
+        {
+            targetZoom = Mathf.Clamp(z, 1f, Mathf.Max(1f, maxUserZoom));
+            if (immediate) { userZoom = targetZoom; FitCamera(); }
+        }
+
+        void EaseZoom()
+        {
+            if (Mathf.Approximately(userZoom, targetZoom)) return;
+            userZoom = Mathf.Lerp(userZoom, targetZoom, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+            if (Mathf.Abs(userZoom - targetZoom) < 0.002f) userZoom = targetZoom;
+            FitCamera();
+        }
+
+        /// <summary>Moves the view so the ground point under 'from' ends up under 'to'.</summary>
+        void PanScreen(Vector2 from, Vector2 to)
+        {
+            if (!cam || Board == null || userZoom <= 1.001f || (to - from).sqrMagnitude < 0.01f) return;
+            var plane = new Plane(Vector3.up, view.GetBounds().center);
+            Ray r0 = cam.ScreenPointToRay(from), r1 = cam.ScreenPointToRay(to);
+            float d0, d1;
+            if (!plane.Raycast(r0, out d0) || !plane.Raycast(r1, out d1)) return;
+            pan -= r1.GetPoint(d1) - r0.GetPoint(d0);
+            FitCamera();
+        }
+
+        /// <summary>Desktop / editor: mouse wheel zooms, right or middle drag pans. True while it owns the input.</summary>
+        bool HandleMouseZoomPan()
+        {
+            if (Input.touchCount > 0) return false;
+            float wheel = Input.mouseScrollDelta.y;
+            if (Mathf.Abs(wheel) > 0.01f && !PointerOverUI()) ZoomTo(targetZoom * Mathf.Pow(1.15f, wheel), false);
+            if ((Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2)) && !PointerOverUI())
+            {
+                mousePanning = true; lastMid = Input.mousePosition;
+            }
+            if (!mousePanning) return false;
+            if (Input.GetMouseButton(1) || Input.GetMouseButton(2))
+            {
+                PanScreen(lastMid, Input.mousePosition);
+                lastMid = Input.mousePosition;
+                return true;
+            }
+            mousePanning = false;
+            return true;
+        }
+
         // ------------------------------------------------------------ camera
         void FitCamera()
         {
@@ -1363,6 +1571,13 @@ namespace RoadPuzzle
             float usable = Mathf.Max(0.3f, 1f - topUiFraction - bottomUiFraction);
             float fitSize = Mathf.Max(ey / usable, ex / (aspect * 0.96f));
             float size = Mathf.Max(fitSize / Mathf.Max(0.1f, mapZoom), ex / (aspect * 0.99f));
+            // player zoom, and a pan that can't leave the map (none at all when fully zoomed out)
+            size /= Mathf.Max(1f, userZoom);
+            float room = 1f - 1f / Mathf.Max(1f, userZoom);
+            pan.x = Mathf.Clamp(pan.x, -b.extents.x * room, b.extents.x * room);
+            pan.z = Mathf.Clamp(pan.z, -b.extents.z * room, b.extents.z * room);
+            pan.y = 0f;
+            center += pan;
             cam.orthographicSize = size;
             float vy = bottomUiFraction + usable * 0.5f;   // where the board centre should sit (viewport y)
             float offset = (vy - 0.5f) * 2f * size;

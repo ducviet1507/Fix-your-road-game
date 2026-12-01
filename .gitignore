@@ -49,3 +49,8 @@ Desktop.ini
 # MCP test captures
 /[Aa]ssets/[Ss]creenshots/
 /[Aa]ssets/[Ss]creenshots.meta
+
+# local player builds
+/Builds/
+# Android native build cache (Unity 6 / Gradle)
+/.utmp/

@@ -144,12 +144,12 @@ namespace RoadPuzzle
         TerrainBuilder.Palette palette = TerrainBuilder.Colors;
 
         Mesh BuildTerrain(System.Func<Vector2Int, int> heightAt, IEnumerable<Vector2Int> cells, Vector3 offset, Mesh mesh = null,
-            System.Func<Vector2Int, float> dipAt = null)
+            System.Func<Vector2Int, float> dipAt = null, System.Func<Vector2Int, int> trueHeightAt = null)
         {
             var shared = TerrainBuilder.Colors;
             TerrainBuilder.Colors = palette;
             TerrainBuilder.SoftDip = dirtRoad ? (System.Func<Vector2Int, float>)RoadDipAt : null;
-            try { return TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt); }
+            try { return TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt); }
             finally { TerrainBuilder.Colors = shared; TerrainBuilder.SoftDip = null; }
         }
 
@@ -315,7 +315,7 @@ namespace RoadPuzzle
 
         void RebuildTerrain()
         {
-            BuildTerrain(ShownHeight, AllCells(), Vector3.zero, terrainMesh, sockets.Count > 0 ? SocketDepth : null);
+            BuildTerrain(ShownHeight, AllCells(), Vector3.zero, terrainMesh, sockets.Count > 0 || kickLift.Count > 0 ? TerrainDip : (System.Func<Vector2Int, float>)null);
         }
 
         // cells whose surface is lifted: their ground top is sunk by the slab's thickness (a socket the slab fits back into)
@@ -323,12 +323,22 @@ namespace RoadPuzzle
 
         float SocketDepth(Vector2Int p) => sockets.Contains(p) ? SlabThickness : 0f;
 
+        /// <summary>Island mesh dip per cell: lifted-tile sockets, minus the goal block's kick lift (negative dip = raised).</summary>
+        float TerrainDip(Vector2Int p)
+        {
+            float d = SocketDepth(p);
+            float lift;
+            if (kickLift.TryGetValue(p, out lift)) d -= lift;
+            return d;
+        }
+
         void SetSocket(Vector2Int p, bool on)
         {
             if (on ? sockets.Add(p) : sockets.Remove(p)) { RebuildTerrain(); RefreshDirtAround(p); }
         }
 
         // ------------------------------------------------------------ goal kick: the whole finish block flings the car
+        readonly Dictionary<Vector2Int, float> kickLift = new Dictionary<Vector2Int, float>();   // goal block raised / sunk in the island mesh
         readonly HashSet<Vector2Int> keepDip = new HashSet<Vector2Int>();   // detached but still showing its sunken road
 
         /// <summary>Cuts the goal block out of the island so it can move on its own (its road / flag ride with it).</summary>
@@ -336,37 +346,37 @@ namespace RoadPuzzle
         {
             if (!board.InBounds(p)) return;
             keepDip.Add(p);
-            Detach(p);
-            RebuildTerrain();
+            kickLift[p] = 0f;
         }
 
-        /// <summary>Moves the goal block: dy lifts (or sinks) its top while its foot stays put; squash flattens it a touch.</summary>
+        /// <summary>Moves the goal block: dy lifts (or sinks) its top; the island mesh itself grows / shrinks the column
+        /// (walls appear only while it sticks out, and fade to nothing as it settles) so nothing is cut out or snapped back.
+        /// squash flattens the block's road / flag a touch.</summary>
         public void KickSet(Vector2Int p, float dy, float squash)
         {
             if (!board.InBounds(p)) return;
             var v = views[p.x, p.y];
-            if (!v) return;
-            v.transform.localPosition = CellPos(p) + Vector3.up * dy;
-            v.transform.localScale = new Vector3(1f + squash, 1f, 1f + squash);
-            var blk = v.transform.Find("Block");
-            if (blk)
+            if (v)
             {
-                // keep the column's foot on the island bottom: stretch it to fill the gap the lift opens
-                float top = TopY(shown[p]), bottom = TerrainBuilder.Bottom;
-                float k = (top - bottom + dy) / Mathf.Max(0.01f, top - bottom);
-                blk.localScale = new Vector3(1f, k, 1f);
-                blk.localPosition = new Vector3(0f, bottom - dy - bottom * k, 0f);
+                v.transform.localPosition = CellPos(p) + Vector3.up * dy;
+                v.transform.localScale = new Vector3(1f + squash, 1f, 1f + squash);
+            }
+            float old;
+            if (!kickLift.TryGetValue(p, out old) || Mathf.Abs(old - dy) > 0.0004f)
+            {
+                kickLift[p] = dy;
+                RebuildTerrain();
             }
         }
 
-        /// <summary>Puts the goal block back into the island.</summary>
+        /// <summary>Puts the goal block back to rest.</summary>
         public void KickEnd(Vector2Int p)
         {
             if (!board.InBounds(p)) return;
             var v = views[p.x, p.y];
             if (v) { v.transform.localPosition = CellPos(p); v.transform.localScale = Vector3.one; }
             keepDip.Remove(p);
-            MergeBack(p);
+            if (kickLift.Remove(p)) RebuildTerrain();
         }
 
         /// <summary>Cuts a cell out of the terrain and gives its view a standalone ground block (from the displayed state).</summary>
@@ -592,7 +602,7 @@ namespace RoadPuzzle
                 while (d != c.rampUp && k < 4) { d = DirUtil.CW(d); k++; }
                 UseRoadMaterial(Spawn(set.roadRamp, root.transform, new Vector3(0f, top, 0f), k * 90f));
             }
-            else if (c.roadMask != 0)
+            else if (GroundMask(c) != 0)
             {
                 bool dirt = trail;
                 GameObject[] prefabs = dirt
@@ -604,9 +614,9 @@ namespace RoadPuzzle
                     bool found = false;
                     for (int k = 0; k < 4; k++)
                     {
-                        if (m == c.roadMask)
+                        if (m == GroundMask(c))
                         {
-                            if (dirt) TrailPiece(root.transform, c.roadMask, top);
+                            if (dirt) TrailPiece(root.transform, GroundMask(c), top);
                             else if (dirtRoad) { DirtRoadPiece(root.transform, p, c, top); DirtRoadPlants(root.transform, p, c, top, new System.Random(c.decorSeed * 3 + 1)); }
                             else UseRoadMaterial(Spawn(prefabs[i], root.transform, new Vector3(0f, top, 0f), k * 90f));
                             found = true; break;
@@ -649,6 +659,8 @@ namespace RoadPuzzle
                 mr.sharedMaterial = terrainMat;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+
+            MechanicDecor(root.transform, p, c, top);
 
             if (c.crossing && c.HasRoad && !c.isRamp)
                 CrossingStripes(root.transform, top - RoadDip(c) + (dirtRoad ? 0.008f : 0.014f));
@@ -841,29 +853,88 @@ namespace RoadPuzzle
             foreach (var m in moves) Detach(m.from);
             RebuildTerrain();
 
-            var items = new List<(Transform t, Vector3 a, Vector3 b)>();
+            // a tile that keeps going (ice sliding over water) shows up as a chain of moves: from → to → to …
+            // merge each chain into one smooth glide so the tile never jumps to its end cell
+            var chains = new List<List<Board.Move>>();
             foreach (var m in moves)
             {
-                var v = views[m.from.x, m.from.y];
-                if (!v) continue;
-                var target = CellPos(m.to) + (m.fellOff ? Vector3.down * 2.5f : Vector3.zero);
-                items.Add((v.transform, v.transform.localPosition, target));
+                List<Board.Move> into = null;
+                foreach (var c in chains) if (!c[c.Count - 1].fellOff && c[c.Count - 1].to == m.from) { into = c; break; }
+                if (into != null) into.Add(m); else chains.Add(new List<Board.Move> { m });
             }
-            float k = 0f;
-            while (k < 1f)
+
+            var items = new List<GlideItem>();
+            float duration = 0.3f;
+            foreach (var c in chains)
             {
-                k += Time.deltaTime / 0.3f;
-                float e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(k));
+                var v = views[c[0].from.x, c[0].from.y];
+                if (!v) continue;
+                var last = c[c.Count - 1];
+                var it = new GlideItem
+                {
+                    t = v.transform,
+                    a = v.transform.localPosition,
+                    b = CellPos(last.to) + (last.fellOff ? Vector3.down * 2.5f : Vector3.zero),
+                    steps = c.Count,
+                    end = last.to,
+                    ice = c.Count > 1,
+                };
+                it.dur = it.ice ? 0.35f + 0.16f * (c.Count - 1) : 0.3f;
+                duration = Mathf.Max(duration, it.dur);
+                items.Add(it);
+            }
+
+            float time = 0f, sprayAt = 0f;
+            while (time < duration)
+            {
+                time += Time.deltaTime;
                 foreach (var it in items)
                 {
                     if (!it.t) continue;
-                    var p = Vector3.Lerp(it.a, it.b, e);
-                    p.y += Mathf.Sin(e * Mathf.PI) * lift;
-                    it.t.localPosition = p;
+                    float k = Mathf.Clamp01(time / it.dur);
+                    Vector3 pos;
+                    if (!it.ice)
+                    {
+                        float e = Mathf.SmoothStep(0f, 1f, k);
+                        pos = Vector3.Lerp(it.a, it.b, e);
+                        pos.y += Mathf.Sin(e * Mathf.PI) * lift;
+                    }
+                    else
+                    {
+                        // shoved off the bank (quick hop), then a long glide that eases to a stop
+                        float e = 1f - Mathf.Pow(1f - k, 2.4f);
+                        pos = Vector3.Lerp(it.a, it.b, e);
+                        float firstCell = Mathf.Clamp01(e * it.steps);
+                        pos.y += Mathf.Sin(firstCell * Mathf.PI) * lift * 0.6f;
+                        // a gentle bob on the water while gliding
+                        pos.y += Mathf.Sin(k * Mathf.PI * 3f) * 0.015f * (1f - k);
+                        if (k < 0.95f && time >= sprayAt)
+                        {
+                            var dir = (it.b - it.a).normalized;
+                            EmitFx(pos + Vector3.up * (TopY(board[it.end]) * 0.5f) - dir * 0.48f, (Vector3.up - dir).normalized, new Color(0.82f, 0.95f, 1f), 3, 0.12f, 0.7f, 0.35f, 0.5f, 0.25f);
+                        }
+                    }
+                    it.t.localPosition = pos;
+                    if (it.ice && k >= 1f && !it.landed)
+                    {
+                        it.landed = true;
+                        EmitFx(CellPos(it.end) + Vector3.up * (TopY(board[it.end]) * 0.5f), Vector3.zero, new Color(0.82f, 0.95f, 1f), 10, 0.18f, 1f, 0.45f, 0.7f, 0.3f);
+                    }
                 }
+                if (time >= sprayAt) sprayAt = time + 0.05f;
                 yield return null;
             }
             RebuildAll();
+        }
+
+        class GlideItem
+        {
+            public Transform t;
+            public Vector3 a, b;
+            public int steps;
+            public float dur;
+            public bool ice, landed;
+            public Vector2Int end;
         }
 
         public IEnumerator AnimateSwap(Vector2Int a, Vector2Int b)
@@ -1103,7 +1174,9 @@ namespace RoadPuzzle
                     float mound = 0f;   // flat sand layer
                     float g = mound;
                     if (x == 0 && edges[3] == 2 || x == N && edges[1] == 2 || z == 0 && edges[2] == 2 || z == N && edges[0] == 2) g = -B;
-                    q.y = g + 0.003f;
+                    // flush with the island at the tile edge (a raised edge shows as a hairline step between blocks),
+                    // a hair above it inside so the sand never z-fights with the sunken terrain below
+                    q.y = g + (border ? 0f : 0.003f);
                     gp[x, z] = q; gf[x, z] = fq;
                 }
 
@@ -1221,7 +1294,9 @@ namespace RoadPuzzle
                     }
                     foreach (var pc in pieces)
                     {
-                        float ya = pc.inFloor ? floorY : pc.a.y, yb = pc.inFloor ? floorY : pc.b.y;
+                        // skirts stop a hair below the surface so their dark lip colour never peeks out (or casts a
+                        // hairline shadow) between this tile and its neighbour
+                        float ya = pc.inFloor ? floorY : pc.a.y - 0.004f, yb = pc.inFloor ? floorY : pc.b.y - 0.004f;
                         var ta = new Vector3(pc.a.x, ya, pc.a.z); var tb = new Vector3(pc.b.x, yb, pc.b.z);
                         float bot = -D - B - 0.01f;
                         AddWall(ta, tb, new Vector3(tb.x, bot, tb.z), new Vector3(ta.x, bot, ta.z), outward, lipCol, v, col, nrm, tri);
@@ -1350,16 +1425,19 @@ namespace RoadPuzzle
             {
                 var q = p + DirUtil.Delta[sd];
                 if (!shown.InBounds(q) || !views[q.x, q.y]) continue;
-                var old = views[q.x, q.y].transform.Find("road-dirt");
-                if (!old) continue;
+                var cellT = views[q.x, q.y].transform;
+                // every current piece goes (Destroy is deferred: a second refresh in the same frame must not find the
+                // dying piece and leave the one built a moment ago — with stale edges — behind)
+                var olds = new List<Transform>();
+                foreach (Transform ch in cellT) if (ch.name == "road-dirt") olds.Add(ch);
+                if (olds.Count == 0) continue;
                 var c = shown[q];
-                var top = old.localPosition.y;
-                var sc = old.localScale;
-                Destroy(old.gameObject);
-                DirtRoadPiece(views[q.x, q.y].transform, q, c, top);
-                var fresh = views[q.x, q.y].transform.Find("road-dirt");
+                var top = olds[0].localPosition.y;
+                var sc = olds[0].localScale;
+                foreach (var ot in olds) { ot.name = "road-dirt-old"; ot.gameObject.SetActive(false); Destroy(ot.gameObject); }
+                DirtRoadPiece(cellT, q, c, top);
                 // keep the pop-in scale if the intro is still running
-                foreach (Transform ch in views[q.x, q.y].transform) if (ch.name == "road-dirt" && ch.gameObject != old.gameObject) ch.localScale = sc;
+                foreach (Transform ch in cellT) if (ch.name == "road-dirt") ch.localScale = sc;
             }
         }
         public bool IsTrail => trail;
@@ -1495,7 +1573,9 @@ namespace RoadPuzzle
         readonly List<PopItem> popItems = new List<PopItem>();
 
         /// <summary>Hides every object standing on the map (roads, signs, flag, car, trees...) so the bare island shows first.</summary>
-        public void HideDecor()
+        /// <param name="keepScenery">Level change: the trees and the road ride in on their tiles (as in the original) and only
+        /// the flags / signs and the vehicles pop in once the island has landed.</param>
+        public void HideDecor(bool keepScenery = false)
         {
             popItems.Clear();
             foreach (var p in DrawnCells())
@@ -1507,6 +1587,7 @@ namespace RoadPuzzle
                     string n = ch.name;
                     if (n == "Slab" || n == "Piece" || n == "Block" || n == "Blades" || n == "Car") continue;
                     int cat = n.StartsWith("road") ? 0 : (n.Contains("Flag") || n.Contains("sign") || n.Contains("Sign")) ? 1 : 3;
+                    if (keepScenery && (cat == 0 || cat == 3)) continue;
                     popItems.Add(new PopItem { t = ch, scale = ch.localScale, pos = ch.localPosition, cat = cat, cell = p });
                     ch.localScale = Vector3.zero;
                 }
@@ -1601,9 +1682,12 @@ namespace RoadPuzzle
                 var cp = CellPos(path[i]);
                 float dip = RoadDip(c);
                 float cy = TopY(c) - dip + (c.isRamp ? HeightUnit * 0.5f : 0f) + 0.02f;
-                bool hasIn = i > 0, hasOut = i < path.Count - 1;
+                // a tunnel hop joins two cells that are not neighbours: treat it as a break in the road line
+                bool hasIn = i > 0 && (path[i] - path[i - 1]).sqrMagnitude == 1, hasOut = i < path.Count - 1 && (path[i + 1] - path[i]).sqrMagnitude == 1;
                 Dir din = hasIn ? DirBetween(path[i], path[i - 1]) : Dir.N;
                 Dir dout = hasOut ? DirBetween(path[i], path[i + 1]) : Dir.N;
+                // over an overpass's bridge the road runs one level up
+                if (c.overpass != 0 && hasIn && ((int)din % 2 == 0) == (c.overpass == 1)) cy = (c.height + 1) * HeightUnit + 0.02f;
                 // the route stops on this tile but its road piece carries on (a bend / straight leading nowhere yet):
                 // keep following the piece's own centre line to its far edge instead of cutting to the cell centre
                 if (hasIn && !hasOut && !c.isGoal && c.HasRoad)

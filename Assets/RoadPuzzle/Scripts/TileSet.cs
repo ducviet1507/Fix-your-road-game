@@ -31,6 +31,8 @@ namespace RoadPuzzle
         public GameObject[] waterDecor;
         public GameObject[] lockedDecor;   // shown on locked tiles (boulders)
         public GameObject goalFlag;
+    [Tooltip("Animal standing in the road (blocker tiles) on maps without their own animal.")]
+    public GameObject blockerAnimal;
         public GameObject startSign;
 
         [Header("Themes (matched by LevelDef.theme)")]

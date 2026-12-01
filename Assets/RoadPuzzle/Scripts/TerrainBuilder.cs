@@ -77,15 +77,18 @@ namespace RoadPuzzle
 
         /// <param name="dipAt">Optional: how far a land cell's top is sunk below its level (the socket left under a
         /// lifted surface). Neighbours get walls down into the dip.</param>
+        /// <param name="trueHeightAt">Optional: the island's real heights. Walls follow heightAt (a piece cut out of the island
+        /// is closed on every side) but the rounded rim only appears where the real neighbour is lower, so a piece looks exactly
+        /// like the island it came from and nothing changes when it is merged back.</param>
         public static Mesh Build(Func<Vector2Int, int> heightAt, IEnumerable<Vector2Int> cells, Vector3 offset, Mesh mesh = null,
-            Func<Vector2Int, float> dipAt = null)
+            Func<Vector2Int, float> dipAt = null, Func<Vector2Int, int> trueHeightAt = null)
         {
             var b = new Builder();
             foreach (var p in cells)
             {
                 int h = heightAt(p);
                 var o = new Vector3(p.x, 0f, p.y) + offset;
-                if (h > 0) BuildLand(b, p, h, heightAt, dipAt, o);
+                if (h > 0) BuildLand(b, p, h, heightAt, dipAt, o, trueHeightAt);
                 else if (h == 0) BuildWater(b, p, heightAt, o);
             }
             if (mesh == null) mesh = new Mesh { name = "Terrain" };
@@ -116,7 +119,7 @@ namespace RoadPuzzle
 
         static float LandTop(Vector2Int p, int h, Func<Vector2Int, float> dipAt) => h * HeightUnit - (dipAt != null ? dipAt(p) : 0f);
 
-        static void BuildLand(Builder b, Vector2Int p, int h, Func<Vector2Int, int> heightAt, Func<Vector2Int, float> dipAt, Vector3 o)
+        static void BuildLand(Builder b, Vector2Int p, int h, Func<Vector2Int, int> heightAt, Func<Vector2Int, float> dipAt, Vector3 o, Func<Vector2Int, int> trueHeightAt = null)
         {
             var pal = Colors;
             float top = LandTop(p, h, dipAt) - (SoftDip != null ? SoftDip(p) : 0f);
@@ -130,7 +133,20 @@ namespace RoadPuzzle
                 drop[s] = low[s] < top - 0.001f;
             }
 
-            float iN = drop[0] ? Bevel : 0f, iE = drop[1] ? Bevel : 0f, iS = drop[2] ? Bevel : 0f, iW = drop[3] ? Bevel : 0f;
+            // a bevel is never deeper than the step it rounds off, so a cell that is only a hair higher than its
+            // neighbour (a goal block springing back into place) blends into it instead of showing a groove
+            var bev = new float[4];
+            for (int s = 0; s < 4; s++)
+            {
+                float realLow = low[s];
+                if (trueHeightAt != null)
+                {
+                    int th = trueHeightAt(p + DirUtil.Delta[s]);
+                    realLow = th < 0 ? Bottom : th == 0 ? WaterLevel - 0.02f : LandTop(p + DirUtil.Delta[s], th, dipAt);
+                }
+                bev[s] = drop[s] && realLow < top - 0.001f ? Mathf.Min(Bevel, top - realLow) : 0f;
+            }
+            float iN = bev[0], iE = bev[1], iS = bev[2], iW = bev[3];
             var grass = ((p.x + p.y) & 1) == 0 ? pal.groundA : pal.groundB;
             b.Quad(0, o + new Vector3(-0.5f + iW, top, -0.5f + iS), o + new Vector3(-0.5f + iW, top, 0.5f - iN),
                    o + new Vector3(0.5f - iE, top, 0.5f - iN), o + new Vector3(0.5f - iE, top, -0.5f + iS), Vector3.up, grass);
@@ -139,25 +155,27 @@ namespace RoadPuzzle
             {
                 if (!drop[s]) continue;
                 int left = (s + 3) % 4, right = (s + 1) % 4;
-                float l = -0.5f + (drop[left] ? Bevel : 0f);
-                float r = 0.5f - (drop[right] ? Bevel : 0f);
+                float bs = bev[s], br = bev[right];
+                float l = -0.5f + bev[left];
+                float r = 0.5f - br;
                 var n = R(Vector3.forward, s);
 
-                b.Quad(0, o + R(new Vector3(l, top, 0.5f - Bevel), s), o + R(new Vector3(r, top, 0.5f - Bevel), s),
-                       o + R(new Vector3(r, top - Bevel, 0.5f), s), o + R(new Vector3(l, top - Bevel, 0.5f), s),
+                b.Quad(0, o + R(new Vector3(l, top, 0.5f - bs), s), o + R(new Vector3(r, top, 0.5f - bs), s),
+                       o + R(new Vector3(r, top - bs, 0.5f), s), o + R(new Vector3(l, top - bs, 0.5f), s),
                        (n + Vector3.up).normalized, pal.edge);
 
                 if (drop[right])
                 {
-                    b.Quad(0, o + R(new Vector3(0.5f - Bevel, top, 0.5f - Bevel), s), o + R(new Vector3(0.5f - Bevel, top - Bevel, 0.5f), s),
-                           o + R(new Vector3(0.5f, top - Bevel, 0.5f), s), o + R(new Vector3(0.5f, top - Bevel, 0.5f - Bevel), s),
+                    b.Quad(0, o + R(new Vector3(0.5f - br, top, 0.5f - bs), s), o + R(new Vector3(0.5f - br, top - bs, 0.5f), s),
+                           o + R(new Vector3(0.5f, top - Mathf.Max(bs, br), 0.5f), s), o + R(new Vector3(0.5f, top - br, 0.5f - bs), s),
                            (n + R(Vector3.forward, right) + Vector3.up).normalized, pal.edge);
                 }
 
-                float wallTop = top - Bevel;
+                float wallTop = top - bs;
                 float lipBottom = Mathf.Max(low[s], wallTop - Lip);
-                b.Quad(0, o + R(new Vector3(-0.5f, wallTop, 0.5f), s), o + R(new Vector3(0.5f, wallTop, 0.5f), s),
-                       o + R(new Vector3(0.5f, lipBottom, 0.5f), s), o + R(new Vector3(-0.5f, lipBottom, 0.5f), s), n, pal.lip);
+                if (wallTop > lipBottom + 0.0005f)
+                    b.Quad(0, o + R(new Vector3(-0.5f, wallTop, 0.5f), s), o + R(new Vector3(0.5f, wallTop, 0.5f), s),
+                           o + R(new Vector3(0.5f, lipBottom, 0.5f), s), o + R(new Vector3(-0.5f, lipBottom, 0.5f), s), n, pal.lip);
                 if (lipBottom > low[s] + 0.001f)
                 {
                     b.Quad(0, o + R(new Vector3(-0.5f, lipBottom, 0.5f), s), o + R(new Vector3(0.5f, lipBottom, 0.5f), s),

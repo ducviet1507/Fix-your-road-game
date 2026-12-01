@@ -712,7 +712,9 @@ namespace RoadPuzzle
         {
             var root = new GameObject(name);
             root.transform.SetParent(transform, false);
-            root.transform.localPosition = CellPos(p) + Vector3.up * SurfaceY(p);
+            // never below the ground surface: a target over water (or a lower cell) is lifted up to ground level so it
+            // isn't sunk behind the banks and trees around it
+            root.transform.localPosition = CellPos(p) + Vector3.up * Mathf.Max(SurfaceY(p), HeightUnit + 0.03f);
             var lift = new GameObject("Float").transform;
             lift.SetParent(root.transform, false);
             lift.localPosition = Vector3.up * MarkerFloat;
@@ -785,8 +787,8 @@ namespace RoadPuzzle
             EnsureFxMats();
             if (bomb)
             {
-                // Destroy (like the original): a dark purple plate with the bomb icon hovers high over the tile
-                armedGo = TargetTile("Armed", p.Value, icon, float.NaN, bombPlateMat, frameMat, 0.6f);
+                // Destroy uses the same light marker as every other tool (tool colour, bomb icon)
+                armedGo = TargetTile("Armed", p.Value, icon, float.NaN, markerMat, frameMat, 0.56f);
                 armedGo.transform.GetChild(0).gameObject.AddComponent<ArmedBob>().baseY = ArmedHeight;
                 var y0b = SurfaceY(p.Value);
                 var lineB = DashedLine(CellPos(p.Value), y0b, y0b + ArmedHeight - 0.02f, armedGo.transform.GetChild(0), -0.03f);
@@ -877,18 +879,17 @@ namespace RoadPuzzle
             // 1. the bomb plate slams straight down onto the tile (made fresh when the tool was used by a swipe)
             if (!slamGo)
             {
-                slamGo = TargetTile("Slam", p, icons ? icons.iconDestroy : null, float.NaN, bombPlateMat, frameMat, 0.6f);
+                slamGo = TargetTile("Slam", p, icons ? icons.iconDestroy : null, float.NaN, markerMat, frameMat, 0.56f);
                 slamGo.transform.GetChild(0).localPosition = Vector3.up * ArmedHeight;
             }
             yield return SlamMarker(p, icons ? icons.iconDestroy : null, ToolInfo.Color(ToolType.Destroy));
 
             // 3. boom: flash, fireball, shockwave, the island jolts
+            // 3. the block cracks apart like bricks (as in the original): a soft puff of dust, no fireball
             SfxPlayer.Play(Sfx.Destroy);
-            SpawnPoof(center + Vector3.up * 0.3f, new Color(1f, 1f, 0.85f), 2.1f);
-            SpawnPoof(center + Vector3.up * 0.3f, new Color(1f, 0.6f, 0.2f), 1.5f);
-            SpawnPoof(center + Vector3.up * 0.2f, new Color(1f, 0.9f, 0.35f), 0.9f);
-            SpawnRing(center + Vector3.up * 0.04f, new Color(1f, 0.8f, 0.45f, 0.9f), 3.4f, 0.4f);
-            StartCoroutine(ShakeIsland(0.28f, 0.09f));
+            SpawnPoof(center + Vector3.up * 0.25f, new Color(1f, 0.98f, 0.92f), 1.2f);
+            SpawnRing(center + Vector3.up * 0.04f, new Color(1f, 0.95f, 0.85f, 0.7f), 2.4f, 0.35f);
+            StartCoroutine(ShakeIsland(0.2f, 0.05f));
 
             // 4. the block breaks: its decor is flung off and the ground column bursts into small blocks
             if (v)

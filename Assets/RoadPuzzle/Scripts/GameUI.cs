@@ -92,6 +92,7 @@ namespace RoadPuzzle
             var safe = Rect("SafeArea", CanvasRect);
             Stretch(safe);
             safe.gameObject.AddComponent<SafeArea>();
+            safeArea = safe;
 
             BuildTopBar(safe);
             BuildBottomBar(safe);
@@ -149,7 +150,7 @@ namespace RoadPuzzle
             // status row: difficulty pill + countdown
             var status = Rect("StatusRow", safe);
             status.anchorMin = status.anchorMax = new Vector2(0.5f, 1); status.pivot = new Vector2(0.5f, 1);
-            status.anchoredPosition = new Vector2(0, top - size - 18); status.sizeDelta = new Vector2(420, 60);
+            status.anchoredPosition = new Vector2(0, top - size - 28); status.sizeDelta = new Vector2(420, 60);   // centred on the turn buttons beside it
             var sl = status.gameObject.AddComponent<HorizontalLayoutGroup>();
             sl.spacing = 14; sl.childAlignment = TextAnchor.MiddleCenter;
             sl.childControlWidth = sl.childControlHeight = false; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
@@ -299,14 +300,22 @@ namespace RoadPuzzle
             }
         }
 
+        static readonly Color ToastError = new Color(0.86f, 0.27f, 0.3f, 0.95f), ToastInfo = new Color(0.16f, 0.17f, 0.24f, 0.9f);
+        Image toastImg;
+        RectTransform safeArea;
+
         void BuildToast()
         {
             toast = Rect("Toast", CanvasRect);
-            Anchor(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(820, 88));
-            var img = toast.gameObject.AddComponent<Image>();
-            img.sprite = rounded; img.type = Image.Type.Sliced; img.color = new Color(0.86f, 0.27f, 0.3f, 0.95f); img.raycastTarget = false;
+            // sits below the top bar + difficulty/timer row (inside the safe area) so it never covers them
+            toast.SetParent(safeArea ? safeArea : CanvasRect, false);
+            Anchor(toast, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -330), new Vector2(860, 120));
+            toastImg = toast.gameObject.AddComponent<Image>();
+            toastImg.sprite = rounded; toastImg.type = Image.Type.Sliced; toastImg.color = ToastError; toastImg.raycastTarget = false;
             toastText = Label("Text", toast, "", 34, Color.white, TextAnchor.MiddleCenter);
-            Stretch(toastText.rectTransform); AddShadow(toastText);
+            Stretch(toastText.rectTransform); toastText.rectTransform.offsetMin = new Vector2(28, 8); toastText.rectTransform.offsetMax = new Vector2(-28, -8);
+            toastText.horizontalOverflow = HorizontalWrapMode.Wrap; toastText.resizeTextForBestFit = true; toastText.resizeTextMinSize = 24; toastText.resizeTextMaxSize = 34;
+            AddShadow(toastText);
             toast.gameObject.SetActive(false);
         }
 
@@ -395,9 +404,11 @@ namespace RoadPuzzle
             LayoutRebuilder.MarkLayoutForRebuild(hintBubble);
         }
 
-        public void Toast(string text, float seconds = 1.6f)
+        /// <param name="info">A hint / note (calm colour) rather than a problem (red).</param>
+        public void Toast(string text, float seconds = 1.6f, bool info = false)
         {
             toastText.text = text;
+            if (toastImg) toastImg.color = info ? ToastInfo : ToastError;
             toast.gameObject.SetActive(true);
             toast.SetAsLastSibling();
             toastTime = Time.unscaledTime + seconds;

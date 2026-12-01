@@ -66,7 +66,7 @@ namespace RoadPuzzle
             for (int v = 0; v < nv; v++)
             {
                 if (!b.FindStartGoal(v, out var s, out var g)) continue;
-                var ds = Dist(b, s); var dg = Dist(b, g);
+                var ds = Dist(b, s, v); var dg = Dist(b, g, v, true);
                 int best = ds[g.x, g.y];
                 if (best == int.MaxValue) continue;
                 for (int x = 0; x < b.W; x++)
@@ -86,7 +86,8 @@ namespace RoadPuzzle
             return t2;
         }
 
-        static int[,] Dist(Board b, Vector2Int s)
+        /// <summary>0-1 BFS: fewest road breaks from s for vehicle v (reverse = towards s, for the distance to a goal).</summary>
+        static int[,] Dist(Board b, Vector2Int s, int v = 0, bool reverse = false)
         {
             var dist = new int[b.W, b.H];
             for (int x = 0; x < b.W; x++) for (int y = 0; y < b.H; y++) dist[x, y] = int.MaxValue;
@@ -96,11 +97,18 @@ namespace RoadPuzzle
             {
                 var c = dq.First.Value; dq.RemoveFirst();
                 int dc = dist[c.x, c.y];
+                if (b[c].tunnel != 0)
+                {
+                    var tp = b.TunnelPartner(c);
+                    if (b.InBounds(tp) && dc < dist[tp.x, tp.y]) { dist[tp.x, tp.y] = dc; dq.AddFirst(tp); }
+                }
                 for (int d = 0; d < 4; d++)
                 {
                     var nb = c + DirUtil.Delta[d];
                     if (!b.InBounds(nb)) continue;
-                    int w = b.Connects(c, (Dir)d) ? 0 : 1;
+                    // the real driving rules (one-way arrows, gates, animals) count: a forbidden step is a break to fix
+                    bool ok = reverse ? b.CanDrive(v, nb, -1, (int)DirUtil.Opp((Dir)d)) : b.CanDrive(v, c, -1, d);
+                    int w = ok ? 0 : 1;
                     if (dc + w >= dist[nb.x, nb.y]) continue;
                     dist[nb.x, nb.y] = dc + w;
                     if (w == 0) dq.AddFirst(nb); else dq.AddLast(nb);
@@ -126,12 +134,12 @@ namespace RoadPuzzle
                         switch (tool)
                         {
                             case ToolType.Rotate:
-                                if (!tg[x, y] || !c.HasRoad || (!c.isRamp && c.roadMask == 15)) break;
+                                if (!tg[x, y] || !c.HasRoad || (!c.isRamp && c.roadMask == 15 && c.overpass == 0 && c.oneWay == 0 && c.link == 0)) break;
                                 yield return Child(n, ti, new SolveMove { tool = tool, a = p }, bb => bb.Rotate(p));
                                 break;
                             case ToolType.Raise:
                             case ToolType.Lower:
-                                if (!tg[x, y] || !c.HasRoad) break;
+                                if (!(tg[x, y] || c.link != 0 || c.seesaw != 0) || !(c.HasRoad || c.link != 0 || c.seesaw != 0)) break;
                                 yield return Child(n, ti, new SolveMove { tool = tool, a = p }, bb => tool == ToolType.Raise ? bb.Raise(p) : bb.Lower(p));
                                 break;
                             case ToolType.Destroy:
@@ -190,12 +198,12 @@ namespace RoadPuzzle
             for (int v = 0; v < nv; v++)
             {
                 if (!b.FindStartGoal(v, out var s, out var g)) continue;
-                var ds = Dist(b, s);
+                var ds = Dist(b, s, v);
                 int gd = ds[g.x, g.y];
                 if (gd == int.MaxValue) { total += 5000; breaks += 50; continue; }
                 breaks += gd;
                 total += gd * 100;
-                var dg = Dist(b, g);
+                var dg = Dist(b, g, v, true);
                 int fromStart = 0, fromGoal = 0;
                 for (int x = 0; x < b.W; x++)
                     for (int y = 0; y < b.H; y++)
@@ -217,7 +225,7 @@ namespace RoadPuzzle
                     for (int y = 0; y < b.H; y++)
                     {
                         var c = b[x, y];
-                        h = (h ^ (c.height * 1000 + c.roadMask * 10 + (c.isRamp ? 1 + (int)c.rampUp : 0) + (c.isStart ? 5000 : 0) + (c.isGoal ? 7000 : 0) + (c.crossing ? 90000 : 0) + c.vehicle * 300000)) * 1099511628211;
+                        h = (h ^ (c.height * 1000 + c.roadMask * 10 + (c.isRamp ? 1 + (int)c.rampUp : 0) + (c.isStart ? 5000 : 0) + (c.isGoal ? 7000 : 0) + (c.crossing ? 90000 : 0) + c.vehicle * 300000 + c.gate * 7000000 + c.oneWay * 50000000 + c.overpass * 400000000 + (c.ice ? 1 : 0) * 1300000000L + (c.blocker ? 1 : 0) * 2700000000L + (c.star ? 1 : 0) * 5100000000L)) * 1099511628211;
                     }
                 foreach (var t in tools) h = (h ^ t) * 1099511628211;
                 return h;

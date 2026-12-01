@@ -50,6 +50,7 @@ namespace RoadPuzzle
         public string[] rows;            // see Board.Parse for the cell format
         public ToolCount[] tools;        // one-use tool cards available in this level
         public ToolType[] newTools;      // tools introduced (popup) in this level
+        public string note;              // short line shown when the level starts (introduces a map mechanic)
     }
 
     /// <summary>
@@ -88,6 +89,92 @@ namespace RoadPuzzle
         // no turning). Listed first for testing.
         static readonly LevelDef[] Handmade =
         {
+            // ---- mechanics showcase ----
+            new LevelDef
+            {
+                title = "Colour Gates", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 200,
+                note = "Coloured gates: only the car of the same colour may drive through.",
+                tools = new[] { T(ToolType.Swap, 1), T(ToolType.Rotate, 2), T(ToolType.Lower, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 14A1 1- 1- 0-",
+                    "1- 1- 1- 1a 1- 13 0-",
+                    "1- 1a 1- 15 1- 1- 1-",
+                    "1- 1- 1- 1aG0 1- 1- 1-",
+                    "1- 1- 1- 15 1- 1- 1-",
+                    "12A 15 1a 1fX 1a 15G1 18B",
+                    "1- 1- 1- 25 1- 1- 1-",
+                    "0- 0- 1- 11B1 1- 1- 1-",
+                },
+            },
+            new LevelDef
+            {
+                title = "One Way", theme = "Desert", difficulty = Difficulty.Hard, timeLimit = 200,
+                note = "Arrow tiles are one-way: cars may only drive along the arrow. Rotate turns the arrow.",
+                tools = new[] { T(ToolType.Rotate, 4), T(ToolType.Swap, 1) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1- 0-",
+                    "12A 1a 1a>W 1c 1- 1- 0-",
+                    "1- 1- 1- 15>S 1- 1- 1-",
+                    "1- 1- 1- 13 1a 1- 1-",
+                    "1- 1- 1- 15>N 1- 15>N 1-",
+                    "1- 16 1a>W 1a 1a 19 1-",
+                    "1- 15 1- 1- 1- 1- 1-",
+                    "0- 11B 1- 1- 1- 1- 1c",
+                },
+            },
+            new LevelDef
+            {
+                title = "Seesaw Bridge", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 200,
+                note = "Seesaw tiles: raising one lowers its partner. The bridge carries one road over the other.",
+                tools = new[] { T(ToolType.Raise, 1), T(ToolType.Lower, 1), T(ToolType.Rotate, 1), T(ToolType.Swap, 1) },
+                rows = new[]
+                {
+                    "0- 1- 1- 24A 1- 1- 1-",
+                    "1- 1- 2- 25 2- 1- 1-",
+                    "1- 1-Q2 1- 15Q1 1- 3-Q1 1-",
+                    "1- 1- 1- 25 1- 1- 1-",
+                    "12A1 2aQ2 1a 1fP2 1a 1- 18B1",
+                    "1- 1- 1- 25 1- 1- 1-",
+                    "1- 1- 1- 1N 1- 1- 0-",
+                    "1- 1- 1- 11B 1- 1a 0-",
+                },
+            },
+            new LevelDef
+            {
+                title = "Tunnel Run", theme = "Winter", difficulty = Difficulty.Hard, timeLimit = 200,
+                note = "Tunnels link two far tiles. Ice tiles keep sliding over water when pushed.",
+                tools = new[] { T(ToolType.Push, 1), T(ToolType.Rotate, 2) },
+                rows = new[]
+                {
+                    "14A 1- 1- 1- 1- 1- 1-",
+                    "1a 1- 1- 1- 1- 0- 1-",
+                    "13 15 18LT1 1- 1- 1aI 1-",
+                    "1- 1- 1- 1- 1- 0- 1-",
+                    "1- 1- 1- 1- 1- 0- 1-",
+                    "1- 1- 1- 1- 12LT1 0- 1cL",
+                    "1- 16 1- 1- 1- 1- 15L",
+                    "1- 1- 0- 0- 1- 1- 11B",
+                },
+            },
+            new LevelDef
+            {
+                title = "Deer Crossing", theme = "Meadow", difficulty = Difficulty.Hard, timeLimit = 200,
+                note = "A deer is standing in the road: drive around it. Stars are a bonus for the route that passes them.",
+                tools = new[] { T(ToolType.Rotate, 3) },
+                rows = new[]
+                {
+                    "1- 1- 1- 1- 1- 1- 1-",
+                    "1- 1- 13 1aS 1c 1- 1-",
+                    "1- 1- 1a 1- 1a 1- 1-",
+                    "12A 1a 1b 1aZ 1b 1aS 18B",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                    "1- 1- 1- 1- 1- 1- 1-",
+                    "1- 1- 1- 1- 1- 1- 0-",
+                    "0- 1- 1- 1- 1- 1- 0-",
+                },
+            },
             new LevelDef
             {
                 title = "Rush Hour", theme = "Meadow", difficulty = Difficulty.Master, timeLimit = 270,

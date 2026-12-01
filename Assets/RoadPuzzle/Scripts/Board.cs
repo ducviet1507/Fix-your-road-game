@@ -64,14 +64,41 @@ namespace RoadPuzzle
             int ramp = "NESW".IndexOf(r);
             if (ramp >= 0) { c.isRamp = true; c.rampUp = (Dir)ramp; }
             else if (r != '-') c.roadMask = System.Convert.ToInt32(r.ToString(), 16);
+            // flags; a digit belongs to the flag before it (A1 = second vehicle's start, G1 = its gate, K2 = link group 2...)
+            char last = ' ';
             for (int i = 2; i < t.Length; i++)
             {
-                if (t[i] == 'A') { c.isStart = true; c.locked = true; }
-                else if (t[i] == 'B') { c.isGoal = true; c.locked = true; }
-                else if (t[i] == 'L') c.locked = true;
-                else if (t[i] == 'X') c.crossing = true;
-                else if (t[i] >= '0' && t[i] <= '9') c.vehicle = t[i] - '0';   // after A / B: which vehicle (A1 = second car's start)
+                char f = t[i];
+                if (f >= '0' && f <= '9')
+                {
+                    int n = f - '0';
+                    switch (last)
+                    {
+                        case 'A': case 'B': c.vehicle = n; break;
+                        case 'G': c.gate = n + 1; break;
+                        case 'K': c.link = n; break;
+                        case 'Q': c.seesaw = n; break;
+                        case 'P': c.overpass = n; break;
+                        case 'T': c.tunnel = n; break;
+                    }
+                    continue;
+                }
+                if (last == '>' && "NESW".IndexOf(f) >= 0) { c.oneWay = 1 + "NESW".IndexOf(f); last = ' '; continue; }
+                last = f;
+                if (f == 'A') { c.isStart = true; c.locked = true; }
+                else if (f == 'B') { c.isGoal = true; c.locked = true; }
+                else if (f == 'L') c.locked = true;
+                else if (f == 'X') c.crossing = true;
+                else if (f == 'G') c.gate = 1;          // G alone = first vehicle's gate
+                else if (f == 'K') c.link = 1;
+                else if (f == 'Q') c.seesaw = 1;
+                else if (f == 'P') { c.overpass = 1; c.roadMask = 15; }
+                else if (f == 'T') c.tunnel = 1;
+                else if (f == 'I') c.ice = true;
+                else if (f == 'Z') c.blocker = true;
+                else if (f == 'S') c.star = true;
             }
+            if (c.overpass != 0) c.roadMask = 15;
             return c;
         }
 
@@ -86,7 +113,7 @@ namespace RoadPuzzle
                 case ToolType.Swap: return Editable(p);
                 case ToolType.Push: return Editable(p) && !c.IsWater;
                 case ToolType.Rotate: return Editable(p) && c.HasRoad;
-                case ToolType.Destroy: return Editable(p) && !c.IsWater;
+                case ToolType.Destroy: return Editable(p) && !c.IsWater && !c.blocker;
                 case ToolType.Raise: return Editable(p) && c.height < MaxHeight;
                 case ToolType.Lower: return Editable(p) && c.height > 1;
             }
@@ -96,11 +123,35 @@ namespace RoadPuzzle
         public bool Rotate(Vector2Int p)
         {
             if (!CanPick(ToolType.Rotate, p, false)) return false;
+            foreach (var q in Group(p, true, false)) RotateOne(q);
+            return true;
+        }
+
+        void RotateOne(Vector2Int p)
+        {
             var c = this[p];
+            if (c.locked || !c.HasRoad) return;
             if (c.isRamp) c.rampUp = DirUtil.CW(c.rampUp);
             else c.roadMask = DirUtil.RotateMaskCW(c.roadMask);
+            if (c.overpass != 0) c.overpass = c.overpass == 1 ? 2 : 1;
+            if (c.oneWay != 0) c.oneWay = 1 + (int)DirUtil.CW((Dir)(c.oneWay - 1));
             this[p] = c;
-            return true;
+        }
+
+        /// <summary>The tile plus its linked partners (same link id) and/or seesaw partners.</summary>
+        public List<Vector2Int> Group(Vector2Int p, bool links, bool seesaws)
+        {
+            var list = new List<Vector2Int> { p };
+            var c = this[p];
+            for (int x = 0; x < W; x++)
+                for (int y = 0; y < H; y++)
+                {
+                    var q = new Vector2Int(x, y);
+                    if (q == p) continue;
+                    var o = cells[x, y];
+                    if ((links && c.link != 0 && o.link == c.link) || (seesaws && c.seesaw != 0 && o.seesaw == c.seesaw)) list.Add(q);
+                }
+            return list;
         }
 
         public bool Swap(Vector2Int a, Vector2Int b)
@@ -126,17 +177,25 @@ namespace RoadPuzzle
             return true;
         }
 
-        public bool Raise(Vector2Int p)
-        {
-            if (!CanPick(ToolType.Raise, p, false)) return false;
-            var c = this[p]; c.height++; this[p] = c;
-            return true;
-        }
+        public bool Raise(Vector2Int p) => CanPick(ToolType.Raise, p, false) && Shift(p, +1);
+        public bool Lower(Vector2Int p) => CanPick(ToolType.Lower, p, false) && Shift(p, -1);
 
-        public bool Lower(Vector2Int p)
+        /// <summary>Moves a tile's height by dir; linked partners follow, seesaw partners go the other way. All or nothing.</summary>
+        bool Shift(Vector2Int p, int dir)
         {
-            if (!CanPick(ToolType.Lower, p, false)) return false;
-            var c = this[p]; c.height--; this[p] = c;
+            var moves = new List<(Vector2Int q, int d)>();
+            foreach (var q in Group(p, true, false)) moves.Add((q, dir));
+            var c = this[p];
+            if (c.seesaw != 0)
+                foreach (var q in Group(p, false, true)) if (q != p && !moves.Exists(m => m.q == q)) moves.Add((q, -dir));
+            foreach (var m in moves)
+            {
+                var o = this[m.q];
+                int h = o.height + m.d;
+                if (o.locked && m.q != p) return false;
+                if (o.IsWater || h < 1 || h > MaxHeight) return false;
+            }
+            foreach (var m in moves) { var o = this[m.q]; o.height += m.d; this[m.q] = o; }
             return true;
         }
 
@@ -169,6 +228,20 @@ namespace RoadPuzzle
                 if (!off) this[to] = this[from];
             }
             this[p] = new Cell { height = 0, decorSeed = seed * 31 + 7 };
+            // ice: a lone ice tile slides on across open water until something stops it
+            var at = p + step;
+            if (chain.Count == 1 && InBounds(at) && this[at].ice)
+            {
+                for (int guard = 0; guard < 32; guard++)
+                {
+                    var next = at + step;
+                    if (!InBounds(next) || !this[next].IsWater) break;
+                    moves?.Add(new Move { from = at, to = next, fellOff = false });
+                    this[next] = this[at];
+                    this[at] = new Cell { height = 0, decorSeed = this[next].decorSeed * 17 + 3 };
+                    at = next;
+                }
+            }
             return true;
         }
 
@@ -211,26 +284,48 @@ namespace RoadPuzzle
             }
         }
 
-        // Path search state: a cell plus the direction we entered it in (needed on crossings, where traffic must go
-        // straight on). Ordinary cells ignore the entry direction.
-        int Key(Vector2Int p, int inDir) => ((p.y * W + p.x) * 5) + (this[p].crossing ? inDir + 1 : 0);
+        // Path search state: a cell plus the direction we entered it in (needed on crossings / overpasses, where traffic
+        // must go straight on, and on one-way tiles). Ordinary cells ignore the entry direction.
+        int Key(Vector2Int p, int inDir) => ((p.y * W + p.x) * 6) + (this[p].StraightOnly || this[p].oneWay != 0 ? inDir + 1 : 0);
 
-        IEnumerable<int> Exits(Vector2Int p, int inDir)
+        /// <summary>May vehicle v drive from c (entered moving inDir) one step in direction d?</summary>
+        public bool CanDrive(int v, Vector2Int c, int inDir, int d)
         {
-            if (this[p].crossing && inDir >= 0) { yield return inDir; yield break; }
-            for (int i = 0; i < 4; i++) yield return i;
+            var cc = this[c];
+            if (cc.StraightOnly && inDir >= 0 && d != inDir) return false;
+            if (inDir >= 0 && d == (int)DirUtil.Opp((Dir)inDir)) return false;              // no U-turns
+            if (cc.oneWay != 0 && d != cc.oneWay - 1) return false;                       // leave only along the arrow
+            if (!Connects(c, (Dir)d)) return false;
+            var n = this[c + DirUtil.Delta[d]];
+            if (n.blocker) return false;                                                   // an animal is in the way
+            if (n.gate != 0 && n.gate != v + 1) return false;                              // someone else's gate
+            if (n.oneWay != 0 && (int)DirUtil.Opp((Dir)d) == n.oneWay - 1) return false;    // can't enter through the exit
+            return true;
         }
 
-        List<Vector2Int> Search(int v, bool toGoal)
+        /// <summary>The other mouth of a tunnel pair.</summary>
+        public Vector2Int TunnelPartner(Vector2Int p)
         {
-            if (!FindStartGoal(v, out var s, out var g))
-            {
-                if (toGoal) return null;
-                // no goal (route preview only needs the start)
-                s = new Vector2Int(-1, -1);
-                for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) if (cells[x, y].isStart && cells[x, y].vehicle == v) s = new Vector2Int(x, y);
-                if (s.x < 0) return null;
-            }
+            int id = this[p].tunnel;
+            if (id == 0) return new Vector2Int(-1, -1);
+            for (int x = 0; x < W; x++)
+                for (int y = 0; y < H; y++)
+                    if (cells[x, y].tunnel == id && (x != p.x || y != p.y) && cells[x, y].HasRoad) return new Vector2Int(x, y);
+            return new Vector2Int(-1, -1);
+        }
+
+        List<Vector2Int> Search(int v, bool toGoal) => SearchFrom(v, FindStartOf(v), toGoal && FindStartGoal(v, out _, out var g) ? g : new Vector2Int(-1, -1), toGoal);
+
+        Vector2Int FindStartOf(int v)
+        {
+            for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) if (cells[x, y].isStart && cells[x, y].vehicle == v) return new Vector2Int(x, y);
+            return new Vector2Int(-1, -1);
+        }
+
+        /// <summary>Breadth-first route of vehicle v from s; to g when toGoal, else the farthest it can get.</summary>
+        public List<Vector2Int> SearchFrom(int v, Vector2Int s, Vector2Int g, bool toGoal)
+        {
+            if (!InBounds(s) || (toGoal && !InBounds(g))) return null;
             var prev = new Dictionary<int, int>();
             var cellOf = new Dictionary<int, Vector2Int>();
             var dirOf = new Dictionary<int, int>();
@@ -246,14 +341,28 @@ namespace RoadPuzzle
                 var c = cellOf[k];
                 if (depth[k] > depth[far]) far = k;
                 if (toGoal && c == g) { found = k; break; }
-                foreach (int d in Exits(c, dirOf[k]))
+                for (int d = 0; d < 4; d++)
                 {
-                    if (!Connects(c, (Dir)d)) continue;
+                    if (!CanDrive(v, c, dirOf[k], d)) continue;
                     var n = c + DirUtil.Delta[d];
                     int nk = Key(n, d);
                     if (prev.ContainsKey(nk)) continue;
                     prev[nk] = k; cellOf[nk] = n; dirOf[nk] = d; depth[nk] = depth[k] + 1;
                     q.Enqueue(nk);
+                }
+                // tunnel: driving into a mouth (not the one we just came out of) comes out at its partner
+                if (this[c].tunnel != 0 && dirOf[k] >= 0)
+                {
+                    var t = TunnelPartner(c);
+                    if (InBounds(t))
+                    {
+                        int tk = Key(t, -1) + 5;   // distinct from arriving there by road
+                        if (!prev.ContainsKey(tk))
+                        {
+                            prev[tk] = k; cellOf[tk] = t; dirOf[tk] = -1; depth[tk] = depth[k] + 1;
+                            q.Enqueue(tk);
+                        }
+                    }
                 }
             }
             int end = toGoal ? found : far;
@@ -262,6 +371,18 @@ namespace RoadPuzzle
             for (int k = end; k >= 0; k = prev[k]) path.Add(cellOf[k]);
             path.Reverse();
             return path;
+        }
+
+        /// <summary>Vehicle v's route through 'via' (for collecting a star), or null.</summary>
+        public List<Vector2Int> FindPathVia(int v, Vector2Int via)
+        {
+            if (!FindStartGoal(v, out var s, out var g)) return null;
+            var a = SearchFrom(v, s, via, true);
+            if (a == null) return null;
+            var bpath = SearchFrom(v, via, g, true);
+            if (bpath == null) return null;
+            a.AddRange(bpath.GetRange(1, bpath.Count - 1));
+            return a;
         }
 
         /// <summary>The longest stretch of connected road from vehicle v's start (what it could drive right now).</summary>

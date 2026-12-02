@@ -73,7 +73,8 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Island mesh from `TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt)`. Bevels are clamped to the step height; rims only where the real island steps down.
 - Goal kick: the goal block springs up and sinks inside the island mesh (`kickLift` → `TerrainDip`), no detach/merge seam.
 - Dirt roads: `RefreshDirtAround` removes every `road-dirt` child; dirt border is flush (fixes desert hairlines and post-rotate seams).
-- Forest border ring, road-aware tree placement, backdrop spotlight shader.
+- Forest border ring, backdrop spotlight shader.
+- **Trees after the original (2026-12-02):** the road runs through open ground. Tiles next to a road (Chebyshev 1) get at most one small tree (30 %) on the far side and at most one low undergrowth item; 2 away 3–5 trees; further out the dense woods. Undergrowth never uses prefabs that are also trees (`Undergrowth` – the desert's small-decor list contains palms). Dirt-road tiles only get 0–1 low plant on the bank (no palms).
 - Animal trails (`BoardView.TrailMesh`) are as wide as the asphalt road: dark edge 0.86, dirt 0.72 of a cell (were 0.5 / 0.36). Bends use 16 segments and exact end directions (`Ribbon` t0 / t1), so wide ribbons meet the next tile square on with no wedge gap.
 - **Shadows (fixed for phones, 2026-12-02):** `RoadGameManager.SetupShadows()` forces the same shadow setup on every device – all shadows, High (VeryHigh with ≥3 GB GPU memory) resolution, close fit, 1 cascade. `FitCamera` sets `shadowDistance = 40 + map extents + 8` (the camera sits 40 units back; Android's default quality level had no shadows or a 20-unit distance, so the map showed none).
 - **Sun:** pitch 36°, yaw = view yaw − 150° (`AimSun`, called from `FitCamera`), so tree and island shadows always fall long towards the lower left like the original; soft, strength 0.9.
@@ -100,7 +101,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.12.apk` (~26 MB, version 0.12 / code 12) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.13.apk` (~26 MB, version 0.13 / code 13) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -121,7 +122,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.12 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.13 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -132,6 +133,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (m):** far fewer trees along roads (clear road-side tiles, no palms on dirt-road banks), forests further out; APK 0.13.
 - **2026-12-02 (l):** white crosshair on the aimed tile replaced by a faint copy of the tool's marker (tool colour + icon); APK 0.12.
 - **2026-12-02 (k):** trail bends close the gap to the next tile (exact end tangents, finer arc); APK 0.11.
 - **2026-12-02 (j):** animal trails widened to the asphalt road's width; APK 0.10.

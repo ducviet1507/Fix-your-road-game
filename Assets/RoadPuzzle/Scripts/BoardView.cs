@@ -518,6 +518,20 @@ namespace RoadPuzzle
             return d;
         }
 
+        static readonly Dictionary<GameObject[], GameObject[]> undergrowthCache = new Dictionary<GameObject[], GameObject[]>();
+
+        /// <summary>The small decor without anything that is also a tree (the desert's list has palms in it).</summary>
+        static GameObject[] Undergrowth(GameObject[] small, GameObject[] trees)
+        {
+            if (small == null) return null;
+            if (undergrowthCache.TryGetValue(small, out var cached)) return cached;
+            var list = new List<GameObject>();
+            foreach (var g in small) if (g && (trees == null || System.Array.IndexOf(trees, g) < 0)) list.Add(g);
+            var arr = list.ToArray();
+            undergrowthCache[small] = arr;
+            return arr;
+        }
+
         /// <summary>Chebyshev distance (diagonals count as 1) from p to the nearest road cell; 3 means "3 or more".</summary>
         int RoadDistance(Vector2Int p)
         {
@@ -560,11 +574,13 @@ namespace RoadPuzzle
             int count; float s0, s1, spread;
             // dense like the original: forest right up to the road (small trees on the far half of road-side tiles),
             // packed woodland everywhere else
-            if (roadDist <= 1) { count = 3 + rnd.Next(2); s0 = 0.32f; s1 = 0.46f; spread = 0.42f; }
-            else if (roadDist == 2) { count = 7 + rnd.Next(3); s0 = 0.38f; s1 = 0.6f; spread = 0.86f; }
+            // like the original: the road runs through open ground – the tiles along it stay (almost) clear, the
+            // woods start a tile further out and only get dense away from the road
+            if (roadDist <= 1) { count = rnd.NextDouble() < 0.3 ? 1 : 0; s0 = 0.3f; s1 = 0.4f; spread = 0.22f; }
+            else if (roadDist == 2) { count = 3 + rnd.Next(3); s0 = 0.36f; s1 = 0.56f; spread = 0.8f; }
             else if (forest > 0.2f || border) { count = 10 + rnd.Next(4) + (border ? 1 : 0); s0 = 0.42f; s1 = 0.7f; spread = 0.94f; }
             else { count = 7 + rnd.Next(3); s0 = 0.4f; s1 = 0.64f; spread = 0.9f; }
-            var shift = roadDist <= 1 ? away * 0.26f : Vector3.zero;
+            var shift = roadDist <= 1 ? away * 0.32f : roadDist == 2 ? away * 0.12f : Vector3.zero;
             for (int i = 0; i < count; i++)
             {
                 var pos = shift + new Vector3((float)rnd.NextDouble() * spread - spread * 0.5f, top, (float)rnd.NextDouble() * spread - spread * 0.5f);
@@ -644,11 +660,13 @@ namespace RoadPuzzle
                 var prof = CellProfile(p, c.decorSeed);
                 if (trees != null && trees.Length > 0)
                     SpawnTrees(root.transform, top, rnd, trees, prof.roadDist, prof.forest, prof.away);
-                // undergrowth: reeds, flowers, mushrooms, logs between the trees
-                int nSmall = small != null && small.Length > 0 ? 1 + rnd.Next(3) : 0;
+                // undergrowth: reeds, flowers, mushrooms, logs between the trees (never trees: the desert lists palms there)
+                small = Undergrowth(small, trees);
+                int nSmall = small != null && small.Length > 0 ? (prof.roadDist <= 1 ? rnd.Next(2) : 1 + rnd.Next(3)) : 0;
                 for (int si = 0; si < nSmall; si++)
                 {
                     var pos = new Vector3((float)rnd.NextDouble() * 0.8f - 0.4f, top, (float)rnd.NextDouble() * 0.8f - 0.4f);
+                    if (prof.roadDist <= 1) pos = new Vector3((float)rnd.NextDouble() * 0.3f - 0.15f, top, (float)rnd.NextDouble() * 0.3f - 0.15f) + prof.away * 0.3f;
                     var s = Spawn(small[rnd.Next(small.Length)], root.transform, pos, rnd.Next(360));
                     if (s) { s.transform.localScale = Vector3.one * (0.6f + (float)rnd.NextDouble() * 0.35f); Recolor(s); }
                 }
@@ -1385,17 +1403,19 @@ namespace RoadPuzzle
         /// <summary>Small palms / ferns growing right at the edge of the channel, casting shade onto it.</summary>
         void DirtRoadPlants(Transform parent, Vector2Int p, Cell c, float top, System.Random rnd)
         {
-            var trees = theme && theme.trees != null && theme.trees.Length > 0 ? theme.trees : set.trees;
+            var treeSet = theme && theme.trees != null && theme.trees.Length > 0 ? theme.trees : set.trees;
+            // low undergrowth only (no palms crowding the road), at most one per tile
+            var trees = Undergrowth(theme && theme.smallDecor != null && theme.smallDecor.Length > 0 ? theme.smallDecor : set.smallDecor, treeSet);
             if (trees == null || trees.Length == 0) return;
             int seed = DirtSeed(p, c.Mask);
-            int want = rnd.Next(3);
+            int want = rnd.NextDouble() < 0.4 ? 1 : 0;
             for (int i = 0, tries = 0; i < want && tries < 24; tries++)
             {
                 var q = new Vector3((float)rnd.NextDouble() - 0.5f, 0f, (float)rnd.NextDouble() - 0.5f) * 0.86f;
                 float fq = DirtField(q, c.Mask, seed);
                 if (fq < 0.05f || fq > 0.2f) continue;
                 var t = Spawn(trees[rnd.Next(trees.Length)], parent, new Vector3(q.x, top, q.z), rnd.Next(360));
-                if (t) { t.name = "Plant"; t.transform.localScale = Vector3.one * (0.42f + (float)rnd.NextDouble() * 0.22f); Recolor(t); }
+                if (t) { t.name = "Plant"; t.transform.localScale = Vector3.one * (0.5f + (float)rnd.NextDouble() * 0.2f); Recolor(t); }
                 i++;
             }
         }

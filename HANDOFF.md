@@ -68,6 +68,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Zoom: pinch or mouse wheel up to `maxUserZoom` 2.2; two-finger or right/middle-drag pans, clamped to the map; reset each level.
 
 ### Visuals
+- **Finish flag after the original** (checked in the walkthrough video): a tall thin wooden pole (1.36) planted at the end of the goal road, leaning 7° away from it, gold knob, big swallow-tail flag in the vehicle's colour at the top (`GoalFlag`, `SwallowtailMesh`); the flag turns its broad side to the camera (`FaceView`) and flutters (`FlagWave`).
 - **Thin island:** `TerrainBuilder.Bottom` = 0 (was −0.32). The island sits right on the floor: the shadow catcher is at `Bottom - 0.01` under it (was 2.4 below), so its shadow starts at its foot.
 - **Whole-block lift:** a picked tile lifts its full column (`LiftBlock` builds a standalone "Block" mesh on the view) and the island gets a hole there (`holes`, `ShownHeight` = −1) – you see the background through it. `PutBlockBack` closes it on drop; an **ice floe** leaves the frozen pond (water) under it instead of a hole; `ClearLiftFx` clears all holes / carry state, so undo / restart while a tile is up never leaves a hole behind; swap / copy / move no longer reshape columns (blocks carry their own height). Copy opens a hole at the target for the copy to drop into.
 - Island mesh from `TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt)`. Bevels are clamped to the step height; rims only where the real island steps down.
@@ -101,7 +102,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.16.apk` (~26 MB, version 0.16 / code 16) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.17.apk` (~26 MB, version 0.17 / code 17) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -122,7 +123,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.16 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.17 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -133,6 +134,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (q):** new finish flag after the original (tall wooden pole, big swallow-tail flag in the vehicle colour, always facing the player); APK 0.17.
 - **2026-12-02 (p):** guide lines are plain tool-coloured dashes for every tool (no black stripes); APK 0.16.
 - **2026-12-02 (o):** placement preview stronger and occluded by what stands in front of it (no see-through); APK 0.15.
 - **2026-12-02 (n):** carried-block preview has no ground marks; the see-through block itself is tinted green (can land) or red (can't); APK 0.14.

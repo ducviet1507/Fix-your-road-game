@@ -7,6 +7,16 @@ namespace RoadPuzzle
     public class CellRef : MonoBehaviour { public Vector2Int pos; }
 
     /// <summary>Gentle flutter for the finish flag's pennant (swings around the pole, waves a little).</summary>
+    /// <summary>Keeps a flag's broad side towards the camera (yaw only), so it reads from every map rotation.</summary>
+    public class FaceView : MonoBehaviour
+    {
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (cam) transform.rotation = Quaternion.Euler(0f, cam.transform.eulerAngles.y - 25f, 0f);
+        }
+    }
+
     public class FlagWave : MonoBehaviour
     {
         float phase;
@@ -691,8 +701,9 @@ namespace RoadPuzzle
 
             if (c.isGoal)
             {
-                var back = -DirUtil.World(FirstDir(c.roadMask)) * 0.3f;
-                GoalFlag(root.transform, new Vector3(back.x, top, back.z) + Side(c.roadMask) * 0.32f, c.vehicle);
+                // planted at the end of the road (just off the car's path), leaning away from the road like the original
+                var back = -DirUtil.World(FirstDir(c.roadMask));
+                GoalFlag(root.transform, new Vector3(back.x * 0.33f, top - RoadDip(c), back.z * 0.33f) + Side(c.roadMask) * 0.16f, c.vehicle, back);
             }
             if (c.isStart && set.startSign)
                 Spawn(set.startSign, root.transform, new Vector3(0f, top, 0f) + Side(c.roadMask) * 0.38f, 0f);
@@ -727,21 +738,61 @@ namespace RoadPuzzle
         /// </summary>
         static readonly Material[] vehicleFlagMats = new Material[4];
 
-        void GoalFlag(Transform parent, Vector3 pos, int vehicle = 0)
+        static Material woodMat, knobMat;
+
+        /// <summary>
+        /// Finish marker after the original: a tall thin wooden pole planted at the end of the road, leaning a little,
+        /// with a big swallow-tail flag in the vehicle's colour at the very top, so it stands out above the trees.
+        /// </summary>
+        void GoalFlag(Transform parent, Vector3 pos, int vehicle = 0, Vector3 lean = default(Vector3))
         {
             var root = new GameObject("GoalFlag").transform;
             root.SetParent(parent, false);
             root.localPosition = pos;
-            var pole = Lit(ref poleMat, new Color32(240, 240, 246, 255), 0.4f);
-            Prim(PrimitiveType.Cylinder, root, new Vector3(0f, 0.45f, 0f), new Vector3(0.05f, 0.45f, 0.05f), pole);
-            Prim(PrimitiveType.Sphere, root, new Vector3(0f, 0.92f, 0f), Vector3.one * 0.08f, pole);
+            if (lean.sqrMagnitude > 0.001f) root.localRotation = Quaternion.AngleAxis(7f, Vector3.Cross(Vector3.up, lean.normalized));
+            const float H = 1.36f;
+            var wood = Lit(ref woodMat, new Color32(196, 128, 70, 255), 0.2f);
+            Prim(PrimitiveType.Cylinder, root, new Vector3(0f, H * 0.5f, 0f), new Vector3(0.042f, H * 0.5f, 0.042f), wood);
+            Prim(PrimitiveType.Sphere, root, new Vector3(0f, H + 0.02f, 0f), Vector3.one * 0.07f, Lit(ref knobMat, new Color32(255, 214, 90, 255), 0.5f));
+            // the flag always shows its broad side to the player (flying to the right of the screen), whatever the view
+            var pivot = new GameObject("FlagPivot").transform;
+            pivot.SetParent(root, false);
+            pivot.localPosition = new Vector3(0f, H - 0.02f, 0f);
+            pivot.gameObject.AddComponent<FaceView>();
             var cloth = new GameObject("Pennant", typeof(MeshFilter), typeof(MeshRenderer));
-            cloth.transform.SetParent(root, false);
-            cloth.transform.localPosition = new Vector3(0f, 0.74f, 0f);
-            cloth.GetComponent<MeshFilter>().sharedMesh = PennantMesh();
+            cloth.transform.SetParent(pivot, false);
+            cloth.GetComponent<MeshFilter>().sharedMesh = SwallowtailMesh();
             int vi = Mathf.Clamp(vehicle, 0, 3);
-            cloth.GetComponent<MeshRenderer>().sharedMaterial = Lit(ref vehicleFlagMats[vi], VehicleColor(vi), 0.25f);
+            var mr = cloth.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = Lit(ref vehicleFlagMats[vi], VehicleColor(vi), 0.25f);
             cloth.AddComponent<FlagWave>();
+        }
+
+        static Mesh swallowtail;
+
+        /// <summary>Big swallow-tail flag (a rectangle with a V cut into its free end), hanging down from its top edge at the pole.</summary>
+        static Mesh SwallowtailMesh()
+        {
+            if (swallowtail) return swallowtail;
+            const float len = 0.56f, h = 0.34f, notch = 0.17f, t = 0.014f;
+            // outline, pole side first: top-left, top-right, notch, bottom-right, bottom-left
+            var o = new[] { new Vector3(0f, 0f, 0f), new Vector3(len, 0f, 0f), new Vector3(len - notch, -h * 0.5f, 0f), new Vector3(len, -h, 0f), new Vector3(0f, -h, 0f) };
+            var v = new List<Vector3>(); var tri = new List<int>();
+            void Tri(Vector3 p0, Vector3 p1, Vector3 p2) { int i = v.Count; v.Add(p0); v.Add(p1); v.Add(p2); tri.Add(i); tri.Add(i + 1); tri.Add(i + 2); }
+            var f = Vector3.forward * t; var k = Vector3.back * t;
+            // faces: fan from the pole side, front and back
+            int[][] tris = { new[] { 0, 1, 2 }, new[] { 0, 2, 4 }, new[] { 4, 2, 3 } };
+            foreach (var q in tris) { Tri(o[q[0]] + k, o[q[1]] + k, o[q[2]] + k); Tri(o[q[0]] + f, o[q[2]] + f, o[q[1]] + f); }
+            // rim
+            for (int i = 0; i < o.Length; i++)
+            {
+                var a = o[i]; var b = o[(i + 1) % o.Length];
+                Tri(a + k, a + f, b + f); Tri(a + k, b + f, b + k);
+            }
+            swallowtail = new Mesh { name = "Swallowtail" };
+            swallowtail.SetVertices(v); swallowtail.SetTriangles(tri, 0);
+            swallowtail.RecalculateNormals(); swallowtail.RecalculateBounds();
+            return swallowtail;
         }
 
         static Mesh pennant;

@@ -55,9 +55,13 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - **Linked (`K`) level is postponed** (user wants a UX upgrade first); the code is kept.
 - Driving: no U-turns (`Board.CanDrive`). Route line skips tunnel hops (split LineRenderers in `BoardViewRoutes.cs`) and is hidden under bridges/trees (`_HiddenAlpha` = 0).
 
-### Tools and input
+### Tools and input (touch-first, 2026-12-02 – `RoadGameManagerAim.cs`, `BoardViewAim.cs`)
 - Tools: Push, Rotate, Swap, Copy, Destroy, Raise, Lower, with count badges in the bottom bar (Undo left, Restart right).
-- Selected tile lifts (`LiftHeight` 2.1) with dashed corner guides; step-2 targets are tool-coloured bobbing markers. Markers sit at least at ground level (`TargetTile`: `Max(SurfaceY, HeightUnit + 0.03)`). The Destroy marker uses the same marker style as the others.
+- **Push / Swap / Copy:** drag a tile (or tap it first): it lifts (`LiftHeight` 1.9, tool plate under it, hazard-striped guides). While dragging, the aim snaps to the nearest valid target by screen distance (`SnapAim`, radius 0.85 cell, a little sticky); letting go uses the tool, letting go off-target or over the picked tile keeps it up. Push picks the side from the finger's movement (≥ 0.45 cell). Tapping a target still works.
+- **Rotate / Destroy / Raise / Lower:** drag the tool card out of the bar (`ToolCardDrag` → `BeginCardDrag` / `CardDragMove` / `EndCardDrag`) onto a tile and let go = used at once (the card ghost shrinks over a valid tile, flies back if dropped off the map). Or tap a tile to aim, drag to move the aim, then tap it again or press ✓ in the step hint (`ConfirmArmed`).
+- **Markers, after the original:** valid targets are small light squares flat on the ground (`ShowTargetHints`); the aimed cell gets a white crosshair reticle with the tool's rounded plate + white icon over it (`SetAim`; one-tap tools: plate hovering at `ArmedHeight` on hazard-striped lines, `ShowArmed`). Aim markers glide between cells (`AimGlide`), the reticle pops on each new cell (`ReticlePulse`), each new cell gives a soft tick + light haptic.
+- The aim point sits above the finger (`DragLift` 3.5 % of screen height, card `CardLift` 6 %) so the finger never hides the target.
+- Gestures: dragging on a usable tile or while something is picked/armed steers the tool; dragging elsewhere turns the map; two fingers twist / pinch / pan; ⟲ ⟳ buttons. The old swipe shortcuts (swipe up = raise etc.) were removed.
 - Ice push: chained slides merge into one glide (`BoardView.AnimateMoves`).
 - Map rotation: drag / two-finger twist / ⟲ ⟳ buttons, snapping to diagonals.
 - Zoom: pinch or mouse wheel up to `maxUserZoom` 2.2; two-finger or right/middle-drag pans, clamped to the map; reset each level.
@@ -91,7 +95,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.2.apk` (~26 MB, version 0.2 / code 2) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.3.apk` (~26 MB, version 0.3 / code 3) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -101,6 +105,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Scripts/Board.cs`, `RoadTypes.cs` | Board model, tool and driving rules, mechanics |
 | `Scripts/BoardView.cs` | Island, decor, forest border, dirt roads, kick, move animations |
 | `Scripts/BoardViewLift.cs` | Lift/drop, guides, markers, previews, tool FX |
+| `Scripts/BoardViewAim.cs`, `Scripts/RoadGameManagerAim.cs` | Target hints, aim reticle/plate, drag-to-aim input, tool card drag |
 | `Scripts/BoardViewMechanics.cs` | Gate/one-way/seesaw/bridge/tunnel/ice/animal/star visuals |
 | `Scripts/BoardViewRoutes.cs` | Floating route lines |
 | `Scripts/BoardViewTransition.cs` | Level transition styles |
@@ -111,7 +116,8 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.2 on the phone: shadows, colours, music/SFX balance, touch, zoom, transitions.
+- Check APK 0.3 on the phone: drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
 - Winter theme: roads are pale and hard to read.
@@ -121,6 +127,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (b):** touch-first tool controls – drag tiles to push/swap/copy, drag tool cards onto tiles, snapping aim with reticle + tool plate like the original, ✓ confirm; APK 0.3.
 - **2026-12-02:** music at half the SFX loudness, phone shadow fix (runtime shadow settings + fitted distance), lower view-relative sun with long lower-left shadows, more saturated themes, APK 0.2.
 - **2026-12-01** (`6e5cc8a`): mechanic levels, 11 transitions + cinematic blend, synthesised SFX + Christmas BGM, zoom/pan, marker/UI polish, PlayerPrefs window, app icon, shaders included, first APK.
 - 2026-11-27 and earlier: original-style levels and generator, tool UX rework, map rotation, multi-vehicle/crossings/dirt roads, route line, goal kick, AUTO SOLVE, asset cleanup.

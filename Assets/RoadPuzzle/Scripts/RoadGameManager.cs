@@ -505,7 +505,8 @@ namespace RoadPuzzle
         void ClearPicks(bool dropLifted = true)
         {
             armed = null;
-            if (view) view.ShowArmed(null, null);
+            aimCell = null; aimDrag = false;
+            if (view) { view.ShowArmed(null, null); view.SetAim(null, null, float.NaN); }
             if (dropLifted && firstPick.HasValue && view.IsLifted(firstPick.Value)) StartCoroutine(view.Drop(firstPick.Value));
             firstPick = null; pushCell = null;
             view.ClearMarkers();
@@ -543,26 +544,32 @@ namespace RoadPuzzle
             var t = activeTool.Value;
             view.SetAccent(ToolInfo.Color(t));
             string step;
+            if (cardDrag)
+            {
+                ui.SetStep(t, 1, StepCount(t), aimCell.HasValue ? "Let go to use it here" : "Drop it on a tile", false);
+                return;
+            }
             if (armed.HasValue)
             {
-                step = t == ToolType.Destroy ? "Tap it again to blow it up"
-                     : t == ToolType.Rotate ? "Tap it again to turn it"
-                     : t == ToolType.Raise ? "Tap it again to raise it"
-                     : "Tap it again to lower it";
-                ui.SetStep(t, 2, 2, step, true);
+                step = t == ToolType.Destroy ? "Tap again or ✓ to blow it up"
+                     : t == ToolType.Rotate ? "Tap again or ✓ to turn it"
+                     : t == ToolType.Raise ? "Tap again or ✓ to raise it"
+                     : "Tap again or ✓ to lower it";
+                ui.SetStep(t, 2, 2, step, true, true);
                 return;
             }
             if (firstPick.HasValue)
-                step = t == ToolType.Swap ? "Tap a marked tile to swap with"
-                     : t == ToolType.Copy ? "Tap a marked tile to paste the copy"
-                     : "Tap an arrow (or swipe) to push";
+                step = t == ToolType.Swap ? (aimCell.HasValue ? "Let go to swap" : "Drag onto a tile to swap")
+                     : t == ToolType.Copy ? (aimCell.HasValue ? "Let go to paste the copy" : "Drag to where the copy goes")
+                     : (aimCell.HasValue ? "Let go to push" : "Drag towards a side to push");
             else
-                step = t == ToolType.Rotate ? "Tap a road tile, or swipe it sideways"
-                     : t == ToolType.Destroy ? "Tap a tile, or flick it down"
-                     : t == ToolType.Raise ? "Tap a tile, or swipe it up"
-                     : t == ToolType.Lower ? "Tap a tile, or swipe it down"
-                     : t == ToolType.Copy ? "Tap the tile to copy"
-                     : "Tap a tile to lift it up";
+                step = t == ToolType.Rotate ? "Tap a road tile, or drag the card onto it"
+                     : t == ToolType.Destroy ? "Tap a tile, or drag the bomb onto it"
+                     : t == ToolType.Raise ? "Tap a tile, or drag the card onto it"
+                     : t == ToolType.Lower ? "Tap a tile, or drag the card onto it"
+                     : t == ToolType.Copy ? "Drag the tile to copy"
+                     : t == ToolType.Swap ? "Drag a tile onto another"
+                     : "Drag a tile to push it";
             ui.SetStep(t, firstPick.HasValue ? 2 : 1, StepCount(t), step, firstPick.HasValue);
         }
 
@@ -574,9 +581,8 @@ namespace RoadPuzzle
             if (armed.HasValue && armed.Value == p) { view.ShowHover(null, null, true); return; }
             if (firstPick.HasValue)
             {
-                // step 2: valid targets already carry a marker; only flag a miss
-                bool ok = p == firstPick.Value || view.HasMarker(p);
-                view.ShowHover(ok ? (Vector2Int?)null : p, null, false);
+                // step 2: the finger may be starting a drag anywhere; misses are reported on release
+                view.ShowHover(null, null, true);
                 return;
             }
             view.ShowHover(p, ToolSprite(t), Board.CanPick(t, p, false));
@@ -615,6 +621,7 @@ namespace RoadPuzzle
             {
                 // first tap only aims (a stray tap or the start of a spin never costs a tool)
                 armed = p;
+                CollectTargets(tool, null);
                 SfxPlayer.Play(Sfx.TileSelect);
                 view.ShowArmed(p, ToolSprite(tool), tool == ToolType.Destroy);
                 RefreshUI();
@@ -663,6 +670,7 @@ namespace RoadPuzzle
                     }
             }
             view.ShowMarkers(specs);
+            CollectTargets(tool, p);
             RefreshUI();
         }
 
@@ -1341,60 +1349,7 @@ namespace RoadPuzzle
             }
             if (busy) { tracking = false; return; }
 
-            if (Input.GetMouseButtonDown(0))
-            {
-                if (PointerOverUI()) return;
-                tracking = true;
-                downPos = Input.mousePosition;
-                downCell = RaycastCell(downPos);
-                PreviewCell(downCell);
-            }
-            if (!tracking) return;
-
-            Vector2 delta = (Vector2)Input.mousePosition - downPos;
-            float swipeMin = Mathf.Max(40f, Screen.height * 0.05f);
-
-            // swipe a tile to push it (when Push is the active tool)
-            if (Input.GetMouseButton(0) && activeTool == ToolType.Push && downCell.HasValue && delta.magnitude > swipeMin
-                && Board.CanPick(ToolType.Push, downCell.Value, false))
-            {
-                tracking = false;
-                view.ShowHover(null, null, true);
-                DoPush(downCell.Value, ScreenToGridDir(downCell.Value, delta));
-                return;
-            }
-            // swipe gestures on a tile: up = raise, down = lower / drop the bomb, sideways = rotate
-            if (Input.GetMouseButton(0) && activeTool.HasValue && downCell.HasValue && delta.magnitude > swipeMin)
-            {
-                var gt = activeTool.Value; var gc = downCell.Value;
-                bool vertical = Mathf.Abs(delta.y) > Mathf.Abs(delta.x) * 1.2f;
-                bool sideways = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) * 1.2f;
-                bool match = (gt == ToolType.Raise && vertical && delta.y > 0f)
-                          || ((gt == ToolType.Lower || gt == ToolType.Destroy) && vertical && delta.y < 0f)
-                          || (gt == ToolType.Rotate && sideways);
-                if (match && Board.InBounds(gc) && Board.CanPick(gt, gc, false))
-                {
-                    tracking = false;
-                    view.ShowHover(null, null, true);
-                    ApplyOneTap(gt, gc);
-                    return;
-                }
-            }
-            // any other drag turns into a spin
-            if (Input.GetMouseButton(0) && delta.magnitude > swipeMin)
-            {
-                tracking = false;
-                spinning = true;
-                lastSpinX = Input.mousePosition.x;
-                view.ShowHover(null, null, true);
-                return;
-            }
-            if (Input.GetMouseButtonUp(0))
-            {
-                tracking = false;
-                view.ShowHover(null, null, true);
-                if (delta.magnitude < swipeMin) OnTapCell(downCell);
-            }
+            HandlePointer();
         }
 
         static bool PointerOverUI()

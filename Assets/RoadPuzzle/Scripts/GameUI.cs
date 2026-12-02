@@ -27,7 +27,8 @@ namespace RoadPuzzle
         Image soundIcon;
         // step hint: [tool chip] text [step pips] [cancel]
         Image hintChip, hintChipIcon;
-        RectTransform hintPips, hintCancel;
+        RectTransform hintPips, hintCancel, hintConfirm;
+        Image hintConfirmBg;
         readonly List<Image> pipImages = new List<Image>();
 
         class ToolSlot
@@ -274,6 +275,18 @@ namespace RoadPuzzle
             cb.transition = Selectable.Transition.None; cb.targetGraphic = cancelBg;
             cb.onClick.AddListener(() => gm.CancelPick());
             hintCancel.gameObject.AddComponent<PressScale>();
+
+            // ✓ uses an armed one-tap tool without reaching up to the map
+            hintConfirm = Rect("Confirm", hintBubble);
+            Fixed(hintConfirm.gameObject, 96, 84);
+            hintConfirmBg = hintConfirm.gameObject.AddComponent<Image>();
+            hintConfirmBg.sprite = rounded; hintConfirmBg.type = Image.Type.Sliced; hintConfirmBg.color = Color.white;
+            Icon(hintConfirm, skin.iconCheck, 46, Color.white);
+            var okb = hintConfirm.gameObject.AddComponent<Button>();
+            okb.transition = Selectable.Transition.None; okb.targetGraphic = hintConfirmBg;
+            okb.onClick.AddListener(() => gm.ConfirmArmed());
+            hintConfirm.gameObject.AddComponent<PressScale>();
+            hintConfirm.gameObject.SetActive(false);
         }
 
         static void Fixed(GameObject go, float w, float h)
@@ -380,7 +393,91 @@ namespace RoadPuzzle
         }
 
         /// <summary>Step hint above the tool bar: tool chip, instruction, "step n of m" pips and a cancel button.</summary>
-        public void SetStep(ToolType? tool, int step, int steps, string text, bool canCancel)
+        // ------------------------------------------------------------ dragged tool card
+        RectTransform ghost;
+        Image ghostTile, ghostIcon;
+        CanvasGroup ghostGroup;
+        Coroutine ghostAnim;
+        float ghostScale = 1f;
+
+        public bool IsOverToolbar(Vector2 screen) => bar && RectTransformUtility.RectangleContainsScreenPoint(bar, screen, null);
+
+        Vector2 CanvasPoint(Vector2 screen)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, screen, null, out var p);
+            return p;
+        }
+
+        /// <summary>A copy of the card follows the finger (a little above it, so the finger never hides the target).</summary>
+        public void ShowCardGhost(ToolType t, Vector2 screen)
+        {
+            if (!ghost)
+            {
+                ghost = Rect("CardGhost", CanvasRect);
+                ghost.anchorMin = ghost.anchorMax = new Vector2(0.5f, 0.5f);
+                ghost.sizeDelta = new Vector2(132, 132);
+                ghostGroup = ghost.gameObject.AddComponent<CanvasGroup>();
+                ghostGroup.blocksRaycasts = false; ghostGroup.interactable = false;
+                var sh = Img("Shadow", ghost, rounded, new Color(0f, 0f, 0f, 0.25f));
+                sh.type = Image.Type.Sliced; sh.raycastTarget = false;
+                Anchor(sh.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(6, -10), new Vector2(132, 132));
+                ghostTile = Img("Tile", ghost, rounded, Color.white);
+                ghostTile.type = Image.Type.Sliced; ghostTile.raycastTarget = false;
+                Stretch(ghostTile.rectTransform);
+                ghostIcon = Icon(ghostTile.transform, null, 78, Color.white);
+                ghostIcon.raycastTarget = false;
+            }
+            if (ghostAnim != null) StopCoroutine(ghostAnim);
+            ghost.SetAsLastSibling();
+            ghost.gameObject.SetActive(true);
+            ghostTile.color = ToolInfo.Color(t);
+            ghostIcon.sprite = ToolIcon(t);
+            ghostIcon.rectTransform.localScale = t == ToolType.Rotate ? new Vector3(-1, 1, 1) : Vector3.one;
+            ghostGroup.alpha = 1f;
+            ghostScale = 1.15f;
+            ghost.localScale = Vector3.one * ghostScale;
+            ghost.anchoredPosition = CanvasPoint(screen + Vector2.up * RoadGameManager.CardLift) - CanvasRect.rect.center;
+        }
+
+        /// <summary>Over a valid tile the card shrinks and fades so the plate on the map takes over.</summary>
+        public void MoveCardGhost(Vector2 screen, bool onTarget)
+        {
+            if (!ghost) return;
+            ghost.anchoredPosition = CanvasPoint(screen + Vector2.up * RoadGameManager.CardLift) - CanvasRect.rect.center;
+            float want = onTarget ? 0.55f : 1.15f;
+            ghostScale = Mathf.Lerp(ghostScale, want, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
+            ghost.localScale = Vector3.one * ghostScale;
+            ghostGroup.alpha = Mathf.Lerp(ghostGroup.alpha, onTarget ? 0.35f : 1f, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
+        }
+
+        /// <summary>Used: the card vanishes into the map. Not used: it flies back to its slot.</summary>
+        public void EndCardGhost(ToolType t, bool used)
+        {
+            if (!ghost) return;
+            if (ghostAnim != null) StopCoroutine(ghostAnim);
+            ghostAnim = StartCoroutine(GhostHome(t, used));
+        }
+
+        System.Collections.IEnumerator GhostHome(ToolType t, bool used)
+        {
+            Vector2 from = ghost.anchoredPosition, to = from;
+            if (!used && slots.TryGetValue(t, out var slot))
+                to = CanvasPoint(RectTransformUtility.WorldToScreenPoint(null, slot.tile.rectTransform.position)) - CanvasRect.rect.center;
+            float s0 = ghost.localScale.x, a0 = ghostGroup.alpha;
+            for (float k = 0f; k < 1f;)
+            {
+                k = Mathf.Min(1f, k + Time.unscaledDeltaTime / (used ? 0.12f : 0.2f));
+                float e = 1f - (1f - k) * (1f - k);
+                ghost.anchoredPosition = Vector2.Lerp(from, to, e);
+                ghost.localScale = Vector3.one * Mathf.Lerp(s0, used ? 0.2f : 1f, e);
+                ghostGroup.alpha = Mathf.Lerp(a0, used ? 0f : 0.6f, e);
+                yield return null;
+            }
+            ghost.gameObject.SetActive(false);
+            ghostAnim = null;
+        }
+
+        public void SetStep(ToolType? tool, int step, int steps, string text, bool canCancel, bool canConfirm = false)
         {
             hintText.text = text;
             hintBubble.gameObject.SetActive(!string.IsNullOrEmpty(text));
@@ -400,6 +497,8 @@ namespace RoadPuzzle
                 pipImages[i].rectTransform.sizeDelta = Vector2.one * (i == step - 1 ? 20f : 14f);
             }
             hintCancel.gameObject.SetActive(canCancel);
+            hintConfirm.gameObject.SetActive(canConfirm && tool.HasValue);
+            if (canConfirm && tool.HasValue) hintConfirmBg.color = ToolInfo.Color(tool.Value);
             hintBubble.GetComponent<HorizontalLayoutGroup>().padding.left = tool.HasValue ? 12 : 36;
             LayoutRebuilder.MarkLayoutForRebuild(hintBubble);
         }
@@ -505,6 +604,8 @@ namespace RoadPuzzle
                 btn.targetGraphic = hit;
                 btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => gm.SelectTool(tool));
+                var drag = root.gameObject.AddComponent<ToolCardDrag>();
+                drag.gm = gm; drag.ui = this; drag.tool = tool;
                 root.gameObject.AddComponent<PressScale>();
                 slot.root = root; slot.body = body; slot.tile = tile; slot.icon = icon; slot.underline = underline;
                 slot.badge = badge; slot.badgeFace = bFace; slot.badgeShade = bShade; slot.count = count;
@@ -1052,6 +1153,33 @@ namespace RoadPuzzle
     }
 
     /// <summary>Pushes a chunky button's face down while pressed.</summary>
+    /// <summary>Lets a tool card be dragged out of the bar and dropped on a tile (a tap still just selects it).</summary>
+    public class ToolCardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        public RoadGameManager gm;
+        public GameUI ui;
+        public ToolType tool;
+        bool on;
+
+        public void OnBeginDrag(PointerEventData e)
+        {
+            on = gm.BeginCardDrag(tool, e.position);
+            if (on) ui.ShowCardGhost(tool, e.position);
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (on) ui.MoveCardGhost(e.position, gm.CardDragMove(e.position));
+        }
+
+        public void OnEndDrag(PointerEventData e)
+        {
+            if (!on) return;
+            on = false;
+            ui.EndCardGhost(tool, gm.EndCardDrag(e.position));
+        }
+    }
+
     public class ChunkyPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         public RectTransform face;

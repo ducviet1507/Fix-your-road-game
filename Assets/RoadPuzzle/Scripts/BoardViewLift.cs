@@ -48,7 +48,7 @@ namespace RoadPuzzle
         readonly Transform[] diamonds = new Transform[4];
         int perCorner;
 
-        public void Build(Material mat, float from, float to, Transform follow, float followOffset, BoardView view)
+        public void Build(Material mat, float from, float to, Transform follow, float followOffset, BoardView view, Material alt = null)
         {
             fromY = from; toY = to; this.follow = follow; hasFollow = follow; offset = followOffset;
             perCorner = Mathf.Max(1, Mathf.CeilToInt((Mathf.Max(to, from) + 0.6f - from) / (Dash + Gap)));
@@ -60,7 +60,7 @@ namespace RoadPuzzle
                     Destroy(c.GetComponent<Collider>());
                     c.transform.SetParent(transform, false);
                     var r = c.GetComponent<Renderer>();
-                    r.sharedMaterial = mat;
+                    r.sharedMaterial = alt && (j & 1) == 1 ? alt : mat;   // hazard stripes, like the original
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     r.receiveShadows = false;
                     dashes.Add(c.transform); rends.Add(r);
@@ -246,13 +246,13 @@ namespace RoadPuzzle
         /// Dashed guide line from the ground up to a floating tile / marker. With a 'follow' transform the top of the
         /// line tracks it every frame (rising, bobbing, slamming down), so the dashes never poke out above it.
         /// </summary>
-        GameObject DashedLine(Vector3 basePos, float fromY, float toY, Transform follow = null, float followOffset = 0f)
+        GameObject DashedLine(Vector3 basePos, float fromY, float toY, Transform follow = null, float followOffset = 0f, bool hazard = false)
         {
             var root = new GameObject("DashLine");
             root.transform.SetParent(transform, false);
             root.transform.localPosition = basePos;
             var dl = root.AddComponent<DashLine>();
-            dl.Build(dashMat, fromY, toY, follow, followOffset, this);
+            dl.Build(dashMat, fromY, toY, follow, followOffset, this, hazard ? dashDarkMat : null);
             return root;
         }
 
@@ -744,28 +744,12 @@ namespace RoadPuzzle
             return root;
         }
 
-        public void ShowMarkers(IEnumerable<MarkerSpec> specs)
-        {
-            ClearMarkers();
-            EnsureFxMats();
-            // many targets (swap/copy can reach most of the map): lighter, smaller markers so the map stays readable
-            var list = new List<MarkerSpec>(specs);
-            bool compact = list.Count > 6;
-            foreach (var s in list)
-            {
-                var root = TargetTile($"Marker_{s.pos.x}_{s.pos.y}", s.pos, s.icon, s.yaw,
-                    compact ? fillMat : markerMat, compact ? null : frameMat, compact ? 0.32f : 0.5f);
-                var col = root.AddComponent<BoxCollider>();
-                col.center = Vector3.up * MarkerFloat;
-                col.size = new Vector3(0.95f, 0.4f, 0.95f);
-                root.AddComponent<MarkerRef>().pos = s.pos;
-                markers.Add(root);
-            }
-        }
+        public void ShowMarkers(IEnumerable<MarkerSpec> specs) => ShowTargetHints(specs);
 
         public bool HasMarker(Vector2Int p)
         {
             foreach (var m in markers) if (m && m.GetComponent<MarkerRef>().pos == p) return true;
+            foreach (var h in hints) if (h && h.GetComponent<MarkerRef>().pos == p) return true;
             return false;
         }
 
@@ -773,35 +757,14 @@ namespace RoadPuzzle
         {
             foreach (var m in markers) if (m) Destroy(m);
             markers.Clear();
+            foreach (var h in hints) if (h) Destroy(h);
+            hints.Clear();
         }
 
         /// <summary>
         /// Mobile stand-in for the original's mouse-hover preview: the first tap "arms" a one-tap tool on a tile
         /// (its icon hovers over the tile on a dashed line), the second tap on the same tile confirms.
         /// </summary>
-        public void ShowArmed(Vector2Int? p, Sprite icon, bool bomb = false)
-        {
-            if (armedGo) Destroy(armedGo);
-            armedGo = null;
-            if (!p.HasValue || !board.InBounds(p.Value)) return;
-            EnsureFxMats();
-            if (bomb)
-            {
-                // Destroy uses the same light marker as every other tool (tool colour, bomb icon)
-                armedGo = TargetTile("Armed", p.Value, icon, float.NaN, markerMat, frameMat, 0.56f);
-                armedGo.transform.GetChild(0).gameObject.AddComponent<ArmedBob>().baseY = ArmedHeight;
-                var y0b = SurfaceY(p.Value);
-                var lineB = DashedLine(CellPos(p.Value), y0b, y0b + ArmedHeight - 0.02f, armedGo.transform.GetChild(0), -0.03f);
-                if (lineB) lineB.transform.SetParent(armedGo.transform, true);
-                return;
-            }
-            armedGo = TargetTile("Armed", p.Value, icon, float.NaN, markerMat, frameMat, 0.56f);
-            armedGo.transform.GetChild(0).gameObject.AddComponent<ArmedBob>().baseY = ArmedHeight;
-            var y0 = SurfaceY(p.Value);
-            var line = DashedLine(CellPos(p.Value), y0, y0 + ArmedHeight - 0.02f, armedGo.transform.GetChild(0), -0.03f);
-            if (line) line.transform.SetParent(armedGo.transform, true);
-        }
-
         /// <summary>Touch-down preview (the original shows this on mouse hover): tool tile on a valid cell, red frame otherwise.</summary>
         public void ShowHover(Vector2Int? p, Sprite icon, bool valid, float yaw = float.NaN)
         {

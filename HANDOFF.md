@@ -74,7 +74,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Goal kick: the goal block springs up and sinks inside the island mesh (`kickLift` → `TerrainDip`), no detach/merge seam.
 - Dirt roads: `RefreshDirtAround` removes every `road-dirt` child; dirt border is flush (fixes desert hairlines and post-rotate seams).
 - Forest border ring, road-aware tree placement, backdrop spotlight shader.
-- Animal trails (`BoardView.TrailMesh`) are as wide as the asphalt road: dark edge 0.86, dirt 0.72 of a cell (were 0.5 / 0.36).
+- Animal trails (`BoardView.TrailMesh`) are as wide as the asphalt road: dark edge 0.86, dirt 0.72 of a cell (were 0.5 / 0.36). Bends use 16 segments and exact end directions (`Ribbon` t0 / t1), so wide ribbons meet the next tile square on with no wedge gap.
 - **Shadows (fixed for phones, 2026-12-02):** `RoadGameManager.SetupShadows()` forces the same shadow setup on every device – all shadows, High (VeryHigh with ≥3 GB GPU memory) resolution, close fit, 1 cascade. `FitCamera` sets `shadowDistance = 40 + map extents + 8` (the camera sits 40 units back; Android's default quality level had no shadows or a 20-unit distance, so the map showed none).
 - **Sun:** pitch 36°, yaw = view yaw − 150° (`AimSun`, called from `FitCamera`), so tree and island shadows always fall long towards the lower left like the original; soft, strength 0.9.
 - **Colours:** theme ground, sides, grass, leaves and water are ~18 % more saturated (Winter 12 %) and slightly brighter; every theme's sun is +0.12 intensity.
@@ -100,7 +100,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.10.apk` (~26 MB, version 0.10 / code 10) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.11.apk` (~26 MB, version 0.11 / code 11) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -121,7 +121,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.10 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.11 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -132,6 +132,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (k):** trail bends close the gap to the next tile (exact end tangents, finer arc); APK 0.11.
 - **2026-12-02 (j):** animal trails widened to the asphalt road's width; APK 0.10.
 - **2026-12-02 (i):** island sits on the floor (no floating gap); see-through placement preview of the carried block on valid cells, red footprint on invalid ones; APK 0.9.
 - **2026-12-02 (h):** carried tile follows the finger 1:1 with a rubber-band edge (no snapping home mid-drag), smoother lift at drag start; APK 0.8.

@@ -1492,13 +1492,15 @@ namespace RoadPuzzle
         // straight through, a quarter circle on bends, rounded at dead ends and junctions
         static readonly Dictionary<int, Mesh> trailPieceMeshes = new Dictionary<int, Mesh>();
 
-        static void Ribbon(List<Vector3> line, float w, float y, List<Vector3> v, List<int> tri)
+        /// <param name="t0">Exact direction at the first point (a curve's end must meet the tile edge square on, or wide
+        /// ribbons leave a wedge-shaped gap to the next tile); same for t1 at the last point.</param>
+        static void Ribbon(List<Vector3> line, float w, float y, List<Vector3> v, List<int> tri, Vector3? t0 = null, Vector3? t1 = null)
         {
             for (int i = 0; i < line.Count - 1; i++)
             {
                 var a = line[i]; var b = line[i + 1];
-                var ta = (i > 0 ? b - line[i - 1] : b - a); ta.y = 0f; ta.Normalize();
-                var tb = (i + 2 < line.Count ? line[i + 2] - a : b - a); tb.y = 0f; tb.Normalize();
+                var ta = (i > 0 ? b - line[i - 1] : (t0 ?? b - a)); ta.y = 0f; ta.Normalize();
+                var tb = (i + 2 < line.Count ? line[i + 2] - a : (t1 ?? b - a)); tb.y = 0f; tb.Normalize();
                 var na = new Vector3(-ta.z, 0f, ta.x) * (w * 0.5f);
                 var nb = new Vector3(-tb.z, 0f, tb.x) * (w * 0.5f);
                 int o = v.Count;
@@ -1523,22 +1525,24 @@ namespace RoadPuzzle
             for (int d = 0; d < 4; d++) if ((mask & (1 << d)) != 0) dirs.Add(DirUtil.World((Dir)d));
             var lines = new List<List<Vector3>>();
             bool disc = false;
+            Vector3? arcIn = null, arcOut = null;   // exact end directions of a bend
             if (dirs.Count == 2 && Vector3.Dot(dirs[0], dirs[1]) < -0.5f) lines.Add(new List<Vector3> { dirs[0] * 0.5f, dirs[1] * 0.5f });
             else if (dirs.Count == 2)
             {
                 var corner = (dirs[0] + dirs[1]) * 0.5f;
                 Vector3 s0 = dirs[0] * 0.5f - corner, s1 = dirs[1] * 0.5f - corner;
                 var arc = new List<Vector3>();
-                for (int k = 0; k <= 8; k++) arc.Add(corner + Vector3.Slerp(s0, s1, k / 8f));
+                for (int k = 0; k <= 16; k++) arc.Add(corner + Vector3.Slerp(s0, s1, k / 16f));
                 lines.Add(arc);
+                arcIn = -dirs[0]; arcOut = dirs[1];
             }
             else { foreach (var d in dirs) lines.Add(new List<Vector3> { Vector3.zero, d * 0.5f }); disc = true; }
             var mesh = new Mesh { name = "Trail_" + mask };
             var v = new List<Vector3>(); var dark = new List<int>(); var light = new List<int>();
             // as wide as the asphalt road (it was a narrow footpath)
-            foreach (var l in lines) Ribbon(l, 0.86f, 0.006f, v, dark);
+            foreach (var l in lines) Ribbon(l, 0.86f, 0.006f, v, dark, arcIn, arcOut);
             if (disc) Disc(0.43f, 0.006f, v, dark);
-            foreach (var l in lines) Ribbon(l, 0.72f, 0.012f, v, light);
+            foreach (var l in lines) Ribbon(l, 0.72f, 0.012f, v, light, arcIn, arcOut);
             if (disc) Disc(0.36f, 0.012f, v, light);
             mesh.SetVertices(v);
             mesh.subMeshCount = 2;

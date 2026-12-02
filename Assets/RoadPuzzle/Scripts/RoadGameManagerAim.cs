@@ -46,6 +46,48 @@ namespace RoadPuzzle
         }
 
         /// <summary>Valid target nearest to a screen point (with a little stickiness so it doesn't flicker between two cells).</summary>
+        /// <summary>Where a screen point hits the island's ground plane, in board-local coordinates.</summary>
+        Vector3? GroundPoint(Vector2 screen)
+        {
+            if (!cam || !view) return null;
+            var t = view.transform;
+            var plane = new Plane(t.up, t.TransformPoint(Vector3.up * BoardView.HeightUnit));
+            var ray = cam.ScreenPointToRay(screen);
+            if (!plane.Raycast(ray, out float d)) return null;
+            return t.InverseTransformPoint(ray.GetPoint(d));
+        }
+
+        Vector3 carryGrab;          // ground point where the drag began (the tile moves 1:1 with the finger from there)
+        bool carryGrabbed;
+
+        /// <summary>
+        /// Carried tile follows the finger exactly (no jumps from cell to cell); past the island's edge it only gives a
+        /// little (rubber band). Returns the cell under the tile – null over its own cell or when pulled past the edge.
+        /// </summary>
+        Vector2Int? CarryFollow(Vector2 screen)
+        {
+            var g = GroundPoint(screen);
+            if (!g.HasValue || !firstPick.HasValue) return aimCell;
+            if (!carryGrabbed) { carryGrab = g.Value; carryGrabbed = true; }
+            var from = firstPick.Value;
+            float cx = from.x + g.Value.x - carryGrab.x, cz = from.y + g.Value.z - carryGrab.z;
+            bool outside = false;
+            System.Func<float, float, float, float> Band = (v, lo, hi) =>
+            {
+                if (v < lo) { outside |= v < lo - 0.55f; return lo - (lo - v) * 0.3f; }
+                if (v > hi) { outside |= v > hi + 0.55f; return hi + (v - hi) * 0.3f; }
+                return v;
+            };
+            cx = Band(cx, 0f, Board.W - 1); cz = Band(cz, 0f, Board.H - 1);
+            view.CarryFollow(new Vector3(cx - from.x, 0f, cz - from.y));
+            if (outside) return null;
+            var cell = new Vector2Int(Mathf.RoundToInt(cx), Mathf.RoundToInt(cz));
+            // a little stickiness on cell borders so the footprint doesn't flicker
+            if (aimCell.HasValue && aimCell.Value != cell && Mathf.Abs(cx - aimCell.Value.x) < 0.62f && Mathf.Abs(cz - aimCell.Value.y) < 0.62f) cell = aimCell.Value;
+            if (!Board.InBounds(cell) || cell == from) return null;
+            return cell;
+        }
+
         /// <summary>The board cell straight under a screen point (on the island's ground plane), or null off the island.</summary>
         Vector2Int? GroundCell(Vector2 screen)
         {
@@ -123,7 +165,6 @@ namespace RoadPuzzle
             {
                 // the tile goes where the finger is; green where it can land, red where it can't
                 bool ok = q.HasValue && aimTargets.Contains(q.Value);
-                view.CarryTo(q);
                 view.SetFootprint(q, ok);
                 if (q != aimCell && ok) SfxPlayer.Play(Sfx.UIButton, 1.45f);
                 aimCell = q;
@@ -177,7 +218,7 @@ namespace RoadPuzzle
                 }
                 if (aimDrag && activeTool.HasValue)
                 {
-                    var q = SnapAim(pos + Vector2.up * DragLift);
+                    var q = Carrying ? CarryFollow(pos) : SnapAim(pos + Vector2.up * DragLift);
                     if (q.HasValue || !OneTap(activeTool.Value)) SetAimCell(q, activeTool.Value);
                 }
                 return;
@@ -212,7 +253,7 @@ namespace RoadPuzzle
             // dragging a tile picks it up (it lifts high); swap / copy then carry it under the finger
             if (!firstPick.HasValue) PickFirst(t, downCell.Value);
             aimCell = null;
-            if (CarryTool(t)) view.BeginCarry(firstPick.Value, t == ToolType.Copy);
+            if (CarryTool(t)) { view.BeginCarry(firstPick.Value, t == ToolType.Copy); carryGrabbed = false; }
         }
 
         void EndSteer()

@@ -339,8 +339,9 @@ namespace RoadPuzzle
             float k = 0f;
             while (k < 1f && v)
             {
-                k += Time.deltaTime / 0.28f;
-                float e = EaseOutBack(Mathf.Clamp01(k));
+                k += Time.deltaTime / 0.26f;
+                float kk = Mathf.Clamp01(k);
+                float e = 1f - Mathf.Pow(1f - kk, 3f) + Mathf.Sin(kk * Mathf.PI) * 0.04f * kk;   // ease out, a hint of spring
                 v.transform.localPosition = CellPos(p) + CarryOffset(p) + Vector3.up * Mathf.LerpUnclamped(start.y, height, e);
                 yield return null;
             }

@@ -180,6 +180,13 @@ namespace RoadPuzzle
             }
         }
 
+        /// <summary>Carries the tile to an exact offset from its cell (follows the finger).</summary>
+        public void CarryFollow(Vector3 offset)
+        {
+            if (!carrying) return;
+            carryTarget = offset;
+        }
+
         /// <summary>Carries the tile over cell p (null: back over its own cell).</summary>
         public void CarryTo(Vector2Int? p)
         {
@@ -226,7 +233,8 @@ namespace RoadPuzzle
         void UpdateCarry()
         {
             if (!carrying) return;
-            carryOffset = Vector3.SmoothDamp(carryOffset, carryTarget, ref carryVel, 0.07f, Mathf.Infinity, Time.deltaTime);
+            // close to the finger while dragging (a touch of smoothing against touch jitter), a softer glide home
+            carryOffset = Vector3.SmoothDamp(carryOffset, carryTarget, ref carryVel, carryEnding ? 0.09f : 0.035f, Mathf.Infinity, Time.deltaTime);
             bool away = carryOffset.sqrMagnitude > 0.01f;
             if (lifted.TryGetValue(carryFrom, out var fx) && fx.line && !carryGhost && fx.line.activeSelf == away) fx.line.SetActive(!away);
             if (carryGhost)

@@ -149,6 +149,179 @@ namespace RoadPuzzle
             }
         }
 
+        // ------------------------------------------------------------ carrying a picked tile (swap / copy)
+        bool carrying, carryEnding;
+        Vector2Int carryFrom;
+        Vector3 carryOffset, carryTarget, carryVel;
+        GameObject carryGhost, footGo;
+        bool footValid;
+        Vector2Int footPos;
+        Material footOkMat, footOkFrame, footBadMat, footBadFrame;
+
+        /// <summary>Where a lifted tile is drawn relative to its own cell (non-zero while it is carried).</summary>
+        Vector3 CarryOffset(Vector2Int p) => carrying && !carryGhost && p == carryFrom ? carryOffset : Vector3.zero;
+
+        /// <summary>
+        /// The picked tile follows the finger (copy: a copy of it does, the original stays up). Its guide lines are hidden
+        /// while it is away from its cell; the hole it left stays open.
+        /// </summary>
+        public void BeginCarry(Vector2Int from, bool ghost)
+        {
+            EndCarry();
+            carrying = true; carryEnding = false; carryFrom = from;
+            carryOffset = carryTarget = carryVel = Vector3.zero;
+            if (ghost && board.InBounds(from) && views[from.x, from.y])
+            {
+                var vs = views[from.x, from.y];
+                carryGhost = Instantiate(vs, transform);
+                carryGhost.name = "CopyGhost";
+                foreach (var c in carryGhost.GetComponentsInChildren<Collider>()) Destroy(c);
+                carryGhost.transform.localPosition = vs.transform.localPosition;
+            }
+        }
+
+        /// <summary>Carries the tile over cell p (null: back over its own cell).</summary>
+        public void CarryTo(Vector2Int? p)
+        {
+            if (!carrying) return;
+            carryTarget = p.HasValue ? CellPos(p.Value) - CellPos(carryFrom) : Vector3.zero;
+        }
+
+        /// <summary>Hands the carried copy to the copy animation (it flies on from where it is).</summary>
+        GameObject TakeCarryGhost()
+        {
+            var g = carryGhost;
+            carryGhost = null;
+            carrying = false; carryOffset = carryTarget = Vector3.zero;
+            SetFootprint(null, false);
+            return g;
+        }
+
+        /// <summary>Stops carrying: a carried tile glides home (it stays lifted), a carried copy melts back into it.</summary>
+        public void EndCarry()
+        {
+            SetFootprint(null, false);
+            if (!carrying) return;
+            if (carryGhost) StartCoroutine(MeltGhost(carryGhost, CellPos(carryFrom)));
+            carryGhost = null;
+            carryTarget = Vector3.zero;
+            carryEnding = true;   // UpdateCarry glides it home, then stops
+        }
+
+        System.Collections.IEnumerator MeltGhost(GameObject g, Vector3 home)
+        {
+            var from = g.transform.localPosition;
+            var to = new Vector3(home.x, from.y, home.z);
+            for (float k = 0f; k < 1f && g;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.18f);
+                float e = 1f - (1f - k) * (1f - k);
+                g.transform.localPosition = Vector3.Lerp(from, to, e);
+                g.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.85f, e);
+                yield return null;
+            }
+            if (g) Destroy(g);
+        }
+
+        void UpdateCarry()
+        {
+            if (!carrying) return;
+            carryOffset = Vector3.SmoothDamp(carryOffset, carryTarget, ref carryVel, 0.07f, Mathf.Infinity, Time.deltaTime);
+            bool away = carryOffset.sqrMagnitude > 0.01f;
+            if (lifted.TryGetValue(carryFrom, out var fx) && fx.line && !carryGhost && fx.line.activeSelf == away) fx.line.SetActive(!away);
+            if (carryGhost)
+            {
+                var vs = views[carryFrom.x, carryFrom.y];
+                float y = vs ? vs.transform.localPosition.y : LiftHeight;
+                carryGhost.transform.localPosition = CellPos(carryFrom) + carryOffset + Vector3.up * (y - CellPos(carryFrom).y);
+            }
+            // glided back home with nothing aimed: done
+            if (carryEnding && !carryGhost && carryOffset.sqrMagnitude < 0.0004f)
+            {
+                carryOffset = Vector3.zero;
+                carrying = carryEnding = false;
+                if (fx != null && fx.line) fx.line.SetActive(true);
+            }
+        }
+
+        /// <summary>
+        /// Footprint under the carried tile, like the original: green where it can be dropped, red where it can't.
+        /// </summary>
+        public void SetFootprint(Vector2Int? p, bool valid)
+        {
+            if (!p.HasValue)
+            {
+                if (footGo) Destroy(footGo);
+                footGo = null;
+                return;
+            }
+            EnsureAimMats();
+            if (!footOkMat)
+            {
+                var overlay = Shader.Find("RoadPuzzle/Overlay");
+                if (!overlay) overlay = Shader.Find("Sprites/Default");
+                footOkMat = new Material(overlay) { mainTexture = roundTex, color = new Color(0.3f, 0.92f, 0.45f, 0.55f) };
+                footOkFrame = new Material(overlay) { mainTexture = frameTex, color = new Color(0.62f, 1f, 0.7f, 1f) };
+                footBadMat = new Material(overlay) { mainTexture = roundTex, color = new Color(1f, 0.25f, 0.25f, 0.5f) };
+                footBadFrame = new Material(overlay) { mainTexture = frameTex, color = new Color(1f, 0.5f, 0.5f, 1f) };
+            }
+            bool rebuild = !footGo || footValid != valid;
+            if (!footGo)
+            {
+                footGo = new GameObject("Footprint");
+                footGo.transform.SetParent(transform, false);
+                footGo.transform.localPosition = AimPos(p.Value);
+                footGo.AddComponent<AimGlide>();
+            }
+            if (rebuild)
+            {
+                for (int i = footGo.transform.childCount - 1; i >= 0; i--) Destroy(footGo.transform.GetChild(i).gameObject);
+                var fill = FlatQuad("Fill", footGo.transform, valid ? footOkMat : footBadMat, 0.92f);
+                fill.transform.localPosition = Vector3.up * 0.01f;
+                var fr = FlatQuad("Frame", footGo.transform, valid ? footOkFrame : footBadFrame, 0.98f);
+                fr.transform.localPosition = Vector3.up * 0.014f;
+                fill.AddComponent<ReticlePulse>();
+            }
+            else if (p.Value != footPos)
+            {
+                var rp = footGo.GetComponentInChildren<ReticlePulse>();
+                if (rp) rp.Kick();
+            }
+            footGo.GetComponent<AimGlide>().target = AimPos(p.Value);
+            footValid = valid; footPos = p.Value;
+        }
+
+        /// <summary>
+        /// Swap after a drag: the carried tile drops into the target's place while the target's tile arcs over to the
+        /// carried tile's old cell; the two ground columns trade heights meanwhile.
+        /// </summary>
+        public System.Collections.IEnumerator AnimateSwapCarry(Vector2Int a, Vector2Int b)
+        {
+            ClearMarkers();
+            SetFootprint(null, false);
+            yield return Lift(b, 0.9f);
+            var va = views[a.x, a.y]; var vb = views[b.x, b.y];
+            carrying = false; carryOffset = carryTarget = Vector3.zero;
+            ReleaseLift(a); ReleaseLift(b);
+            var pa = va.transform.localPosition; var pb = vb.transform.localPosition;
+            var reshape = StartCoroutine(ReshapeColumns(0.4f, a, b));
+            StartCoroutine(Fly(vb.transform, pb, CellPos(a) + Vector3.up * 0.9f, 1.4f, 0.42f));
+            yield return Fly(va.transform, pa, CellPos(b) + Vector3.up * 0.9f, 0.2f, 0.42f);
+            yield return reshape;
+            for (float k = 0f; k < 1f;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.18f);
+                float y = Mathf.Lerp(0.9f, 0f, k * k);
+                if (va) va.transform.localPosition = CellPos(b) + Vector3.up * y;
+                if (vb) vb.transform.localPosition = CellPos(a) + Vector3.up * y;
+                yield return null;
+            }
+            LandDust(a); LandDust(b);
+            if (va) StartCoroutine(LandSquash(va.transform));
+            if (vb) StartCoroutine(LandSquash(vb.transform));
+            RebuildAll();
+        }
+
         /// <summary>
         /// Two-step tools: white reticle on the aimed cell (push: with the direction arrow). Glides between cells;
         /// null removes it, valid=false shows it red.

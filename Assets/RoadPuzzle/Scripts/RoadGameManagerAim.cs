@@ -65,7 +65,8 @@ namespace RoadPuzzle
                 return aimTargets.Contains(q) ? q : (Vector2Int?)null;
             }
             Vector2Int? best = null; float bd = float.MaxValue;
-            foreach (var q in aimTargets)
+            bool carry = Carrying;
+            foreach (var q in carry ? AllCellsBut(firstPick.Value) : aimTargets)
             {
                 float d = (ScreenOf(view.CellTop(q)) - pt).magnitude;
                 if (d < bd) { bd = d; best = q; }
@@ -75,12 +76,22 @@ namespace RoadPuzzle
             if (bd > lim) return null;
             // still over the picked tile itself: no target yet (letting go there just keeps it up)
             if (firstPick.HasValue && !cardDrag && Board.InBounds(firstPick.Value) && (ScreenOf(view.CellTop(firstPick.Value)) - pt).magnitude < bd) return null;
-            if (aimCell.HasValue && aimCell.Value != best.Value && aimTargets.Contains(aimCell.Value) && Board.InBounds(aimCell.Value))
+            if (aimCell.HasValue && aimCell.Value != best.Value && (carry || aimTargets.Contains(aimCell.Value)) && Board.InBounds(aimCell.Value))
             {
                 float cur = (ScreenOf(view.CellTop(aimCell.Value)) - pt).magnitude;
                 if (cur < lim && cur < bd * 1.2f) return aimCell;
             }
             return best;
+        }
+
+        /// <summary>Swap / Copy dragged on the map: the tile itself (copy: a copy) is carried under the finger.</summary>
+        bool Carrying => !cardDrag && firstPick.HasValue && activeTool.HasValue && (activeTool.Value == ToolType.Swap || activeTool.Value == ToolType.Copy) && aimDrag;
+
+        IEnumerable<Vector2Int> AllCellsBut(Vector2Int a)
+        {
+            for (int x = 0; x < Board.W; x++)
+                for (int y = 0; y < Board.H; y++)
+                    if (x != a.x || y != a.y) yield return new Vector2Int(x, y);
         }
 
         float PushYaw(Vector2Int q)
@@ -103,6 +114,17 @@ namespace RoadPuzzle
             }
             else if (cardDrag)
                 view.SetAim(q, ToolSprite(tool), float.NaN);
+            else if (Carrying)
+            {
+                // the tile goes where the finger is; green where it can land, red where it can't
+                bool ok = q.HasValue && aimTargets.Contains(q.Value);
+                view.CarryTo(q);
+                view.SetFootprint(q, ok);
+                if (q != aimCell && ok) SfxPlayer.Play(Sfx.UIButton, 1.45f);
+                aimCell = q;
+                RefreshUI();
+                return;
+            }
             else
                 view.SetAim(q, tool == ToolType.Push ? (uiSkin ? uiSkin.iconArrow : null) : ToolSprite(tool), tool == ToolType.Push && q.HasValue ? PushYaw(q.Value) : float.NaN);
             aimCell = q;
@@ -183,9 +205,10 @@ namespace RoadPuzzle
                 aimCell = armed;
                 return;
             }
-            // dragging a tile picks it up (it lifts, its targets light up)
+            // dragging a tile picks it up (it lifts high); swap / copy then carry it under the finger
             if (!firstPick.HasValue) PickFirst(t, downCell.Value);
             aimCell = null;
+            if (t == ToolType.Swap || t == ToolType.Copy) view.BeginCarry(firstPick.Value, t == ToolType.Copy);
         }
 
         void EndSteer()
@@ -197,6 +220,20 @@ namespace RoadPuzzle
             var q = aimCell;
             view.SetAim(null, null, float.NaN);
             aimCell = null;
+            if (t == ToolType.Swap || t == ToolType.Copy)
+            {
+                if (q.HasValue && aimTargets.Contains(q.Value))
+                {
+                    if (t == ToolType.Swap) Apply(t, () => Board.Swap(a, q.Value), () => view.AnimateSwapCarry(a, q.Value));
+                    else Apply(t, () => Board.Copy(a, q.Value), () => view.AnimateCopyLift(a, q.Value));
+                    return;
+                }
+                // dropped where it can't go: say why, and it floats back to its own cell (still picked)
+                if (q.HasValue) Reject(t, q.Value);
+                view.EndCarry();
+                RefreshUI();
+                return;
+            }
             if (q.HasValue) ApplyTarget(t, a, q.Value);
             else RefreshUI();   // let go off-target: the tile stays up, ready for another try
         }

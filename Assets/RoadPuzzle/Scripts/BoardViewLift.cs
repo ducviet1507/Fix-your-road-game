@@ -137,7 +137,7 @@ namespace RoadPuzzle
         public UiSkin icons;
         // high enough to read as "picked up", low enough that in the tilted view it still sits over its own cell
         // instead of covering the row behind it (2.1 did on a phone)
-        public const float LiftHeight = 1.9f;     // a picked tile floats high above the board, like the original
+        public const float LiftHeight = 2.5f;     // a picked tile floats high above the board, like the original
         public const float ArmedHeight = 1.5f;   // where a one-tap tool's target (bomb, rotate, raise, lower) hovers
         GameObject armedGo, slamGo;
 
@@ -347,7 +347,7 @@ namespace RoadPuzzle
             {
                 k += Time.deltaTime / 0.28f;
                 float e = EaseOutBack(Mathf.Clamp01(k));
-                v.transform.localPosition = CellPos(p) + Vector3.up * Mathf.LerpUnclamped(start.y, height, e);
+                v.transform.localPosition = CellPos(p) + CarryOffset(p) + Vector3.up * Mathf.LerpUnclamped(start.y, height, e);
                 yield return null;
             }
             fx.settled = true;
@@ -372,12 +372,13 @@ namespace RoadPuzzle
             fx.settled = false;
             var v = views[p.x, p.y];
             float from = v ? v.transform.localPosition.y : 0f;
+            var flat = v ? new Vector3(v.transform.localPosition.x, 0f, v.transform.localPosition.z) : CellPos(p);   // may still be carried off its cell
             float k = 0f;
             while (k < 1f && v)
             {
                 k += Time.deltaTime / 0.22f;
                 float e = Mathf.Clamp01(k);
-                v.transform.localPosition = CellPos(p) + Vector3.up * Mathf.Lerp(from, 0f, e * e * e);
+                v.transform.localPosition = Vector3.Lerp(flat, CellPos(p), 1f - (1f - e) * (1f - e)) + Vector3.up * Mathf.Lerp(from, 0f, e * e * e);
                 yield return null;
             }
             ReleaseLift(p);
@@ -523,11 +524,12 @@ namespace RoadPuzzle
         {
             UpdateRoutes();
             float t = Time.time;
+            UpdateCarry();
             foreach (var kv in lifted)
             {
                 if (!kv.Value.settled) continue;
                 var v = views[kv.Key.x, kv.Key.y];
-                if (v) v.transform.localPosition = CellPos(kv.Key) + Vector3.up * (kv.Value.height + Mathf.Sin(t * 3f) * 0.05f);
+                if (v) v.transform.localPosition = CellPos(kv.Key) + CarryOffset(kv.Key) + Vector3.up * (kv.Value.height + Mathf.Sin(t * 3f) * 0.05f);
             }
             // targets bob gently above their tiles so they read as "tap here"
             float bob = (Mathf.Sin(t * 4f) * 0.5f + 0.5f) * 0.08f;
@@ -1012,16 +1014,20 @@ namespace RoadPuzzle
             ClearMarkers();
             if (!IsLifted(src)) yield return Lift(src);
             var vs = views[src.x, src.y];
-            var ghost = Instantiate(vs, transform);
-            ghost.name = "CopyGhost";
-            foreach (var c in ghost.GetComponentsInChildren<Collider>()) Destroy(c);
+            var ghost = TakeCarryGhost();   // dragged copy: it flies on from where the finger left it
+            if (!ghost)
+            {
+                ghost = Instantiate(vs, transform);
+                ghost.name = "CopyGhost";
+                foreach (var c in ghost.GetComponentsInChildren<Collider>()) Destroy(c);
+            }
             var line = DashedLine(CellPos(dst), TopY(board[dst]) + 0.01f, LiftHeight + TerrainBuilder.Bottom - 0.02f, ghost.transform, TerrainBuilder.Bottom - 0.03f);
             EmitFx(vs.transform.localPosition + Vector3.up * 0.3f, Vector3.zero, new Color(0.55f, 1f, 0.92f), 10, 0.2f, 1.1f, 0.45f, 0.6f, 0.3f);
             // the target's surface goes, its column takes the copied height while the copy flies over
             var dstView = views[dst.x, dst.y];
             if (dstView) dstView.SetActive(false);
             var reshape = StartCoroutine(ReshapeColumns(0.36f, dst));
-            yield return Fly(ghost.transform, vs.transform.localPosition, CellPos(dst) + Vector3.up * LiftHeight, 0.6f, 0.4f);
+            yield return Fly(ghost.transform, ghost.transform.localPosition, CellPos(dst) + Vector3.up * LiftHeight, 0.6f, 0.4f);
             yield return reshape;
             StartCoroutine(Drop(src));
             float k = 0f;

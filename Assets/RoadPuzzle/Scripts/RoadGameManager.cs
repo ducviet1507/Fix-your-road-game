@@ -506,7 +506,7 @@ namespace RoadPuzzle
         {
             armed = null;
             aimCell = null; aimDrag = false;
-            if (view) { view.ShowArmed(null, null); view.SetAim(null, null, float.NaN); }
+            if (view) { view.ShowArmed(null, null); view.SetAim(null, null, float.NaN); if (dropLifted) view.EndCarry(); }
             if (dropLifted && firstPick.HasValue && view.IsLifted(firstPick.Value)) StartCoroutine(view.Drop(firstPick.Value));
             firstPick = null; pushCell = null;
             view.ClearMarkers();
@@ -669,7 +669,7 @@ namespace RoadPuzzle
                         if (q != p && Board.CanPick(tool, q, true)) specs.Add(new BoardView.MarkerSpec(q, icon));
                     }
             }
-            view.ShowMarkers(specs);
+            view.ClearMarkers();   // no target markers: the tile is dragged and shows green / red where it would land
             CollectTargets(tool, p);
             RefreshUI();
         }

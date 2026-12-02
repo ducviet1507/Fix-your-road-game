@@ -1535,10 +1535,11 @@ namespace RoadPuzzle
             else { foreach (var d in dirs) lines.Add(new List<Vector3> { Vector3.zero, d * 0.5f }); disc = true; }
             var mesh = new Mesh { name = "Trail_" + mask };
             var v = new List<Vector3>(); var dark = new List<int>(); var light = new List<int>();
-            foreach (var l in lines) Ribbon(l, 0.5f, 0.006f, v, dark);
-            if (disc) Disc(0.25f, 0.006f, v, dark);
-            foreach (var l in lines) Ribbon(l, 0.36f, 0.012f, v, light);
-            if (disc) Disc(0.18f, 0.012f, v, light);
+            // as wide as the asphalt road (it was a narrow footpath)
+            foreach (var l in lines) Ribbon(l, 0.86f, 0.006f, v, dark);
+            if (disc) Disc(0.43f, 0.006f, v, dark);
+            foreach (var l in lines) Ribbon(l, 0.72f, 0.012f, v, light);
+            if (disc) Disc(0.36f, 0.012f, v, light);
             mesh.SetVertices(v);
             mesh.subMeshCount = 2;
             mesh.SetTriangles(dark, 0); mesh.SetTriangles(light, 1);

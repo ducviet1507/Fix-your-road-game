@@ -253,7 +253,7 @@ namespace RoadPuzzle
             root.transform.SetParent(transform, false);
             root.transform.localPosition = basePos;
             var dl = root.AddComponent<DashLine>();
-            dl.Build(dashMat, fromY, toY, follow, followOffset, this, hazard ? dashDarkMat : null);
+            dl.Build(dashMat, fromY, toY, follow, followOffset, this, null);   // plain dashes in the tool colour (no dark stripes) for every tool
             return root;
         }
 

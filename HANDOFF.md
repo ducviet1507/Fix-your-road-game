@@ -60,7 +60,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - **Swap / Copy / Move (carry):** drag a tile (or tap it first): it lifts high (`LiftHeight` 2.5) and is carried under the finger (`BeginCarry` / `CarryTo`; Copy carries a copy, the original stays up). The carried tile follows the finger 1:1 on the ground plane from where the drag began (`CarryFollow`: `GroundPoint` delta, light SmoothDamp 0.035 s), so it never jumps from cell to cell; past the island's edge it only gives 30 % (rubber band) instead of snapping home. Its target is the cell under it (with a little stickiness); pulled > 0.55 cell past the edge there is none. Letting go with no target glides it home (still picked, no tool used). The lift itself eases out with only a hint of spring. No markers on the ground at all: on every cell under it a **see-through preview of the block** stands exactly on that cell, tinted **green** where it can land and **red** where it can't (`_Tint` set per renderer with a MaterialPropertyBlock) (`SetPreview`: a clone of the carried view drawn with `Resources/RoadPuzzleGhost.shader` – depth pre-pass so it reads as one clean silhouette; it respects depth like a real block – trees and blocks in front of it hide it (ZTest LEqual, Offset −1 so it wins against the block already on that cell); block alpha 0.72, decor 0.9, tint 0.62 / 0.66; block first, then road / dirt / trees, keeping each material's texture and colour), like the original (`SetFootprint` now only drives the preview; the old frame / footprint code is `SetFootprintMarks`, unused). Let go on green = swap (`AnimateSwapCarry`: carried tile drops in, the other arcs over) / copy (`AnimateCopyLift` takes the carried copy); on red = reason toast and it floats home, still picked. Tapping a target still works.
 - **Move (the `ToolType.Push` card, shown as MOVE, 2026-12-02):** pick up any land tile and drop it on **any water gap** (`Board.MoveTile`; `CanPick(Push, p, second)` = land first, water second). Where it stood becomes water. Same carry + green / red footprint as Swap; `AnimateMoveCarry`. The old one-step `Board.Push` is kept but unused by the game. AutoSolver / LevelSolver / LevelGenerator use MoveTile (generator breaks were always one tile pushed into the water right in front, which is exactly a Move, so every existing level keeps its intended solution).
 - **Rotate / Destroy / Raise / Lower:** drag the tool card out of the bar (`ToolCardDrag` → `BeginCardDrag` / `CardDragMove` / `EndCardDrag`) onto a tile and let go = used at once (the card ghost shrinks over a valid tile, flies back if dropped off the map). Or tap a tile to aim, drag to move the aim, then tap it again or press ✓ in the step hint (`ConfirmArmed`).
-- **Markers, after the original:** no target markers while picking (hint squares are no longer shown); push / card aims get (the white crosshair is gone: the mark on the aimed cell is now the tool's own marker – rounded plate in the tool colour with the white icon – only fainter, `AddReticle` / `TintSoftMarks`; a miss is a red outline) a white crosshair reticle with the tool's rounded plate + white icon over it (`SetAim`; one-tap tools: plate hovering at `ArmedHeight` on hazard-striped lines, `ShowArmed`). Aim markers glide between cells (`AimGlide`), the reticle pops on each new cell (`ReticlePulse`), each new cell gives a soft tick + light haptic.
+- **Markers, after the original:** no target markers while picking (hint squares are no longer shown); push / card aims get (the white crosshair is gone: the mark on the aimed cell is now the tool's own marker – rounded plate in the tool colour with the white icon – only fainter, `AddReticle` / `TintSoftMarks`; a miss is a red outline) a white crosshair reticle with the tool's rounded plate + white icon over it (`SetAim`; one-tap tools: plate hovering at `ArmedHeight` on dashed lines, `ShowArmed`; all guide lines are plain dashes in the tool colour – the dark hazard stripes were removed). Aim markers glide between cells (`AimGlide`), the reticle pops on each new cell (`ReticlePulse`), each new cell gives a soft tick + light haptic.
 - The aim point sits above the finger (`DragLift` 3.5 % of screen height, card `CardLift` 6 %) so the finger never hides the target.
 - Gestures: dragging on a usable tile or while something is picked/armed steers the tool; dragging elsewhere turns the map; two fingers twist / pinch / pan; ⟲ ⟳ buttons. The old swipe shortcuts (swipe up = raise etc.) were removed.
 - Ice push: chained slides merge into one glide (`BoardView.AnimateMoves`).
@@ -101,7 +101,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.15.apk` (~26 MB, version 0.15 / code 15) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.16.apk` (~26 MB, version 0.16 / code 16) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -122,7 +122,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.15 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.16 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -133,6 +133,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (p):** guide lines are plain tool-coloured dashes for every tool (no black stripes); APK 0.16.
 - **2026-12-02 (o):** placement preview stronger and occluded by what stands in front of it (no see-through); APK 0.15.
 - **2026-12-02 (n):** carried-block preview has no ground marks; the see-through block itself is tinted green (can land) or red (can't); APK 0.14.
 - **2026-12-02 (m):** far fewer trees along roads (clear road-side tiles, no palms on dirt-road banks), forests further out; APK 0.13.

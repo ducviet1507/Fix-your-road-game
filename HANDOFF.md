@@ -57,7 +57,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 
 ### Tools and input (touch-first, 2026-12-02 – `RoadGameManagerAim.cs`, `BoardViewAim.cs`)
 - Tools: Push, Rotate, Swap, Copy, Destroy, Raise, Lower, with count badges in the bottom bar (Undo left, Restart right).
-- **Swap / Copy / Move (carry):** drag a tile (or tap it first): it lifts high (`LiftHeight` 2.5) and is carried under the finger (`BeginCarry` / `CarryTo`; Copy carries a copy, the original stays up). The carried tile follows the finger 1:1 on the ground plane from where the drag began (`CarryFollow`: `GroundPoint` delta, light SmoothDamp 0.035 s), so it never jumps from cell to cell; past the island's edge it only gives 30 % (rubber band) instead of snapping home. Its target is the cell under it (with a little stickiness); pulled > 0.55 cell past the edge there is none. Letting go with no target glides it home (still picked, no tool used). The lift itself eases out with only a hint of spring. No target markers: the cell under it shows a **green** footprint where it can land and a **red** one where it can't (`SetFootprint`), like the original. Let go on green = swap (`AnimateSwapCarry`: carried tile drops in, the other arcs over) / copy (`AnimateCopyLift` takes the carried copy); on red = reason toast and it floats home, still picked. Tapping a target still works.
+- **Swap / Copy / Move (carry):** drag a tile (or tap it first): it lifts high (`LiftHeight` 2.5) and is carried under the finger (`BeginCarry` / `CarryTo`; Copy carries a copy, the original stays up). The carried tile follows the finger 1:1 on the ground plane from where the drag began (`CarryFollow`: `GroundPoint` delta, light SmoothDamp 0.035 s), so it never jumps from cell to cell; past the island's edge it only gives 30 % (rubber band) instead of snapping home. Its target is the cell under it (with a little stickiness); pulled > 0.55 cell past the edge there is none. Letting go with no target glides it home (still picked, no tool used). The lift itself eases out with only a hint of spring. No target markers: where it can land, a **see-through preview of the block** stands exactly on that cell with a green frame (`SetPreview`: a clone of the carried view drawn with `Resources/RoadPuzzleGhost.shader` – depth pre-pass so it reads as one clean silhouette even behind trees; block first, then road / dirt / trees, keeping each material's texture and colour); where it can't, a **red** footprint (`SetFootprint`), like the original. Let go on green = swap (`AnimateSwapCarry`: carried tile drops in, the other arcs over) / copy (`AnimateCopyLift` takes the carried copy); on red = reason toast and it floats home, still picked. Tapping a target still works.
 - **Move (the `ToolType.Push` card, shown as MOVE, 2026-12-02):** pick up any land tile and drop it on **any water gap** (`Board.MoveTile`; `CanPick(Push, p, second)` = land first, water second). Where it stood becomes water. Same carry + green / red footprint as Swap; `AnimateMoveCarry`. The old one-step `Board.Push` is kept but unused by the game. AutoSolver / LevelSolver / LevelGenerator use MoveTile (generator breaks were always one tile pushed into the water right in front, which is exactly a Move, so every existing level keeps its intended solution).
 - **Rotate / Destroy / Raise / Lower:** drag the tool card out of the bar (`ToolCardDrag` → `BeginCardDrag` / `CardDragMove` / `EndCardDrag`) onto a tile and let go = used at once (the card ghost shrinks over a valid tile, flies back if dropped off the map). Or tap a tile to aim, drag to move the aim, then tap it again or press ✓ in the step hint (`ConfirmArmed`).
 - **Markers, after the original:** no target markers while picking (hint squares are no longer shown); push / card aims get a white crosshair reticle with the tool's rounded plate + white icon over it (`SetAim`; one-tap tools: plate hovering at `ArmedHeight` on hazard-striped lines, `ShowArmed`). Aim markers glide between cells (`AimGlide`), the reticle pops on each new cell (`ReticlePulse`), each new cell gives a soft tick + light haptic.
@@ -68,7 +68,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Zoom: pinch or mouse wheel up to `maxUserZoom` 2.2; two-finger or right/middle-drag pans, clamped to the map; reset each level.
 
 ### Visuals
-- **Thin island:** `TerrainBuilder.Bottom` = 0 (was −0.32).
+- **Thin island:** `TerrainBuilder.Bottom` = 0 (was −0.32). The island sits right on the floor: the shadow catcher is at `Bottom - 0.01` under it (was 2.4 below), so its shadow starts at its foot.
 - **Whole-block lift:** a picked tile lifts its full column (`LiftBlock` builds a standalone "Block" mesh on the view) and the island gets a hole there (`holes`, `ShownHeight` = −1) – you see the background through it. `PutBlockBack` closes it on drop; an **ice floe** leaves the frozen pond (water) under it instead of a hole; `ClearLiftFx` clears all holes / carry state, so undo / restart while a tile is up never leaves a hole behind; swap / copy / move no longer reshape columns (blocks carry their own height). Copy opens a hole at the target for the copy to drop into.
 - Island mesh from `TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt)`. Bevels are clamped to the step height; rims only where the real island steps down.
 - Goal kick: the goal block springs up and sinks inside the island mesh (`kickLift` → `TerrainDip`), no detach/merge seam.
@@ -99,7 +99,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.8.apk` (~26 MB, version 0.8 / code 8) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.9.apk` (~26 MB, version 0.9 / code 9) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -120,7 +120,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.8 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.9 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -131,6 +131,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (i):** island sits on the floor (no floating gap); see-through placement preview of the carried block on valid cells, red footprint on invalid ones; APK 0.9.
 - **2026-12-02 (h):** carried tile follows the finger 1:1 with a rubber-band edge (no snapping home mid-drag), smoother lift at drag start; APK 0.8.
 - **2026-12-02 (g):** carried tile targets the cell straight under the aim point; dragged off the island it flies home instead of sticking to the edge; APK 0.7.
 - **2026-12-02 (f):** lifted ice floe leaves ice (water) under it; holes cleared on every rebuild (undo while a tile was up left one); APK 0.6.

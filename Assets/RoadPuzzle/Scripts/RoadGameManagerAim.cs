@@ -83,7 +83,7 @@ namespace RoadPuzzle
             if (outside) return null;
             var cell = new Vector2Int(Mathf.RoundToInt(cx), Mathf.RoundToInt(cz));
             // a little stickiness on cell borders so the footprint doesn't flicker
-            if (aimCell.HasValue && aimCell.Value != cell && Mathf.Abs(cx - aimCell.Value.x) < 0.62f && Mathf.Abs(cz - aimCell.Value.y) < 0.62f) cell = aimCell.Value;
+            if (aimCell.HasValue && aimCell.Value != cell && Mathf.Abs(cx - aimCell.Value.x) < 0.56f && Mathf.Abs(cz - aimCell.Value.y) < 0.56f) cell = aimCell.Value;
             if (!Board.InBounds(cell) || cell == from) return null;
             return cell;
         }

@@ -543,6 +543,8 @@ namespace RoadPuzzle
             foreach (var fx in lifted.Values) { if (fx.shadow) Destroy(fx.shadow); if (fx.line) Destroy(fx.line); }
             lifted.Clear();
             sockets.Clear();
+            if (previewGo) Destroy(previewGo);
+            previewGo = null;
             // whole-block lifts: no holes or carried tiles survive a rebuild (undo / restart while a tile is up)
             holes.Clear();
             carrying = carryEnding = false; carryOffset = carryTarget = carryVel = Vector3.zero;
@@ -653,7 +655,8 @@ namespace RoadPuzzle
                 var floor = new GameObject("IslandShadow");
                 islandShadow = floor;
                 floor.transform.SetParent(transform, false);
-                floor.transform.localPosition = BoardCenter + Vector3.down * 2.4f;
+                // the island sits right on the floor (its shadow starts at its foot, nothing floats)
+                floor.transform.localPosition = new Vector3(BoardCenter.x, TerrainBuilder.Bottom - 0.01f, BoardCenter.z);
                 var plane = FlatQuad("Floor", floor.transform, islandShadowMat, 1f);
                 plane.transform.localScale = new Vector3(70f, 70f, 1f);
                 var r = plane.GetComponent<Renderer>();
@@ -676,7 +679,7 @@ namespace RoadPuzzle
                 tex.SetPixels32(px); tex.Apply();
                 islandShadowMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = tex, color = new Color(0f, 0f, 0f, 0.38f) };
             }
-            const float depth = 2.4f;
+            const float depth = 0.02f;
             var sun = RenderSettings.sun ? RenderSettings.sun : FindAnyObjectByType<Light>();
             Vector3 dir = sun ? sun.transform.forward : new Vector3(0.4f, -1f, 0.3f).normalized;
             float t = depth / Mathf.Max(0.2f, -dir.y);

@@ -168,6 +168,8 @@ namespace RoadPuzzle
         public void BeginCarry(Vector2Int from, bool ghost)
         {
             EndCarry();
+            if (previewGo) Destroy(previewGo);
+            previewGo = null;
             carrying = true; carryEnding = false; carryFrom = from;
             carryOffset = carryTarget = carryVel = Vector3.zero;
             if (ghost && board.InBounds(from) && views[from.x, from.y])
@@ -252,11 +254,82 @@ namespace RoadPuzzle
             }
         }
 
+        GameObject previewGo;
+        Material previewMat;
+        readonly Dictionary<Texture, Material> ghostMats = new Dictionary<Texture, Material>();
+        Material ghostDecorMat;
+
+        /// <summary>See-through version of a material (keeps its texture, e.g. the road's colour map).</summary>
+        Material GhostMat(Material m0)
+        {
+            var tex = m0 && m0.HasProperty("_MainTex") ? m0.mainTexture : null;
+            var col = m0 && m0.HasProperty("_Color") ? m0.color : Color.white;
+            var key = (tex ? tex.GetInstanceID().ToString() : "-") + "/" + ColorUtility.ToHtmlStringRGB(col);
+            Material gm;
+            if (!ghostMatsByKey.TryGetValue(key, out gm) || !gm)
+            {
+                // keeps the source's texture and colour (road colour map, dirt colour), a little brighter and see-through
+                gm = new Material(previewMat) { color = new Color(col.r * 1.08f, col.g * 1.08f, col.b * 1.08f, 0.8f) };
+                if (tex) gm.mainTexture = tex;
+                gm.renderQueue = previewMat.renderQueue + 1;
+                ghostMatsByKey[key] = gm;
+            }
+            return gm;
+        }
+
+        readonly Dictionary<string, Material> ghostMatsByKey = new Dictionary<string, Material>();
+
+        /// <summary>
+        /// Placement preview, like the original: a faint see-through copy of the carried block standing exactly where it
+        /// would land (only on cells it can be dropped on).
+        /// </summary>
+        void SetPreview(Vector2Int? p)
+        {
+            if (!p.HasValue || !carrying || !board.InBounds(carryFrom))
+            {
+                if (previewGo) previewGo.SetActive(false);
+                return;
+            }
+            if (!previewGo)
+            {
+                var src = carryGhost ? carryGhost : views[carryFrom.x, carryFrom.y];
+                if (!src) return;
+                if (!previewMat)
+                {
+                    var sh = Shader.Find("RoadPuzzle/Ghost");
+                    previewMat = new Material(sh ? sh : Shader.Find("Sprites/Default")) { color = new Color(1.08f, 1.08f, 1.08f, 0.5f) };
+                    previewMat.SetFloat("_VertexMix", 1f);
+                    previewMat.renderQueue = 3000;
+                }
+                previewGo = Instantiate(src, transform);
+                previewGo.name = "PlacePreview";
+                var plate = previewGo.transform.Find("ToolPlate");
+                if (plate) Destroy(plate.gameObject);
+                foreach (var c in previewGo.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mb in previewGo.GetComponentsInChildren<MonoBehaviour>(true)) Destroy(mb);
+                foreach (var r in previewGo.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = new Material[r.sharedMaterials.Length];
+                    // the ground block first, then road / trees over it (each draws its own depth, see the Ghost shader)
+                    bool block = r.name == "Block";
+                    for (int i = 0; i < mats.Length; i++) mats[i] = block ? previewMat : GhostMat(r.sharedMaterials[i]);
+                    r.sharedMaterials = mats;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                previewGo.transform.localRotation = Quaternion.identity;
+                previewGo.transform.localScale = Vector3.one;
+            }
+            previewGo.SetActive(true);
+            previewGo.transform.localPosition = CellPos(p.Value);
+        }
+
         /// <summary>
         /// Footprint under the carried tile, like the original: green where it can be dropped, red where it can't.
         /// </summary>
         public void SetFootprint(Vector2Int? p, bool valid)
         {
+            SetPreview(valid ? p : null);
             if (!p.HasValue)
             {
                 if (footGo) Destroy(footGo);
@@ -284,7 +357,9 @@ namespace RoadPuzzle
             if (rebuild)
             {
                 for (int i = footGo.transform.childCount - 1; i >= 0; i--) Destroy(footGo.transform.GetChild(i).gameObject);
-                var fill = FlatQuad("Fill", footGo.transform, valid ? footOkMat : footBadMat, 0.92f);
+                // valid: only the green frame – the see-through preview of the block shows what lands there
+                var fill = FlatQuad("Fill", footGo.transform, valid ? footOkFrame : footBadMat, valid ? 0.98f : 0.92f);
+                if (valid) fill.GetComponent<Renderer>().enabled = false;
                 fill.transform.localPosition = Vector3.up * 0.01f;
                 var fr = FlatQuad("Frame", footGo.transform, valid ? footOkFrame : footBadFrame, 0.98f);
                 fr.transform.localPosition = Vector3.up * 0.014f;

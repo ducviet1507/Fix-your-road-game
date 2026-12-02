@@ -90,6 +90,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - `musicVolume` 0.07 – about half as loud as the effects (measured: music ≈ −41 dBFS gated vs. gameplay SFX ≈ −20…−27 dBFS peak). Destroy 0.7, Transition 0.5, TransitionLand 0.42 so the quiet effects stay above the music; 1.8 s gap between tracks; `MusicDuck(seconds, level)` on win/all-complete and level change. Procedural engine (`EngineSynth.cs`, mix 0.65), Android haptics (`Haptics.cs`).
 
 ### UI
+- Bottom bar is 236 high with a 26 px pad above the cards (`GameUI.BarTopPad`), so the uses-left dots of the selected (popped-up) card stay clear of the bar's top edge.
 - Top bar: Levels · title · Settings; status row (difficulty, timer, ⟲ ⟳) aligned with the turn buttons (`top - size - 28`).
 - Toast in the safe area (y −330, 860×120, wraps, best-fit); `Toast(text, seconds, info)` – info = dark blue-grey, otherwise error colour.
 
@@ -128,6 +129,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (d):** taller bottom bar so the tool dots don't touch its top edge (not in an APK yet).
 - **2026-12-02 (c):** Swap / Copy carry the tile (copy) under the finger with a green / red footprint, no target markers, higher lift (2.5); APK 0.4.
 - **2026-12-02 (b):** touch-first tool controls – drag tiles to push/swap/copy, drag tool cards onto tiles, snapping aim with reticle + tool plate like the original, ✓ confirm; APK 0.3.
 - **2026-12-02:** music at half the SFX loudness, phone shadow fix (runtime shadow settings + fitted distance), lower view-relative sun with long lower-left shadows, more saturated themes, APK 0.2.

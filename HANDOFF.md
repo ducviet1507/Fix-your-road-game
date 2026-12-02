@@ -1,6 +1,6 @@
 # Handoff – continue development (new device or new Claude session)
 
-_Last updated: 2026-12-01_ · last commit before this file: `6e5cc8a` · dev machine: `D:\Games\Fix-your-road-game` (opened directly in Unity)
+_Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened directly in Unity)
 
 > **Rule:** every commit also updates this file (date, state, open items). Read it first when starting a new session.
 
@@ -67,6 +67,9 @@ _Last updated: 2026-12-01_ · last commit before this file: `6e5cc8a` · dev mac
 - Goal kick: the goal block springs up and sinks inside the island mesh (`kickLift` → `TerrainDip`), no detach/merge seam.
 - Dirt roads: `RefreshDirtAround` removes every `road-dirt` child; dirt border is flush (fixes desert hairlines and post-rotate seams).
 - Forest border ring, road-aware tree placement, backdrop spotlight shader.
+- **Shadows (fixed for phones, 2026-12-02):** `RoadGameManager.SetupShadows()` forces the same shadow setup on every device – all shadows, High (VeryHigh with ≥3 GB GPU memory) resolution, close fit, 1 cascade. `FitCamera` sets `shadowDistance = 40 + map extents + 8` (the camera sits 40 units back; Android's default quality level had no shadows or a 20-unit distance, so the map showed none).
+- **Sun:** pitch 36°, yaw = view yaw − 150° (`AimSun`, called from `FitCamera`), so tree and island shadows always fall long towards the lower left like the original; soft, strength 0.9.
+- **Colours:** theme ground, sides, grass, leaves and water are ~18 % more saturated (Winter 12 %) and slightly brighter; every theme's sun is +0.12 intensity.
 
 ### Level transitions (`BoardViewTransition.cs`)
 - 11 styles, `StyleFor = index % 11`: Rows, Vortex, Wave, Rain, Ripple, Scroll, Tilt, Fold, Shuffle, Checker, Spin.
@@ -79,7 +82,7 @@ _Last updated: 2026-12-01_ · last commit before this file: `6e5cc8a` · dev mac
 - All new sounds are synthesised in C# (biquad filters, Schroeder reverb, WAV writer) – see `Assets/RoadPuzzle/Audio/`:
   - brick_break_00–02 (destroy), car_boom_00–01, ui_pop_00–01, win_jingle_00, all_complete_00, transition_whoosh_00–01, transition_land_00.
 - BGM playlist of public-domain Christmas tunes (own arrangements): Jingle Bells, Silent Night, We Wish You a Merry Christmas, Deck the Halls. Vorbis, streaming.
-- `musicVolume` 0.14 (well under SFX); 1.8 s gap between tracks; `MusicDuck(seconds, level)` on win/all-complete and level change. Procedural engine (`EngineSynth.cs`, mix 0.65), Android haptics (`Haptics.cs`).
+- `musicVolume` 0.07 – about half as loud as the effects (measured: music ≈ −41 dBFS gated vs. gameplay SFX ≈ −20…−27 dBFS peak). Destroy 0.7, Transition 0.5, TransitionLand 0.42 so the quiet effects stay above the music; 1.8 s gap between tracks; `MusicDuck(seconds, level)` on win/all-complete and level change. Procedural engine (`EngineSynth.cs`, mix 0.65), Android haptics (`Haptics.cs`).
 
 ### UI
 - Top bar: Levels · title · Settings; status row (difficulty, timer, ⟲ ⟳) aligned with the turn buttons (`top - size - 28`).
@@ -88,7 +91,7 @@ _Last updated: 2026-12-01_ · last commit before this file: `6e5cc8a` · dev mac
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.1.apk` (~26 MB) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.2.apk` (~26 MB, version 0.2 / code 2) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -108,7 +111,7 @@ _Last updated: 2026-12-01_ · last commit before this file: `6e5cc8a` · dev mac
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Not tested on a real phone yet (APK built, install and check touch, zoom, transitions, audio levels).
+- Check APK 0.2 on the phone: shadows, colours, music/SFX balance, touch, zoom, transitions.
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
 - Winter theme: roads are pale and hard to read.
@@ -118,5 +121,6 @@ _Last updated: 2026-12-01_ · last commit before this file: `6e5cc8a` · dev mac
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02:** music at half the SFX loudness, phone shadow fix (runtime shadow settings + fitted distance), lower view-relative sun with long lower-left shadows, more saturated themes, APK 0.2.
 - **2026-12-01** (`6e5cc8a`): mechanic levels, 11 transitions + cinematic blend, synthesised SFX + Christmas BGM, zoom/pan, marker/UI polish, PlayerPrefs window, app icon, shaders included, first APK.
 - 2026-11-27 and earlier: original-style levels and generator, tool UX rework, map rotation, multi-vehicle/crossings/dirt roads, route line, goal kick, AUTO SOLVE, asset cleanup.

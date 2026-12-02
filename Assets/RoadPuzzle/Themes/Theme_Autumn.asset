@@ -13,29 +13,29 @@ MonoBehaviour:
   m_Name: Theme_Autumn
   m_EditorClassIdentifier: Assembly-CSharp::RoadPuzzle.MapTheme
   displayName: Autumn
-  groundA: {r: 0.7372549, g: 0.8156863, b: 0.34509805, a: 1}
-  groundB: {r: 0.69803923, g: 0.78039217, b: 0.32156864, a: 1}
-  groundEdge: {r: 0.8, g: 0.87058824, b: 0.42352942, a: 1}
-  groundLip: {r: 0.5568628, g: 0.63529414, b: 0.24313726, a: 1}
-  sideTop: {r: 0.80784315, g: 0.4862745, b: 0.24313726, a: 1}
-  sideBottom: {r: 0.59607846, g: 0.32156864, b: 0.18039216, a: 1}
+  groundA: {r: 0.75929415, g: 0.8564706, b: 0.27341178, a: 1}
+  groundB: {r: 0.71737653, g: 0.81941175, b: 0.25092945, a: 1}
+  groundEdge: {r: 0.82665884, g: 0.91411763, b: 0.36021182, a: 1}
+  groundLip: {r: 0.55902743, g: 0.65435296, b: 0.17772546, a: 1}
+  sideTop: {r: 0.8320784, g: 0.4412439, b: 0.14573489, a: 1}
+  sideBottom: {r: 0.59607846, g: 0.27215686, b: 0.105568625, a: 1}
   groundPattern: {fileID: 2800000, guid: 93a224e68bc322544a4d6664e38d5bfc, type: 3}
   patternColor: {r: 0.92, g: 0.52, b: 0.18, a: 0.6}
   patternScale: 0.5
-  bladeColor: {r: 0.5882353, g: 0.6666667, b: 0.24313726, a: 1}
-  bladeTip: {r: 0.8862745, g: 0.80784315, b: 0.36078432, a: 1}
+  bladeColor: {r: 0.6028235, g: 0.7, b: 0.17524704, a: 1}
+  bladeTip: {r: 0.9305882, g: 0.8334118, b: 0.27950594, a: 1}
   bladesPerCell: 12
-  waterColor: {r: 0.54901963, g: 0.80784315, b: 0.9254902, a: 1}
+  waterColor: {r: 0.51392, g: 0.80960006, b: 0.944, a: 1}
   waterLines: {r: 1, g: 1, b: 1, a: 0.85}
   waterPattern: {fileID: 2800000, guid: 8d3e3a1761dc5a64c97b32af46b404bb, type: 3}
   backgroundTop: {r: 0.93333334, g: 0.4627451, b: 0.20392157, a: 1}
   backgroundBottom: {r: 1, g: 0.8, b: 0.4392157, a: 1}
   sunColor: {r: 1, g: 0.84, b: 0.62, a: 1}
-  sunIntensity: 1.15
+  sunIntensity: 1.27
   ambientSky: {r: 0.98, g: 0.84, b: 0.68, a: 1}
   ambientGround: {r: 0.6, g: 0.45, b: 0.3, a: 1}
-  leafColor: {r: 0.9490196, g: 0.4862745, b: 0.17254902, a: 1}
-  leafColor2: {r: 0.8392157, g: 0.28235295, b: 0.16470589, a: 1}
+  leafColor: {r: 1, g: 0.414876, b: 0.0181818, a: 1}
+  leafColor2: {r: 0.88956857, g: 0.18123916, b: 0.031592082, a: 1}
   trees:
   - {fileID: 919132149155446097, guid: fef34729f0258d74cba5034ed5e4bf01, type: 3}
   - {fileID: 919132149155446097, guid: 9b368db2c4f4d7a4fa5e92371279b7f7, type: 3}
@@ -62,4 +62,5 @@ MonoBehaviour:
   animal: {fileID: 8233460038352690964, guid: 7ce44b7cb6c653843a78a71f6ef1bc9e, type: 3}
   dirtColor: {r: 0.62, g: 0.42, b: 0.26, a: 1}
   dirtDarkColor: {r: 0.5, g: 0.33, b: 0.2, a: 1}
+  dirtRoads: 0
   treeDensity: 0.55

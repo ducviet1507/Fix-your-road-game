@@ -65,6 +65,7 @@ namespace RoadPuzzle
             Screen.autorotateToLandscapeRight = false;
             Screen.orientation = ScreenOrientation.Portrait;
 
+            SetupShadows();
             SfxPlayer.Create(gameObject, soundSet);
             SfxPlayer.MusicPlay();
             cam = Camera.main;
@@ -79,6 +80,38 @@ namespace RoadPuzzle
             CreateBackdrop();
             ui = gameObject.AddComponent<GameUI>();
             ui.Build(this, uiSkin);
+        }
+
+        /// <summary>
+        /// The same sun shadows on every device. The quality level a phone picks by default can have no shadows or a
+        /// shadow distance shorter than the camera's 40 units, which is why the map had no shadows on Android.
+        /// One cascade with close fit keeps it sharp and cheap; the distance is fitted to the map in FitCamera.
+        /// </summary>
+        void SetupShadows()
+        {
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.shadowResolution = SystemInfo.graphicsMemorySize >= 3000 ? ShadowResolution.VeryHigh : ShadowResolution.High;
+            QualitySettings.shadowProjection = ShadowProjection.CloseFit;
+            QualitySettings.shadowCascades = 1;
+            QualitySettings.shadowDistance = 80f;
+            var sun = Sun;
+            if (sun)
+            {
+                // a lower sun than before, like the original: longer, softer tree shadows across the island
+                AimSun();
+                sun.shadows = LightShadows.Soft;
+                sun.shadowStrength = SunShadowStrength;
+                sun.shadowBias = 0.04f; sun.shadowNormalBias = 0.3f;
+            }
+        }
+
+        /// <summary>The sun turns with the view, so trees always throw their shadows towards the lower left of the screen.</summary>
+        const float SunPitch = 36f, SunYawFromView = -150f, SunShadowStrength = 0.9f;
+
+        void AimSun()
+        {
+            var sun = Sun;
+            if (sun) sun.transform.rotation = Quaternion.Euler(SunPitch, viewYaw + SunYawFromView, 0f);
         }
 
         BoardView CreateBoardView()
@@ -1492,7 +1525,7 @@ namespace RoadPuzzle
             var sun = RenderSettings.sun ? RenderSettings.sun : FindAnyObjectByType<Light>();
             // Like the original: a warm key light with clearly readable (but soft) shadows, and ambient light tinted by
             // the level's sky so the whole scene sits in one colour family.
-            if (sun) { sun.color = t.sunColor; sun.intensity = t.sunIntensity; sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.78f; }
+            if (sun) { sun.color = t.sunColor; sun.intensity = t.sunIntensity; sun.shadows = LightShadows.Soft; sun.shadowStrength = SunShadowStrength; }
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             var sky = Color.Lerp(t.ambientSky, t.backgroundTop, 0.25f);
             var ground = Color.Lerp(t.ambientGround, t.backgroundBottom * 0.6f, 0.3f);
@@ -1583,6 +1616,9 @@ namespace RoadPuzzle
             float offset = (vy - 0.5f) * 2f * size;
             cam.transform.position = center - cam.transform.forward * 40f - cam.transform.up * offset;
             cam.nearClipPlane = 0.1f; cam.farClipPlane = 120f;
+            // the camera sits 40 units back: shadows must reach past the whole map and the floor below it
+            QualitySettings.shadowDistance = 40f + b.extents.magnitude + 8f;
+            AimSun();
             if (backdrop)
             {
                 backdrop.localPosition = new Vector3(0f, 0f, 110f);

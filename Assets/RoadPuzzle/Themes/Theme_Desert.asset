@@ -13,29 +13,29 @@ MonoBehaviour:
   m_Name: Theme_Desert
   m_EditorClassIdentifier: Assembly-CSharp::RoadPuzzle.MapTheme
   displayName: Desert
-  groundA: {r: 0.95686275, g: 0.78431374, b: 0.40784314, a: 1}
-  groundB: {r: 0.9254902, g: 0.74509805, b: 0.3764706, a: 1}
-  groundEdge: {r: 0.9882353, g: 0.84705883, b: 0.5019608, a: 1}
-  groundLip: {r: 0.85490197, g: 0.63529414, b: 0.28235295, a: 1}
-  sideTop: {r: 0.8862745, g: 0.5647059, b: 0.28235295, a: 1}
-  sideBottom: {r: 0.69803923, g: 0.39215687, b: 0.20392157, a: 1}
+  groundA: {r: 1, g: 0.7872132, b: 0.3229509, a: 1}
+  groundB: {r: 0.9717647, g: 0.7482589, b: 0.29152948, a: 1}
+  groundEdge: {r: 1, g: 0.8314286, b: 0.41936517, a: 1}
+  groundLip: {r: 0.880549, g: 0.6136377, b: 0.18467306, a: 1}
+  sideTop: {r: 0.9128627, g: 0.5220283, b: 0.1788566, a: 1}
+  sideBottom: {r: 0.69803923, g: 0.33709803, b: 0.1149804, a: 1}
   groundPattern: {fileID: 2800000, guid: 0d07b25911530e34e93653ffde79aebe, type: 3}
   patternColor: {r: 0.82, g: 0.55, b: 0.24, a: 0.55}
   patternScale: 0.5
-  bladeColor: {r: 0.80784315, g: 0.627451, b: 0.28235295, a: 1}
-  bladeTip: {r: 0.972549, g: 0.85490197, b: 0.5176471, a: 1}
+  bladeColor: {r: 0.84823525, g: 0.62472945, b: 0.19715297, a: 1}
+  bladeTip: {r: 1, g: 0.8572581, b: 0.44806457, a: 1}
   bladesPerCell: 5
-  waterColor: {r: 0.47058824, g: 0.80784315, b: 0.9411765, a: 1}
+  waterColor: {r: 0.4224, g: 0.8076801, b: 0.96, a: 1}
   waterLines: {r: 1, g: 1, b: 1, a: 0.85}
   waterPattern: {fileID: 2800000, guid: 8d3e3a1761dc5a64c97b32af46b404bb, type: 3}
   backgroundTop: {r: 0.9098039, g: 0.36078432, b: 0.15686275, a: 1}
   backgroundBottom: {r: 1, g: 0.6745098, b: 0.32941177, a: 1}
   sunColor: {r: 1, g: 0.86, b: 0.66, a: 1}
-  sunIntensity: 1.2
+  sunIntensity: 1.32
   ambientSky: {r: 0.98, g: 0.82, b: 0.66, a: 1}
   ambientGround: {r: 0.62, g: 0.45, b: 0.3, a: 1}
-  leafColor: {r: 0.47058824, g: 0.76862746, b: 0.28235295, a: 1}
-  leafColor2: {r: 0.3372549, g: 0.627451, b: 0.2509804, a: 1}
+  leafColor: {r: 0.43563914, g: 0.81474507, b: 0.19620389, a: 1}
+  leafColor2: {r: 0.29596862, g: 0.665098, b: 0.18622747, a: 1}
   trees:
   - {fileID: 919132149155446097, guid: 40390fd1186c6de45b7dab1e44703f63, type: 3}
   - {fileID: 919132149155446097, guid: 14dd8e9328a2c754dac9c1e8f4b91247, type: 3}

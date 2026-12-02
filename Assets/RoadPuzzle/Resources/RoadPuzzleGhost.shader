@@ -16,7 +16,8 @@ Shader "RoadPuzzle/Ghost"
         Pass
         {
             ZWrite On
-            ZTest Always      // the preview always shows, even behind trees
+            ZTest LEqual      // hidden behind whatever stands in front of it, like a real block
+            Offset -1, -1     // wins against the block already standing on that cell
             ColorMask 0
             CGPROGRAM
             #pragma vertex vert
@@ -31,6 +32,7 @@ Shader "RoadPuzzle/Ghost"
         {
             ZWrite Off
             ZTest LEqual
+            Offset -1, -1
             Blend SrcAlpha OneMinusSrcAlpha
             CGPROGRAM
             #pragma vertex vert

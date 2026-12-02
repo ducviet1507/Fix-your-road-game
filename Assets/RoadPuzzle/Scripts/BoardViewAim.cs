@@ -306,7 +306,7 @@ namespace RoadPuzzle
             if (!ghostMatsByKey.TryGetValue(key, out gm) || !gm)
             {
                 // keeps the source's texture and colour (road colour map, dirt colour), a little brighter and see-through
-                gm = new Material(previewMat) { color = new Color(col.r * 1.08f, col.g * 1.08f, col.b * 1.08f, 0.8f) };
+                gm = new Material(previewMat) { color = new Color(col.r * 1.08f, col.g * 1.08f, col.b * 1.08f, 0.9f) };
                 if (tex) gm.mainTexture = tex;
                 gm.renderQueue = previewMat.renderQueue + 1;
                 ghostMatsByKey[key] = gm;
@@ -336,7 +336,7 @@ namespace RoadPuzzle
                 if (!previewMat)
                 {
                     var sh = Shader.Find("RoadPuzzle/Ghost");
-                    previewMat = new Material(sh ? sh : Shader.Find("Sprites/Default")) { color = new Color(1.08f, 1.08f, 1.08f, 0.5f) };
+                    previewMat = new Material(sh ? sh : Shader.Find("Sprites/Default")) { color = new Color(1.08f, 1.08f, 1.08f, 0.72f) };
                     previewMat.SetFloat("_VertexMix", 1f);
                     previewMat.renderQueue = 3000;
                 }
@@ -362,7 +362,7 @@ namespace RoadPuzzle
             previewGo.SetActive(true);
             previewGo.transform.localPosition = CellPos(p.Value);
             if (previewTint == null) previewTint = new MaterialPropertyBlock();
-            previewTint.SetColor("_Tint", valid ? new Color(0.3f, 0.95f, 0.42f, 0.5f) : new Color(1f, 0.25f, 0.25f, 0.55f));
+            previewTint.SetColor("_Tint", valid ? new Color(0.25f, 0.9f, 0.38f, 0.62f) : new Color(1f, 0.22f, 0.22f, 0.66f));
             foreach (var r in previewGo.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(previewTint);
         }
 

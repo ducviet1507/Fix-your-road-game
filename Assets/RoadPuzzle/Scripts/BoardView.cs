@@ -649,7 +649,13 @@ namespace RoadPuzzle
                         if (m == GroundMask(c))
                         {
                             if (dirt) TrailPiece(root.transform, GroundMask(c), top);
-                            else if (dirtRoad) { DirtRoadPiece(root.transform, p, c, top); DirtRoadPlants(root.transform, p, c, top, new System.Random(c.decorSeed * 3 + 1)); }
+                            else if (dirtRoad)
+                            {
+                                DirtRoadPiece(root.transform, p, c, top);
+                                DirtRoadPlants(root.transform, p, c, top, new System.Random(c.decorSeed * 3 + 1));
+                                if (routeStyle == RouteStyle.Canal) CanalPiece(root.transform, GroundMask(c), top);
+                            }
+                            else if (routeStyle == RouteStyle.Rail) RailPiece(root.transform, GroundMask(c), top);
                             else UseRoadMaterial(Spawn(prefabs[i], root.transform, new Vector3(0f, top, 0f), k * 90f));
                             found = true; break;
                         }
@@ -658,6 +664,7 @@ namespace RoadPuzzle
                     if (found) break;
                 }
             }
+            else if (c.house != 0) HouseDecor(root.transform, c, top);
             else if (c.locked && !c.isStart && !c.isGoal && set.lockedDecor != null && set.lockedDecor.Length > 0)
             {
                 var rock = Spawn(set.lockedDecor[rnd.Next(set.lockedDecor.Length)], root.transform, new Vector3(0f, top, 0f), rnd.Next(4) * 90f);

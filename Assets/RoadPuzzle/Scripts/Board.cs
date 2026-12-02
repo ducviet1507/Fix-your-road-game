@@ -80,6 +80,7 @@ namespace RoadPuzzle
                         case 'Q': c.seesaw = n; break;
                         case 'P': c.overpass = n; break;
                         case 'T': c.tunnel = n; break;
+                        case 'H': c.house = n + 1; break;
                     }
                     continue;
                 }
@@ -97,6 +98,7 @@ namespace RoadPuzzle
                 else if (f == 'I') c.ice = true;
                 else if (f == 'Z') c.blocker = true;
                 else if (f == 'S') c.star = true;
+                else if (f == 'H') { c.house = 1; c.locked = true; }   // H / H1 / H2: house, town block, barn
             }
             if (c.overpass != 0) c.roadMask = 15;
             return c;

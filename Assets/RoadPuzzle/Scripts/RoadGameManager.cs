@@ -405,6 +405,7 @@ namespace RoadPuzzle
 
             ApplyTheme(FindTheme(def.theme));
             view.SetLevelSeed(index + 1);
+            view.SetRouteStyle(StyleOf(def));
             view.SetTrail(UsesTrail(index));
             view.SetDirtRoad(UsesDirtRoad(index));
             view.Build(Board);
@@ -795,11 +796,25 @@ namespace RoadPuzzle
             }
             var theme = FindTheme(LevelLibrary.Levels[LevelIndex].theme);
             bool animal = AnimalLevel && theme && theme.animal;
-            var prefab = animal ? theme.animal : tileSet.cars[LevelIndex % tileSet.cars.Length];
-            car = Instantiate(prefab, view.transform);
-            car.name = "Car";
-            car.transform.localScale = animal ? Vector3.one : Vector3.one * tileSet.carScale;
-            if (animal) car.AddComponent<AnimalIdle>(); else car.AddComponent<CarIdle>();
+            var style = StyleOf(LevelLibrary.Levels[LevelIndex]);
+            if (!animal && style != RouteStyle.Road)
+            {
+                // boat on the canal / locomotive on the railway: built from low-poly parts, carYawOffset undone inside
+                car = new GameObject("Car");
+                car.transform.SetParent(view.transform, false);
+                var model = style == RouteStyle.Canal ? BoardView.BuildBoat(car.transform, LevelIndex) : BoardView.BuildTrain(car.transform, LevelIndex);
+                model.transform.localRotation = Quaternion.Euler(0f, -tileSet.carYawOffset, 0f);
+                model.transform.localPosition = Vector3.up * (style == RouteStyle.Canal ? 0.018f : 0.03f);
+                car.AddComponent<CarIdle>();
+            }
+            else
+            {
+                var prefab = animal ? theme.animal : CarPrefab(LevelLibrary.Levels[LevelIndex].vehicle, LevelIndex);
+                car = Instantiate(prefab, view.transform);
+                car.name = "Car";
+                car.transform.localScale = animal ? Vector3.one : Vector3.one * tileSet.carScale;
+                if (animal) car.AddComponent<AnimalIdle>(); else car.AddComponent<CarIdle>();
+            }
             if (Board.VehicleCount > 1) { TintVehicle(car, 0); for (int v = 1; v <= moreCars.Count; v++) TintVehicle(moreCars[v - 1], v); }
             UpdateCar();
         }
@@ -808,9 +823,27 @@ namespace RoadPuzzle
         /// Forest worlds alternate: about one level in three is a dirt trail walked by the world's animal (deer in the
         /// meadow, a stag in autumn, a reindeer in winter); the rest are roads with cars. Levels with ramps stay roads.
         /// </summary>
+        /// <summary>The level's route look: a canal for boats, a railway for trains, otherwise a road.</summary>
+        static RouteStyle StyleOf(LevelDef def)
+        {
+            if (def == null || string.IsNullOrEmpty(def.vehicle)) return RouteStyle.Road;
+            if (def.vehicle == "boat") return RouteStyle.Canal;
+            if (def.vehicle == "train") return RouteStyle.Rail;
+            return RouteStyle.Road;
+        }
+
+        /// <summary>A named Car Kit model (taxi, sedan, police, van, ambulance), else one picked by the level number.</summary>
+        GameObject CarPrefab(string name, int index)
+        {
+            if (!string.IsNullOrEmpty(name))
+                foreach (var c in tileSet.cars) if (c && c.name == name) return c;
+            return tileSet.cars[index % tileSet.cars.Length];
+        }
+
         bool UsesTrail(int index)
         {
             var def = LevelLibrary.Levels[index];
+            if (!string.IsNullOrEmpty(def.vehicle)) return false;   // the level picked its own vehicle
             var th = FindTheme(def.theme);
             if (!th || !th.animal || index < 3 || index % 3 != 1 || MultiVehicle(def)) return false;
             foreach (var row in def.rows)
@@ -824,6 +857,8 @@ namespace RoadPuzzle
         {
             if (UsesTrail(index)) return false;
             var def = LevelLibrary.Levels[index];
+            if (StyleOf(def) == RouteStyle.Canal) return true;    // the canal is the sunken channel, filled with water
+            if (StyleOf(def) == RouteStyle.Rail) return false;
             var th = FindTheme(def.theme);
             if (!th || !th.dirtRoads) return false;
             foreach (var row in def.rows)

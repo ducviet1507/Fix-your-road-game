@@ -49,6 +49,7 @@ namespace RoadPuzzle
         public bool ice;        // ice tile: pushed, it keeps sliding over water until it hits land
         public bool blocker;    // an animal stands here: no vehicle can pass (it moves with its tile)
         public bool star;       // optional star on the road: a vehicle driving over it collects it
+        public int house;       // 0 none, 1 = a house, 2 = a town block (tall), 3 = a barn: scenery on a fixed tile
 
         public bool IsWater => height <= 0;
         public bool HasRoad => !IsWater && (isRamp || roadMask != 0);

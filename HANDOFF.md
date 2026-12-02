@@ -1,6 +1,6 @@
 # Handoff – continue development (new device or new Claude session)
 
-_Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened directly in Unity)
+_Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev machine: `D:\Games\Fix-your-road-game` (opened directly in Unity)
 
 > **Rule:** every commit also updates this file (date, state, open items). Read it first when starting a new session.
 
@@ -45,8 +45,13 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - **Platform:** Android, portrait. UI is built in code at 1080x1920 reference (`GameUI.cs`).
 - **Progress:** PlayerPrefs `RP_*` keys. `RoadGameManager.startLevel` must stay `-1` for normal play. Editor window **Tools ▸ Player Prefs** (Ctrl+Shift+P) shows/edits them.
 
-### Levels (65)
-- `LevelLibrary.Handmade` (played first) has 5 mechanic showcase levels: **Colour Gates, One Way, Seesaw Bridge, Tunnel Run, Deer Crossing**.
+### Levels (85)
+- **`ClassicLevels.cs` – the first 20 levels** (2026-12-02), laid out after the original's opening run: one new tool or idea per level (Rotate L1, Move L3, Swap L4, Copy L5, boat L6, Raise L7, Destroy L8, train L9, Lower L12, two cars L19), villages/towns as scenery, hills with ramps. All 20 verified solvable (`LevelSolver` or replaying the intended moves).
+- `LevelDef.vehicle`: a Car Kit model name (`sedan`, `taxi`, `police`, `van`, `ambulance`), `boat` or `train`. Boat levels draw the route as a **canal** (sunken dirt channel + water ribbon, `CanalPiece`), train levels as a **railway** (ballast, sleepers, two rails, `RailPiece`); boat/locomotive are built from low-poly parts (`BoardView.BuildBoat/BuildTrain`, `BoardViewStyles.cs`). Rules are the same as roads. Avoid ramps on boat/train levels (ramps still use the asphalt model).
+- New flag `H` (house, locked tile): `H` cottage, `H1` town block (tall), `H2` barn. Written after the road char, e.g. `1-H`, `2-H1`.
+- A tool's "new tool" popup is shown only the first time it appears in the level list (`LevelLibrary.Levels`).
+- Raise does not work on water (Board.Shift) – "raising water makes new land" in the description is not implemented.
+- Then `LevelLibrary.Handmade` has the mechanic showcase levels: **Colour Gates, One Way, Seesaw Bridge, Tunnel Run, Deer Crossing**, ...
 - Then 60 generated levels in `GeneratedLevels.cs` (`Editor/LevelGenerator.cs`, menu *RoadPuzzle ▸ Generate Levels*). Worlds of 5 cycle Meadow → Winter → Desert → Autumn.
 - Multi-vehicle levels, crossings and dirt roads are supported. Editor **AUTO SOLVE** (`AutoSolver.cs`, `RoadGameManagerAutoSolve.cs`) and `Editor/LevelSolver.cs` verify solvability.
 - Token format: `<height><road>[flags]`, rows north to south. Mechanic flags (rules in `Board.cs`, visuals in `BoardViewMechanics.cs`):

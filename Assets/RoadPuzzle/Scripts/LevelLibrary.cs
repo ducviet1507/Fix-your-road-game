@@ -51,6 +51,7 @@ namespace RoadPuzzle
         public ToolCount[] tools;        // one-use tool cards available in this level
         public ToolType[] newTools;      // tools introduced (popup) in this level
         public string note;              // short line shown when the level starts (introduces a map mechanic)
+        public string vehicle;           // null = default; a car model (taxi, sedan, police, van, ambulance), "boat" (canal) or "train" (railway)
     }
 
     /// <summary>
@@ -74,8 +75,19 @@ namespace RoadPuzzle
             {
                 if (all == null)
                 {
-                    var list = new System.Collections.Generic.List<LevelDef>(Handmade);
+                    // the 20 classic levels first, then the mechanics showcase, then the generated run
+                    var list = new System.Collections.Generic.List<LevelDef>(Classic);
+                    list.AddRange(Handmade);
                     if (Generated != null) list.AddRange(Generated);
+                    // a tool is introduced (popup) only the first time it appears
+                    var seen = new System.Collections.Generic.HashSet<ToolType>();
+                    foreach (var d in list)
+                    {
+                        if (d.newTools == null) continue;
+                        var keep = new System.Collections.Generic.List<ToolType>();
+                        foreach (var t in d.newTools) if (seen.Add(t)) keep.Add(t);
+                        d.newTools = keep.Count > 0 ? keep.ToArray() : null;
+                    }
                     all = list.ToArray();
                 }
                 return all;

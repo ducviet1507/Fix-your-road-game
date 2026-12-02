@@ -320,7 +320,9 @@ namespace RoadPuzzle
         /// Placement preview, like the original: a faint see-through copy of the carried block standing exactly where it
         /// would land (only on cells it can be dropped on).
         /// </summary>
-        void SetPreview(Vector2Int? p)
+        MaterialPropertyBlock previewTint;
+
+        void SetPreview(Vector2Int? p, bool valid = true)
         {
             if (!p.HasValue || !carrying || !board.InBounds(carryFrom))
             {
@@ -359,6 +361,9 @@ namespace RoadPuzzle
             }
             previewGo.SetActive(true);
             previewGo.transform.localPosition = CellPos(p.Value);
+            if (previewTint == null) previewTint = new MaterialPropertyBlock();
+            previewTint.SetColor("_Tint", valid ? new Color(0.3f, 0.95f, 0.42f, 0.5f) : new Color(1f, 0.25f, 0.25f, 0.55f));
+            foreach (var r in previewGo.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(previewTint);
         }
 
         /// <summary>
@@ -366,7 +371,15 @@ namespace RoadPuzzle
         /// </summary>
         public void SetFootprint(Vector2Int? p, bool valid)
         {
-            SetPreview(valid ? p : null);
+            // no marks on the ground any more: the see-through block itself shows it, green where it can land, red where it can't
+            SetPreview(p, valid);
+            if (footGo) Destroy(footGo);
+            footGo = null;
+            return;
+        }
+
+        void SetFootprintMarks(Vector2Int? p, bool valid)
+        {
             if (!p.HasValue)
             {
                 if (footGo) Destroy(footGo);

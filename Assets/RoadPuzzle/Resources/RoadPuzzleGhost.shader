@@ -7,6 +7,7 @@ Shader "RoadPuzzle/Ghost"
         _MainTex ("Texture", 2D) = "white" {}
         _Color ("Tint (a = opacity)", Color) = (1,1,1,0.45)
         _VertexMix ("How much of the model's own colour shows", Range(0,1)) = 0.55
+        _Tint ("Overlay tint (a = amount): green = can land, red = can't", Color) = (0,0,0,0)
     }
     SubShader
     {
@@ -35,7 +36,7 @@ Shader "RoadPuzzle/Ghost"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            sampler2D _MainTex; float4 _MainTex_ST; fixed4 _Color; float _VertexMix;
+            sampler2D _MainTex; float4 _MainTex_ST; fixed4 _Color; float _VertexMix; fixed4 _Tint;
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; fixed4 col : COLOR; float2 uv : TEXCOORD0; };
             v2f vert (appdata v)
@@ -49,7 +50,12 @@ Shader "RoadPuzzle/Ghost"
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 return o;
             }
-            fixed4 frag (v2f i) : SV_Target { fixed4 t = tex2D(_MainTex, i.uv); return fixed4(i.col.rgb * lerp(1, t.rgb, _VertexMix), i.col.a); }
+            fixed4 frag (v2f i) : SV_Target
+            {
+                fixed4 t = tex2D(_MainTex, i.uv);
+                fixed3 c = i.col.rgb * lerp(1, t.rgb, _VertexMix);
+                return fixed4(lerp(c, _Tint.rgb, _Tint.a), i.col.a);
+            }
             ENDCG
         }
     }

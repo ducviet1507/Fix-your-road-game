@@ -188,6 +188,7 @@ namespace RoadPuzzle
             markerMat.color = new Color(c.r, c.g, c.b, 0.78f);
             fillMat.color = new Color(c.r, c.g, c.b, 0.42f);
             frameMat.color = new Color(bright.r, bright.g, bright.b, 1f);
+            TintSoftMarks();
         }
 
         /// <summary>Rounded-rectangle outline (transparent inside).</summary>

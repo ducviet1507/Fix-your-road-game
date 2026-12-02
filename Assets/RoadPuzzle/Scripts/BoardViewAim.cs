@@ -38,7 +38,7 @@ namespace RoadPuzzle
         {
             float t = Time.time - t0;
             float k = t < 0.16f ? Mathf.Lerp(1.3f, 1f, 1f - (1f - t / 0.16f) * (1f - t / 0.16f)) : 1f + Mathf.Sin((t - 0.16f) * 5f) * 0.035f;
-            transform.localScale = new Vector3(s0.x * k, s0.y * k, s0.z);
+            transform.localScale = s0 * k;   // flat marks: uniform scale works on a quad and on a group
         }
     }
 
@@ -107,12 +107,49 @@ namespace RoadPuzzle
         float AimY(Vector2Int p) => Mathf.Max(SurfaceY(p), HeightUnit + 0.03f);
         Vector3 AimPos(Vector2Int p) => CellPos(p) + Vector3.up * AimY(p);
 
-        GameObject AddReticle(Transform parent, bool valid)
+        Material softFillMat, softFrameMat;
+
+        /// <summary>The faint marks follow the active tool's colour (also when the tool changes after they were made).</summary>
+        void TintSoftMarks()
         {
-            var r = FlatQuad("Reticle", parent, valid ? reticleMat : reticleBadMat, 1.04f);
-            r.transform.localPosition = Vector3.up * 0.012f;
-            r.AddComponent<ReticlePulse>();
-            return r;
+            if (!softFillMat) return;
+            softFillMat.color = new Color(accent.r, accent.g, accent.b, 0.4f);
+            var bright = Color.Lerp(accent, Color.white, 0.35f);
+            softFrameMat.color = new Color(bright.r, bright.g, bright.b, 0.65f);
+        }
+
+        /// <summary>
+        /// The mark on the aimed cell: the tool's own marker (rounded plate in the tool colour, white icon), only fainter
+        /// than the plate floating above. A miss gets the red outline.
+        /// </summary>
+        GameObject AddReticle(Transform parent, bool valid, Sprite icon = null)
+        {
+            if (!valid)
+            {
+                var bad = FlatQuad("Reticle", parent, reticleBadMat, 1.04f);
+                bad.transform.localPosition = Vector3.up * 0.012f;
+                bad.AddComponent<ReticlePulse>();
+                return bad;
+            }
+            if (!softFillMat)
+            {
+                var overlay = Shader.Find("RoadPuzzle/Overlay");
+                if (!overlay) overlay = Shader.Find("Sprites/Default");
+                softFillMat = new Material(overlay) { mainTexture = roundTex };
+                softFrameMat = new Material(overlay) { mainTexture = frameTex };
+                softFillMat.SetFloat("_HiddenAlpha", 0.2f);
+                softFrameMat.SetFloat("_HiddenAlpha", 0.2f);
+            }
+            TintSoftMarks();
+            var root = new GameObject("Reticle");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = Vector3.up * 0.012f;
+            FlatQuad("Fill", root.transform, softFillMat, 0.82f);
+            var fr = FlatQuad("Frame", root.transform, softFrameMat, 0.9f);
+            fr.transform.localPosition = Vector3.up * 0.003f;
+            if (icon) AddIcon(root.transform, icon, float.NaN, 0.4f, new Color(1f, 1f, 1f, 0.62f), iconMat);
+            root.AddComponent<ReticlePulse>();
+            return root;
         }
 
         void AddIcon(Transform parent, Sprite icon, float yaw, float size, Color col, Material mat)
@@ -494,7 +531,7 @@ namespace RoadPuzzle
             }
             aimIcon = icon; aimYaw = yaw; aimValid = valid;
             for (int i = aimGo.transform.childCount - 1; i >= 0; i--) Destroy(aimGo.transform.GetChild(i).gameObject);
-            var ret = AddReticle(aimGo.transform, valid);
+            var ret = AddReticle(aimGo.transform, valid, icon);
             if (valid)
             {
                 var plate = new GameObject("Plate").transform;
@@ -544,7 +581,9 @@ namespace RoadPuzzle
             armedGo = TargetTile("Armed", p.Value, icon, float.NaN, markerMat, frameMat, 0.56f);
             armedGo.transform.GetChild(0).gameObject.AddComponent<ArmedBob>().baseY = ArmedHeight;
             armedGo.AddComponent<AimGlide>().target = armedGo.transform.localPosition;
-            AddReticle(armedGo.transform, true);
+            var contact = armedGo.transform.Find("Contact");
+            if (contact) Destroy(contact.gameObject);   // the faint tool mark sits there instead
+            AddReticle(armedGo.transform, true, icon);
             var line = DashedLine(Vector3.zero, 0.01f, ArmedHeight - 0.02f, armedGo.transform.GetChild(0), -0.03f, true);
             line.transform.SetParent(armedGo.transform, false);
             line.transform.localPosition = Vector3.zero;

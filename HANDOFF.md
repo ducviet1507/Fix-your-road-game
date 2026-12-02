@@ -57,7 +57,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 
 ### Tools and input (touch-first, 2026-12-02 – `RoadGameManagerAim.cs`, `BoardViewAim.cs`)
 - Tools: Push, Rotate, Swap, Copy, Destroy, Raise, Lower, with count badges in the bottom bar (Undo left, Restart right).
-- **Swap / Copy / Move (carry):** drag a tile (or tap it first): it lifts high (`LiftHeight` 2.5) and is carried under the finger (`BeginCarry` / `CarryTo`; Copy carries a copy, the original stays up). No target markers: the cell under it shows a **green** footprint where it can land and a **red** one where it can't (`SetFootprint`), like the original. Let go on green = swap (`AnimateSwapCarry`: carried tile drops in, the other arcs over) / copy (`AnimateCopyLift` takes the carried copy); on red = reason toast and it floats home, still picked. Tapping a target still works.
+- **Swap / Copy / Move (carry):** drag a tile (or tap it first): it lifts high (`LiftHeight` 2.5) and is carried under the finger (`BeginCarry` / `CarryTo`; Copy carries a copy, the original stays up). The target is exactly the cell under the aim point on the island's ground plane (`GroundCell`); off the island there is none and the tile glides home (letting go there keeps it picked, no tool used). No target markers: the cell under it shows a **green** footprint where it can land and a **red** one where it can't (`SetFootprint`), like the original. Let go on green = swap (`AnimateSwapCarry`: carried tile drops in, the other arcs over) / copy (`AnimateCopyLift` takes the carried copy); on red = reason toast and it floats home, still picked. Tapping a target still works.
 - **Move (the `ToolType.Push` card, shown as MOVE, 2026-12-02):** pick up any land tile and drop it on **any water gap** (`Board.MoveTile`; `CanPick(Push, p, second)` = land first, water second). Where it stood becomes water. Same carry + green / red footprint as Swap; `AnimateMoveCarry`. The old one-step `Board.Push` is kept but unused by the game. AutoSolver / LevelSolver / LevelGenerator use MoveTile (generator breaks were always one tile pushed into the water right in front, which is exactly a Move, so every existing level keeps its intended solution).
 - **Rotate / Destroy / Raise / Lower:** drag the tool card out of the bar (`ToolCardDrag` → `BeginCardDrag` / `CardDragMove` / `EndCardDrag`) onto a tile and let go = used at once (the card ghost shrinks over a valid tile, flies back if dropped off the map). Or tap a tile to aim, drag to move the aim, then tap it again or press ✓ in the step hint (`ConfirmArmed`).
 - **Markers, after the original:** no target markers while picking (hint squares are no longer shown); push / card aims get a white crosshair reticle with the tool's rounded plate + white icon over it (`SetAim`; one-tap tools: plate hovering at `ArmedHeight` on hazard-striped lines, `ShowArmed`). Aim markers glide between cells (`AimGlide`), the reticle pops on each new cell (`ReticlePulse`), each new cell gives a soft tick + light haptic.
@@ -99,7 +99,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.6.apk` (~26 MB, version 0.6 / code 6) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.7.apk` (~26 MB, version 0.7 / code 7) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -120,7 +120,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.6 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.7 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -131,6 +131,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (g):** carried tile targets the cell straight under the aim point; dragged off the island it flies home instead of sticking to the edge; APK 0.7.
 - **2026-12-02 (f):** lifted ice floe leaves ice (water) under it; holes cleared on every rebuild (undo while a tile was up left one); APK 0.6.
 - **2026-12-02 (e):** Push replaced by Move (any land tile → any water gap, drag & drop); whole block lifts out leaving a see-through hole; thinner island; APK 0.5. AutoSolver needs longer on some big Move levels (#41, #42, #47–49, #54 not found in 20 s) – solutions exist (see Move note).
 - **2026-12-02 (d):** taller bottom bar so the tool dots don't touch its top edge (not in an APK yet).

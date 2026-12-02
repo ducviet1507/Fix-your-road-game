@@ -46,8 +46,27 @@ namespace RoadPuzzle
         }
 
         /// <summary>Valid target nearest to a screen point (with a little stickiness so it doesn't flicker between two cells).</summary>
+        /// <summary>The board cell straight under a screen point (on the island's ground plane), or null off the island.</summary>
+        Vector2Int? GroundCell(Vector2 screen)
+        {
+            if (!cam || !view) return null;
+            var t = view.transform;
+            var plane = new Plane(t.up, t.TransformPoint(Vector3.up * BoardView.HeightUnit));
+            var ray = cam.ScreenPointToRay(screen);
+            if (!plane.Raycast(ray, out float d)) return null;
+            var local = t.InverseTransformPoint(ray.GetPoint(d));
+            var c = new Vector2Int(Mathf.RoundToInt(local.x), Mathf.RoundToInt(local.z));
+            return Board.InBounds(c) ? c : (Vector2Int?)null;
+        }
+
         Vector2Int? SnapAim(Vector2 pt)
         {
+            // carrying a tile: exactly the cell under the aim point; off the island = nothing (the tile flies home)
+            if (Carrying)
+            {
+                var g = GroundCell(pt);
+                return g.HasValue && g.Value != firstPick.Value ? g : null;
+            }
             Vector2Int? best = null; float bd = float.MaxValue;
             bool carry = Carrying;
             foreach (var q in carry ? AllCellsBut(firstPick.Value) : aimTargets)

@@ -504,7 +504,7 @@ namespace RoadPuzzle.EditorTools
                         reserved.Add(p); reserved.Add(q);
                         var ops = new List<Op>();
                         if (kind == Brk.DestroyPush) ops.Add(new Op { tool = ToolType.Destroy, a = p });
-                        ops.Add(new Op { tool = ToolType.Push, a = q, dir = d });
+                        ops.Add(new Op { tool = ToolType.Push, a = q, b = p, dir = d });   // Move q onto the gap at p
                         return ops;
                     }
                     return null;
@@ -532,7 +532,7 @@ namespace RoadPuzzle.EditorTools
                 case ToolType.Rotate: return b.Rotate(op.a);
                 case ToolType.Swap: return b.Swap(op.a, op.b);
                 case ToolType.Copy: return b.Copy(op.a, op.b);
-                case ToolType.Push: return b.Push(op.a, op.dir, null);
+                case ToolType.Push: return b.MoveTile(op.a, op.b);
                 case ToolType.Destroy: return b.Destroy(op.a);
                 case ToolType.Raise: return b.Raise(op.a);
                 case ToolType.Lower: return b.Lower(op.a);

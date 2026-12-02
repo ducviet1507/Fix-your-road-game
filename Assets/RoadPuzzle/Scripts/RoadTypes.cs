@@ -65,13 +65,13 @@ namespace RoadPuzzle
 
     public static class ToolInfo
     {
-        public static string Name(ToolType t) => t.ToString().ToUpper();
+        public static string Name(ToolType t) => t == ToolType.Push ? "MOVE" : t.ToString().ToUpper();
 
         public static string Description(ToolType t)
         {
             switch (t)
             {
-                case ToolType.Push: return "Slide a tile one step. Tiles in front get pushed too and fill the first water gap. Tiles pushed off the edge are lost.";
+                case ToolType.Push: return "Pick up a tile and put it down on any water gap. Where it stood becomes water.";
                 case ToolType.Rotate: return "Turn a tile 90° clockwise.";
                 case ToolType.Swap: return "Pick two tiles and swap them.";
                 case ToolType.Copy: return "Pick a tile, then paste a copy of it onto another tile.";
@@ -86,7 +86,7 @@ namespace RoadPuzzle
         {
             switch (t)
             {
-                case ToolType.Push: return "Tap a tile, then tap an arrow (or swipe the tile)";
+                case ToolType.Push: return "Drag a tile onto a water gap";
                 case ToolType.Swap: return "Tap the first tile to swap";
                 case ToolType.Copy: return "Tap the tile to copy";
                 default: return "Tap a tile to aim, tap it again to " + (t == ToolType.Destroy ? "blow it up" : t == ToolType.Rotate ? "turn it" : t.ToString().ToLower() + " it");

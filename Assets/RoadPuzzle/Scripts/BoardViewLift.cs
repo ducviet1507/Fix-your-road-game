@@ -328,17 +328,11 @@ namespace RoadPuzzle
             var v = views[p.x, p.y];
             if (!v) yield break;
             var c = shown[p];            // what is drawn (the board may already hold the tool's result)
-            if (!v.transform.Find("Slab")) CreateSlab(v, c);
-            // the ground underneath keeps a matching socket, like the original
-            if (c.height > 0) SetSocket(p, true);
-            float ground = TopY(c) - (c.height > 0 ? SlabThickness : 0f);
+            // the whole block comes out of the island (its full column), leaving a hole you can see the background through
+            LiftBlock(p, v, c);
+            float ground = TopY(c);
             var fx = new LiftFx { height = height };
-            var shadowRoot = new GameObject("LiftShadow");
-            shadowRoot.transform.SetParent(transform, false);
-            shadowRoot.transform.localPosition = CellPos(p) + Vector3.up * (ground + 0.01f);
-            FlatQuad("Shadow", shadowRoot.transform, shadowMat, 0.95f);
-            fx.shadow = shadowRoot;
-            fx.line = DashedLine(CellPos(p), ground + 0.01f, height + TopY(c) - SlabThickness - 0.02f, v.transform, TopY(c) - SlabThickness - 0.03f);
+            fx.line = DashedLine(CellPos(p), ground + 0.01f, height + TerrainBuilder.Bottom - 0.02f, v.transform, TerrainBuilder.Bottom - 0.03f);
             lifted[p] = fx;
 
             var start = v.transform.localPosition;
@@ -382,8 +376,7 @@ namespace RoadPuzzle
                 yield return null;
             }
             ReleaseLift(p);
-            DestroySlab(v);
-            SetSocket(p, false);
+            PutBlockBack(p, v);
             if (v) StartCoroutine(LandSquash(v.transform));
             LandDust(p);
             MergeBack(p);
@@ -989,7 +982,7 @@ namespace RoadPuzzle
             ReleaseLift(a); ReleaseLift(b);
             var pa = va.transform.localPosition; var pb = vb.transform.localPosition;
             // the two ground columns trade heights while the surfaces are in the air
-            var reshape = StartCoroutine(ReshapeColumns(0.36f, a, b));
+            object reshape = null;   // whole blocks fly with their own height: no column reshaping
             StartCoroutine(Fly(va.transform, pa, CellPos(b) + Vector3.up * LiftHeight, 0.5f, 0.4f));
             yield return Fly(vb.transform, pb, CellPos(a) + Vector3.up * LiftHeight, 0.9f, 0.4f);
             yield return reshape;
@@ -1026,7 +1019,9 @@ namespace RoadPuzzle
             // the target's surface goes, its column takes the copied height while the copy flies over
             var dstView = views[dst.x, dst.y];
             if (dstView) dstView.SetActive(false);
-            var reshape = StartCoroutine(ReshapeColumns(0.36f, dst));
+            // the target's block makes way: a hole the copy drops into
+            holes.Add(dst); RebuildTerrain(); RefreshDirtAround(dst);
+            object reshape = null;
             yield return Fly(ghost.transform, ghost.transform.localPosition, CellPos(dst) + Vector3.up * LiftHeight, 0.6f, 0.4f);
             yield return reshape;
             StartCoroutine(Drop(src));

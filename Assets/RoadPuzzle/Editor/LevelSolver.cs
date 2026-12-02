@@ -90,11 +90,12 @@ namespace RoadPuzzle.EditorTools
                         }
                         else if (tool == ToolType.Push)
                         {
-                            for (int d = 0; d < 4; d++)
+                            for (int d = 0; d < b.W * b.H; d++)
                             {
+                                var q = new Vector2Int(d % b.W, d / b.W);
                                 var c = b.Clone();
-                                if (!c.Push(p, (Dir)d, null)) continue;
-                                log.Add($"Push {p} {(Dir)d}");
+                                if (!c.MoveTile(p, q)) continue;
+                                log.Add($"Move {p}->{q}");
                                 int r = Dfs(c, tools, depthLeft - 1, log, seen, sw, timeoutMs);
                                 if (r != 0) { tools[ti]++; return r; }
                                 log.RemoveAt(log.Count - 1);

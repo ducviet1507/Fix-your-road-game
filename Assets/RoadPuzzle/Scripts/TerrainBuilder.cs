@@ -15,7 +15,7 @@ namespace RoadPuzzle
         public const float Bevel = 0.07f;
         public const float Lip = 0.06f;
         public const float WaterLevel = 0.12f;
-        public const float Bottom = -0.32f;
+        public const float Bottom = 0f;   // thin island (was -0.32)
 
         public struct Palette
         {

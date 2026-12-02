@@ -561,7 +561,7 @@ namespace RoadPuzzle
             if (firstPick.HasValue)
                 step = t == ToolType.Swap ? (aimCell.HasValue ? "Let go to swap" : "Drag onto a tile to swap")
                      : t == ToolType.Copy ? (aimCell.HasValue ? "Let go to paste the copy" : "Drag to where the copy goes")
-                     : (aimCell.HasValue ? "Let go to push" : "Drag towards a side to push");
+                     : (aimCell.HasValue ? "Let go to move it here" : "Drag it onto a water gap");
             else
                 step = t == ToolType.Rotate ? "Tap a road tile, or drag the card onto it"
                      : t == ToolType.Destroy ? "Tap a tile, or drag the bomb onto it"
@@ -569,7 +569,7 @@ namespace RoadPuzzle
                      : t == ToolType.Lower ? "Tap a tile, or drag the card onto it"
                      : t == ToolType.Copy ? "Drag the tile to copy"
                      : t == ToolType.Swap ? "Drag a tile onto another"
-                     : "Drag a tile to push it";
+                     : "Drag a tile to move it";
             ui.SetStep(t, firstPick.HasValue ? 2 : 1, StepCount(t), step, firstPick.HasValue);
         }
 
@@ -600,15 +600,10 @@ namespace RoadPuzzle
             {
                 var a = firstPick.Value;
                 if (p == a) { SfxPlayer.Play(Sfx.UIButton); ClearPicks(); RefreshUI(); return; } // tap the lifted tile = put it back
-                if (tool == ToolType.Push)
-                {
-                    var delta = p - a;
-                    for (int i = 0; i < 4; i++) if (DirUtil.Delta[i] == delta) { DoPush(a, (Dir)i); return; }
-                    if (Board.InBounds(p) && Board.CanPick(tool, p, false)) { ClearPicks(); PickFirst(tool, p); return; }
-                    Reject(tool, p); return;
-                }
+                if (tool == ToolType.Push && Board.InBounds(p) && !Board.CanPick(tool, p, true) && Board.CanPick(tool, p, false)) { ClearPicks(); PickFirst(tool, p); return; }   // tapped another land tile: pick that one
                 if (!Board.InBounds(p) || !Board.CanPick(tool, p, true)) { Reject(tool, p); return; }
                 if (tool == ToolType.Swap) Apply(tool, () => Board.Swap(a, p), () => view.AnimateSwapLift(a, p));
+                else if (tool == ToolType.Push) Apply(tool, () => Board.MoveTile(a, p), () => view.AnimateMoveCarry(a, p));
                 else Apply(tool, () => Board.Copy(a, p), () => view.AnimateCopyLift(a, p));
                 return;
             }
@@ -684,6 +679,7 @@ namespace RoadPuzzle
                 else if (tool == ToolType.Rotate && !c.HasRoad) msg = "Nothing to rotate there";
                 else if (tool == ToolType.Raise) msg = "Can't go any higher";
                 else if (tool == ToolType.Lower) msg = c.IsWater ? "That's water" : "Can't go any lower";
+                else if (tool == ToolType.Push && !c.IsWater) msg = "Put it down on a water gap";
                 else if (c.IsWater) msg = "That's water";
             }
             SfxPlayer.Play(Sfx.Invalid);

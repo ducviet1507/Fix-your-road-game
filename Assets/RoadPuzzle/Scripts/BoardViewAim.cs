@@ -291,6 +291,63 @@ namespace RoadPuzzle
             footValid = valid; footPos = p.Value;
         }
 
+        /// <summary>Takes the cell's whole block out of the island: the view gets the full column, the island a hole.</summary>
+        void LiftBlock(Vector2Int p, GameObject v, Cell c)
+        {
+            if (v && !v.transform.Find("Block"))
+            {
+                int h = Mathf.Max(0, c.height);
+                var block = new GameObject("Block", typeof(MeshFilter), typeof(MeshRenderer));
+                block.transform.SetParent(v.transform, false);
+                var mr = block.GetComponent<MeshRenderer>();
+                mr.sharedMaterials = new[] { terrainMat, waterMat };
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y));
+            }
+            if (holes.Add(p)) { RebuildTerrain(); RefreshDirtAround(p); }
+        }
+
+        /// <summary>The lifted block is back in its slot: the island closes the hole again.</summary>
+        void PutBlockBack(Vector2Int p, GameObject v)
+        {
+            if (v)
+            {
+                var blk = v.transform.Find("Block");
+                if (blk && !detached.Contains(p)) { Destroy(blk.GetComponent<MeshFilter>().sharedMesh); Destroy(blk.gameObject); }
+            }
+            if (holes.Remove(p)) { RebuildTerrain(); RefreshDirtAround(p); }
+        }
+
+        /// <summary>
+        /// Move: the carried (or freshly lifted) block flies to the water gap, which opens for it, and drops in; where it
+        /// stood becomes water.
+        /// </summary>
+        public System.Collections.IEnumerator AnimateMoveCarry(Vector2Int a, Vector2Int b)
+        {
+            ClearMarkers();
+            SetFootprint(null, false);
+            if (!IsLifted(a)) yield return Lift(a);
+            var va = views[a.x, a.y]; var vb = views[b.x, b.y];
+            ReleaseLift(a);
+            var pa = va ? va.transform.localPosition : CellPos(a) + Vector3.up * LiftHeight;
+            carrying = carryEnding = false; carryOffset = carryTarget = Vector3.zero;
+            if (vb) vb.SetActive(false);                       // the gap's lily pads make room
+            holes.Add(b); RebuildTerrain(); RefreshDirtAround(b);
+            SpawnRing(CellPos(b) + Vector3.up * (TerrainBuilder.WaterLevel + 0.02f), new Color(0.85f, 0.95f, 1f, 0.8f), 1.6f, 0.4f);
+            if (va) yield return Fly(va.transform, pa, CellPos(b) + Vector3.up * 0.7f, 0.25f, 0.32f);
+            for (float k = 0f; k < 1f && va;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.16f);
+                va.transform.localPosition = CellPos(b) + Vector3.up * Mathf.Lerp(0.7f, 0f, k * k);
+                yield return null;
+            }
+            LandDust(b);
+            if (va) StartCoroutine(LandSquash(va.transform));
+            SpawnRing(CellPos(a) + Vector3.up * (TerrainBuilder.WaterLevel + 0.02f), new Color(0.85f, 0.95f, 1f, 0.8f), 1.6f, 0.45f);
+            yield return new WaitForSeconds(0.05f);
+            RebuildAll();
+        }
+
         /// <summary>
         /// Swap after a drag: the carried tile drops into the target's place while the target's tile arcs over to the
         /// carried tile's old cell; the two ground columns trade heights meanwhile.
@@ -304,7 +361,7 @@ namespace RoadPuzzle
             carrying = false; carryOffset = carryTarget = Vector3.zero;
             ReleaseLift(a); ReleaseLift(b);
             var pa = va.transform.localPosition; var pb = vb.transform.localPosition;
-            var reshape = StartCoroutine(ReshapeColumns(0.4f, a, b));
+            object reshape = null;   // whole blocks: no column reshaping
             StartCoroutine(Fly(vb.transform, pb, CellPos(a) + Vector3.up * 0.9f, 1.4f, 0.42f));
             yield return Fly(va.transform, pa, CellPos(b) + Vector3.up * 0.9f, 0.2f, 0.42f);
             yield return reshape;

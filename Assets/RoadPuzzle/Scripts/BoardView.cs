@@ -103,6 +103,8 @@ namespace RoadPuzzle
         MeshFilter terrainFilter;
         Mesh terrainMesh;
         readonly HashSet<Vector2Int> detached = new HashSet<Vector2Int>();
+        // cells whose whole block is lifted out: the island has a hole there (you see the background through it)
+        readonly HashSet<Vector2Int> holes = new HashSet<Vector2Int>();
         readonly GameObject[] highlights = new GameObject[2];
         Material highlightMat0, highlightMat1, terrainMat, waterMat;
         readonly Dictionary<Material, Material> recolor = new Dictionary<Material, Material>();
@@ -301,6 +303,7 @@ namespace RoadPuzzle
         int ShownHeight(Vector2Int p)
         {
             if (!shown.InBounds(p)) return borderH.TryGetValue(p, out var bh) ? bh : -1;
+            if (holes.Contains(p)) return -1;
             if (detached.Contains(p)) return 0;
             return Mathf.Max(0, shown[p].height);
         }
@@ -398,6 +401,7 @@ namespace RoadPuzzle
             shown = board.Clone();
             ClearLiftFx();
             detached.Clear();
+            holes.Clear();
             for (int x = 0; x < board.W; x++)
                 for (int y = 0; y < board.H; y++)
                 {
@@ -413,6 +417,7 @@ namespace RoadPuzzle
             shown[p] = board[p];
             views[p.x, p.y] = CreateCell(p);
             detached.Remove(p);
+            holes.Remove(p);
             RefreshDirtAround(p);
             if (pop)
             {

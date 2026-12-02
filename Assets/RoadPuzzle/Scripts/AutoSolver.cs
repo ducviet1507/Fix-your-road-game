@@ -7,8 +7,8 @@ namespace RoadPuzzle
     {
         public ToolType tool;
         public Vector2Int a, b;   // b: second cell for Swap / Copy
-        public Dir dir;           // Push direction
-        public override string ToString() => tool + " " + a + (tool == ToolType.Swap || tool == ToolType.Copy ? " -> " + b : tool == ToolType.Push ? " " + dir : "");
+        public Dir dir;           // (unused since Push became Move)
+        public override string ToString() => tool + " " + a + (tool == ToolType.Swap || tool == ToolType.Copy || tool == ToolType.Push ? " -> " + b : "");
     }
 
     /// <summary>
@@ -147,12 +147,16 @@ namespace RoadPuzzle
                                 yield return Child(n, ti, new SolveMove { tool = tool, a = p }, bb => bb.Destroy(p));
                                 break;
                             case ToolType.Push:
+                                // Move: a land tile onto a water gap; worth it when the gap is in the corridor or the tile is in the way
                                 if (c.IsWater) break;
-                                for (int d = 0; d < 4; d++)
-                                {
-                                    var dir = (Dir)d;
-                                    yield return Child(n, ti, new SolveMove { tool = tool, a = p, dir = dir }, bb => bb.Push(p, dir, null));
-                                }
+                                for (int x2 = 0; x2 < b.W; x2++)
+                                    for (int y2 = 0; y2 < b.H; y2++)
+                                    {
+                                        var q = new Vector2Int(x2, y2);
+                                        if (!b.CanPick(ToolType.Push, q, true) || !(tg[x2, y2] || tg[x, y])) continue;
+                                        var qq = q;
+                                        yield return Child(n, ti, new SolveMove { tool = tool, a = p, b = qq }, bb => bb.MoveTile(p, qq));
+                                    }
                                 break;
                             case ToolType.Swap:
                             case ToolType.Copy:

@@ -94,8 +94,8 @@ namespace RoadPuzzle
                     break;
                 case ToolType.Push:
                     {
-                        var p = m.a; var d = m.dir; var mv = new List<Board.Move>();
-                        Apply(ToolType.Push, () => Board.Push(p, d, mv), () => view.AnimatePushLift(p, mv));
+                        var p = m.a; var q = m.b;
+                        Apply(ToolType.Push, () => Board.MoveTile(p, q), () => view.AnimateMoveCarry(p, q));
                     }
                     break;
             }

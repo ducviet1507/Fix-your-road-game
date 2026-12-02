@@ -57,8 +57,8 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 
 ### Tools and input (touch-first, 2026-12-02 – `RoadGameManagerAim.cs`, `BoardViewAim.cs`)
 - Tools: Push, Rotate, Swap, Copy, Destroy, Raise, Lower, with count badges in the bottom bar (Undo left, Restart right).
-- **Swap / Copy (carry):** drag a tile (or tap it first): it lifts high (`LiftHeight` 2.5) and is carried under the finger (`BeginCarry` / `CarryTo`; Copy carries a copy, the original stays up). No target markers: the cell under it shows a **green** footprint where it can land and a **red** one where it can't (`SetFootprint`), like the original. Let go on green = swap (`AnimateSwapCarry`: carried tile drops in, the other arcs over) / copy (`AnimateCopyLift` takes the carried copy); on red = reason toast and it floats home, still picked. Tapping a target still works.
-- **Push:** drag the tile towards a side (≥ 0.45 cell of finger movement): the tool plate with the arrow appears on that neighbour; let go = push.
+- **Swap / Copy / Move (carry):** drag a tile (or tap it first): it lifts high (`LiftHeight` 2.5) and is carried under the finger (`BeginCarry` / `CarryTo`; Copy carries a copy, the original stays up). No target markers: the cell under it shows a **green** footprint where it can land and a **red** one where it can't (`SetFootprint`), like the original. Let go on green = swap (`AnimateSwapCarry`: carried tile drops in, the other arcs over) / copy (`AnimateCopyLift` takes the carried copy); on red = reason toast and it floats home, still picked. Tapping a target still works.
+- **Move (the `ToolType.Push` card, shown as MOVE, 2026-12-02):** pick up any land tile and drop it on **any water gap** (`Board.MoveTile`; `CanPick(Push, p, second)` = land first, water second). Where it stood becomes water. Same carry + green / red footprint as Swap; `AnimateMoveCarry`. The old one-step `Board.Push` is kept but unused by the game. AutoSolver / LevelSolver / LevelGenerator use MoveTile (generator breaks were always one tile pushed into the water right in front, which is exactly a Move, so every existing level keeps its intended solution).
 - **Rotate / Destroy / Raise / Lower:** drag the tool card out of the bar (`ToolCardDrag` → `BeginCardDrag` / `CardDragMove` / `EndCardDrag`) onto a tile and let go = used at once (the card ghost shrinks over a valid tile, flies back if dropped off the map). Or tap a tile to aim, drag to move the aim, then tap it again or press ✓ in the step hint (`ConfirmArmed`).
 - **Markers, after the original:** no target markers while picking (hint squares are no longer shown); push / card aims get a white crosshair reticle with the tool's rounded plate + white icon over it (`SetAim`; one-tap tools: plate hovering at `ArmedHeight` on hazard-striped lines, `ShowArmed`). Aim markers glide between cells (`AimGlide`), the reticle pops on each new cell (`ReticlePulse`), each new cell gives a soft tick + light haptic.
 - The aim point sits above the finger (`DragLift` 3.5 % of screen height, card `CardLift` 6 %) so the finger never hides the target.
@@ -68,6 +68,8 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Zoom: pinch or mouse wheel up to `maxUserZoom` 2.2; two-finger or right/middle-drag pans, clamped to the map; reset each level.
 
 ### Visuals
+- **Thin island:** `TerrainBuilder.Bottom` = 0 (was −0.32).
+- **Whole-block lift:** a picked tile lifts its full column (`LiftBlock` builds a standalone "Block" mesh on the view) and the island gets a hole there (`holes`, `ShownHeight` = −1) – you see the background through it. `PutBlockBack` closes it on drop; swap / copy / move no longer reshape columns (blocks carry their own height). Copy opens a hole at the target for the copy to drop into.
 - Island mesh from `TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt)`. Bevels are clamped to the step height; rims only where the real island steps down.
 - Goal kick: the goal block springs up and sinks inside the island mesh (`kickLift` → `TerrainDip`), no detach/merge seam.
 - Dirt roads: `RefreshDirtAround` removes every `road-dirt` child; dirt border is flush (fixes desert hairlines and post-rotate seams).
@@ -97,7 +99,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.4.apk` (~26 MB, version 0.4 / code 4) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.5.apk` (~26 MB, version 0.5 / code 5) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -118,7 +120,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.4 on the phone: drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.5 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -129,6 +131,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (e):** Push replaced by Move (any land tile → any water gap, drag & drop); whole block lifts out leaving a see-through hole; thinner island; APK 0.5. AutoSolver needs longer on some big Move levels (#41, #42, #47–49, #54 not found in 20 s) – solutions exist (see Move note).
 - **2026-12-02 (d):** taller bottom bar so the tool dots don't touch its top edge (not in an APK yet).
 - **2026-12-02 (c):** Swap / Copy carry the tile (copy) under the finger with a green / red footprint, no target markers, higher lift (2.5); APK 0.4.
 - **2026-12-02 (b):** touch-first tool controls – drag tiles to push/swap/copy, drag tool cards onto tiles, snapping aim with reticle + tool plate like the original, ✓ confirm; APK 0.3.

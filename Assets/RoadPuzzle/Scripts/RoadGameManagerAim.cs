@@ -36,12 +36,6 @@ namespace RoadPuzzle
         void CollectTargets(ToolType tool, Vector2Int? from)
         {
             aimTargets.Clear();
-            if (from.HasValue && tool == ToolType.Push)
-            {
-                for (int i = 0; i < 4; i++)
-                    if (Board.Clone().Push(from.Value, (Dir)i, null)) aimTargets.Add(from.Value + DirUtil.Delta[i]);
-                return;
-            }
             for (int x = 0; x < Board.W; x++)
                 for (int y = 0; y < Board.H; y++)
                 {
@@ -54,16 +48,6 @@ namespace RoadPuzzle
         /// <summary>Valid target nearest to a screen point (with a little stickiness so it doesn't flicker between two cells).</summary>
         Vector2Int? SnapAim(Vector2 pt)
         {
-            if (activeTool == ToolType.Push && firstPick.HasValue && !cardDrag)
-            {
-                // push: the direction the finger moved (from the tile, or from where the drag began on it) picks the side;
-                // a small wiggle on the tile picks nothing
-                var a = firstPick.Value;
-                var v = pt - (aimDrag && downCell == a ? downPos : ScreenOf(view.CellTop(a)));
-                if (v.magnitude < CellPx(a) * 0.45f) return null;
-                var q = a + DirUtil.Delta[(int)ScreenToGridDir(a, v)];
-                return aimTargets.Contains(q) ? q : (Vector2Int?)null;
-            }
             Vector2Int? best = null; float bd = float.MaxValue;
             bool carry = Carrying;
             foreach (var q in carry ? AllCellsBut(firstPick.Value) : aimTargets)
@@ -85,7 +69,9 @@ namespace RoadPuzzle
         }
 
         /// <summary>Swap / Copy dragged on the map: the tile itself (copy: a copy) is carried under the finger.</summary>
-        bool Carrying => !cardDrag && firstPick.HasValue && activeTool.HasValue && (activeTool.Value == ToolType.Swap || activeTool.Value == ToolType.Copy) && aimDrag;
+        bool Carrying => !cardDrag && firstPick.HasValue && activeTool.HasValue && CarryTool(activeTool.Value) && aimDrag;
+
+        static bool CarryTool(ToolType t) => t == ToolType.Swap || t == ToolType.Copy || t == ToolType.Push;
 
         IEnumerable<Vector2Int> AllCellsBut(Vector2Int a)
         {
@@ -126,7 +112,7 @@ namespace RoadPuzzle
                 return;
             }
             else
-                view.SetAim(q, tool == ToolType.Push ? (uiSkin ? uiSkin.iconArrow : null) : ToolSprite(tool), tool == ToolType.Push && q.HasValue ? PushYaw(q.Value) : float.NaN);
+                view.SetAim(q, ToolSprite(tool), float.NaN);
             aimCell = q;
             if (changed && q.HasValue) SfxPlayer.Play(Sfx.UIButton, 1.45f);
             if (changed) RefreshUI();
@@ -172,8 +158,7 @@ namespace RoadPuzzle
                 }
                 if (aimDrag && activeTool.HasValue)
                 {
-                    bool pushAim = activeTool == ToolType.Push && firstPick.HasValue;
-                    var q = SnapAim(pushAim ? pos : pos + Vector2.up * DragLift);
+                    var q = SnapAim(pos + Vector2.up * DragLift);
                     if (q.HasValue || !OneTap(activeTool.Value)) SetAimCell(q, activeTool.Value);
                 }
                 return;
@@ -208,7 +193,7 @@ namespace RoadPuzzle
             // dragging a tile picks it up (it lifts high); swap / copy then carry it under the finger
             if (!firstPick.HasValue) PickFirst(t, downCell.Value);
             aimCell = null;
-            if (t == ToolType.Swap || t == ToolType.Copy) view.BeginCarry(firstPick.Value, t == ToolType.Copy);
+            if (CarryTool(t)) view.BeginCarry(firstPick.Value, t == ToolType.Copy);
         }
 
         void EndSteer()
@@ -220,11 +205,12 @@ namespace RoadPuzzle
             var q = aimCell;
             view.SetAim(null, null, float.NaN);
             aimCell = null;
-            if (t == ToolType.Swap || t == ToolType.Copy)
+            if (CarryTool(t))
             {
                 if (q.HasValue && aimTargets.Contains(q.Value))
                 {
                     if (t == ToolType.Swap) Apply(t, () => Board.Swap(a, q.Value), () => view.AnimateSwapCarry(a, q.Value));
+                    else if (t == ToolType.Push) Apply(t, () => Board.MoveTile(a, q.Value), () => view.AnimateMoveCarry(a, q.Value));
                     else Apply(t, () => Board.Copy(a, q.Value), () => view.AnimateCopyLift(a, q.Value));
                     return;
                 }
@@ -240,12 +226,7 @@ namespace RoadPuzzle
 
         void ApplyTarget(ToolType t, Vector2Int a, Vector2Int q)
         {
-            if (t == ToolType.Push)
-            {
-                var d = q - a;
-                for (int i = 0; i < 4; i++) if (DirUtil.Delta[i] == d) { DoPush(a, (Dir)i); return; }
-                return;
-            }
+            if (t == ToolType.Push) { Apply(t, () => Board.MoveTile(a, q), () => view.AnimateMoveCarry(a, q)); return; }
             if (t == ToolType.Swap) Apply(t, () => Board.Swap(a, q), () => view.AnimateSwapLift(a, q));
             else Apply(t, () => Board.Copy(a, q), () => view.AnimateCopyLift(a, q));
         }

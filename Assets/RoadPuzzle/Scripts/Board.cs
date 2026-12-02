@@ -111,7 +111,8 @@ namespace RoadPuzzle
             {
                 case ToolType.Copy: return isSecondPick ? Editable(p) : !(c.isStart || c.isGoal);
                 case ToolType.Swap: return Editable(p);
-                case ToolType.Push: return Editable(p) && !c.IsWater;
+                // Move: pick up any land tile, put it down on a water gap
+                case ToolType.Push: return Editable(p) && (isSecondPick ? c.IsWater : !c.IsWater);
                 case ToolType.Rotate: return Editable(p) && c.HasRoad;
                 case ToolType.Destroy: return Editable(p) && !c.IsWater && !c.blocker;
                 case ToolType.Raise: return Editable(p) && c.height < MaxHeight;
@@ -199,7 +200,17 @@ namespace RoadPuzzle
             return true;
         }
 
-        /// <summary>Pushes the tile at p (and the line of tiles in front of it) one step in direction d.
+        /// <summary>Move (the Push card): the tile at a goes onto the water gap b; where it stood becomes water.</summary>
+        public bool MoveTile(Vector2Int a, Vector2Int b)
+        {
+            if (a == b || !CanPick(ToolType.Push, a, false) || !CanPick(ToolType.Push, b, true)) return false;
+            var c = this[a];
+            this[b] = c;
+            this[a] = new Cell { height = 0, decorSeed = c.decorSeed * 31 + 7 };
+            return true;
+        }
+
+        /// <summary>(Old Push rule, kept for reference / tools.) Pushes the tile at p (and the line of tiles in front of it) one step in direction d.
         /// The line stops at the first water cell, which gets filled. If it reaches the map edge the last tile falls off.
         /// A locked tile in the line blocks the push. The pushed-from cell becomes water.</summary>
         public bool Push(Vector2Int p, Dir d, List<Move> moves)

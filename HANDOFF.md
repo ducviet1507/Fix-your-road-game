@@ -69,7 +69,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 
 ### Visuals
 - **Thin island:** `TerrainBuilder.Bottom` = 0 (was −0.32).
-- **Whole-block lift:** a picked tile lifts its full column (`LiftBlock` builds a standalone "Block" mesh on the view) and the island gets a hole there (`holes`, `ShownHeight` = −1) – you see the background through it. `PutBlockBack` closes it on drop; swap / copy / move no longer reshape columns (blocks carry their own height). Copy opens a hole at the target for the copy to drop into.
+- **Whole-block lift:** a picked tile lifts its full column (`LiftBlock` builds a standalone "Block" mesh on the view) and the island gets a hole there (`holes`, `ShownHeight` = −1) – you see the background through it. `PutBlockBack` closes it on drop; an **ice floe** leaves the frozen pond (water) under it instead of a hole; `ClearLiftFx` clears all holes / carry state, so undo / restart while a tile is up never leaves a hole behind; swap / copy / move no longer reshape columns (blocks carry their own height). Copy opens a hole at the target for the copy to drop into.
 - Island mesh from `TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt)`. Bevels are clamped to the step height; rims only where the real island steps down.
 - Goal kick: the goal block springs up and sinks inside the island mesh (`kickLift` → `TerrainDip`), no detach/merge seam.
 - Dirt roads: `RefreshDirtAround` removes every `road-dirt` child; dirt border is flush (fixes desert hairlines and post-rotate seams).
@@ -99,7 +99,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 ### App icon and build
 - `Assets/RoadPuzzle/Icons/AppIcon.png` (1024², render of level 11) + transparent `AppIcon_AdaptiveFg.png`; set as default, Android legacy, round and adaptive icons.
 - **Always Included Shaders**: RoadPuzzle/VertexColorLit, Water, Backdrop, Overlay, ShadowCatcher + Standard (required because they are loaded with `Shader.Find`).
-- Last build: `Builds/FixYourRoad-0.5.apk` (~26 MB, version 0.5 / code 5) – Android ARM64, IL2CPP, release, **debug keystore**.
+- Last build: `Builds/FixYourRoad-0.6.apk` (~26 MB, version 0.6 / code 6) – Android ARM64, IL2CPP, release, **debug keystore**.
 
 ## 4. Key files
 | File | Purpose |
@@ -120,7 +120,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
 ## 5. Open items / next steps
-- Check APK 0.5 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
+- Check APK 0.6 on the phone (Move, whole-block lift, thinner island): drag-to-use tools, card drag, aim offset/snap radius, shadows, colours, music/SFX balance.
 - Possible next UX steps: auto-zoom when cells are tiny, first-time hand demo per tool, swap preview (target tile peeks up).
 - Release signing: replace the debug keystore before publishing; bump version/bundle code.
 - Linked tiles: improve UX, then bring the level back.
@@ -131,6 +131,7 @@ _Last updated: 2026-12-02_ · dev machine: `D:\Games\Fix-your-road-game` (opened
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-02 (f):** lifted ice floe leaves ice (water) under it; holes cleared on every rebuild (undo while a tile was up left one); APK 0.6.
 - **2026-12-02 (e):** Push replaced by Move (any land tile → any water gap, drag & drop); whole block lifts out leaving a see-through hole; thinner island; APK 0.5. AutoSolver needs longer on some big Move levels (#41, #42, #47–49, #54 not found in 20 s) – solutions exist (see Move note).
 - **2026-12-02 (d):** taller bottom bar so the tool dots don't touch its top edge (not in an APK yet).
 - **2026-12-02 (c):** Swap / Copy carry the tile (copy) under the finger with a green / red footprint, no target markers, higher lift (2.5); APK 0.4.

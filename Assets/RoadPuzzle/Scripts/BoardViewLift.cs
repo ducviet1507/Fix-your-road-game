@@ -542,6 +542,9 @@ namespace RoadPuzzle
             foreach (var fx in lifted.Values) { if (fx.shadow) Destroy(fx.shadow); if (fx.line) Destroy(fx.line); }
             lifted.Clear();
             sockets.Clear();
+            // whole-block lifts: no holes or carried tiles survive a rebuild (undo / restart while a tile is up)
+            holes.Clear();
+            carrying = carryEnding = false; carryOffset = carryTarget = carryVel = Vector3.zero;
             ClearMarkers();
             ShowHover(null, null, true);
         }

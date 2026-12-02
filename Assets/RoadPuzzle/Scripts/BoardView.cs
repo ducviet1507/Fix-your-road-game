@@ -303,7 +303,8 @@ namespace RoadPuzzle
         int ShownHeight(Vector2Int p)
         {
             if (!shown.InBounds(p)) return borderH.TryGetValue(p, out var bh) ? bh : -1;
-            if (holes.Contains(p)) return -1;
+            // a lifted block leaves a see-through hole; an ice floe leaves the frozen pond it sat on
+            if (holes.Contains(p)) return shown[p].ice ? 0 : -1;
             if (detached.Contains(p)) return 0;
             return Mathf.Max(0, shown[p].height);
         }

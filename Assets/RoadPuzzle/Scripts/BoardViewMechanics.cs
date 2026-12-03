@@ -77,7 +77,6 @@ namespace RoadPuzzle
             if (c.gate != 0 && c.HasRoad) Gate(root, c, top);
             if (c.tunnel != 0) TunnelMouth(root, c, top);
             if (c.link != 0) LinkGem(root, c, top);
-            if (c.seesaw != 0) SeesawSign(root, c, top);
             if (c.blocker) Blocker(root, c, top);
             if (c.star) Star(root, c, top);
         }
@@ -211,13 +210,7 @@ namespace RoadPuzzle
             ring.name = "LinkPad";
         }
 
-        // ---- seesaw tile: a little plank on a pivot in the group's colour
-        void SeesawSign(Transform root, Cell c, float top)
-        {
-            var col = Color.Lerp(GroupColor(c.seesaw + 1), Color.white, 0.1f);
-            var pivot = Box(root, "SeesawPivot", new Vector3(-0.36f, top + 0.05f, -0.36f), new Vector3(0.09f, 0.09f, 0.09f), new Color(0.35f, 0.32f, 0.3f), Quaternion.Euler(0f, 0f, 45f));
-            Box(root, "SeesawPlank", new Vector3(-0.36f, top + 0.12f, -0.36f), new Vector3(0.34f, 0.03f, 0.08f), col, Quaternion.Euler(0f, 45f, 16f));
-        }
+        // (seesaw tiles no longer carry a plank sign: it read as debris lying on the road)
 
         // ---- an animal standing in the road
         void Blocker(Transform root, Cell c, float top)

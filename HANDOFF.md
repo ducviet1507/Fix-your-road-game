@@ -55,7 +55,7 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 - Then 60 generated levels in `GeneratedLevels.cs` (`Editor/LevelGenerator.cs`, menu *RoadPuzzle ▸ Generate Levels*). Worlds of 5 cycle Meadow → Winter → Desert → Autumn.
 - Multi-vehicle levels, crossings and dirt roads are supported. Editor **AUTO SOLVE** (`AutoSolver.cs`, `RoadGameManagerAutoSolve.cs`) and `Editor/LevelSolver.cs` verify solvability.
 - Token format: `<height><road>[flags]`, rows north to south. Mechanic flags (rules in `Board.cs`, visuals in `BoardViewMechanics.cs`):
-  - `G<v>` colour gate · `>N/E/S/W` one-way · `K<n>` linked tiles · `Q<n>` seesaw
+  - `G<v>` colour gate · `>N/E/S/W` one-way · `K<n>` linked tiles · `Q<n>` seesaw (no sign on the tile any more: the coloured plank looked like debris on the road)
   - `P<1|2>` overpass/bridge · `T<n>` tunnel pair · `I` ice (slides when pushed) · `Z` animal blocker · `S` star
 - **Linked (`K`) level is postponed** (user wants a UX upgrade first); the code is kept.
 - Driving: no U-turns (`Board.CanDrive`). Route line skips tunnel hops (split LineRenderers in `BoardViewRoutes.cs`) and is hidden under bridges/trees (`_HiddenAlpha` = 0).

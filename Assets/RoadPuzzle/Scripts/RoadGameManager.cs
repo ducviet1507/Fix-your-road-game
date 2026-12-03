@@ -866,9 +866,9 @@ namespace RoadPuzzle
         bool UsesTrail(int index)
         {
             var def = LevelLibrary.Levels[index];
-            if (!string.IsNullOrEmpty(def.vehicle)) return false;   // the level picked its own vehicle
+            if (def.vehicle != "animal") return false;            // animal levels say so (vehicle = "animal")
             var th = FindTheme(def.theme);
-            if (!th || !th.animal || index < 3 || index % 3 != 1 || MultiVehicle(def)) return false;
+            if (!th || !th.animal || MultiVehicle(def)) return false;
             foreach (var row in def.rows)
                 foreach (var tok in row.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
                     if (tok.Length > 1 && "NESW".IndexOf(tok[1]) >= 0) return false;

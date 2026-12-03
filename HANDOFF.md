@@ -1,6 +1,6 @@
 # Handoff – continue development (new device or new Claude session)
 
-_Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev machine: `D:\Games\Fix-your-road-game` (opened directly in Unity)
+_Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev machine: `D:\Games\Fix-your-road-game` (opened directly in Unity)
 
 > **Rule:** every commit also updates this file (date, state, open items). Read it first when starting a new session.
 
@@ -65,14 +65,18 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 - **Platform:** Android, portrait. UI is built in code at 1080x1920 reference (`GameUI.cs`).
 - **Progress:** PlayerPrefs `RP_*` keys. `RoadGameManager.startLevel` must stay `-1` for normal play. Editor window **Tools ▸ Player Prefs** (Ctrl+Shift+P) shows/edits them.
 
-### Levels (85)
-- **`ClassicLevels.cs` – the first 20 levels** (2026-12-02), laid out after the original's opening run: one new tool or idea per level (Rotate L1, Move L3, Swap L4, Copy L5, boat L6, Raise L7, Destroy L8, train L9, Lower L12, two cars L19), villages/towns as scenery, hills with ramps. All 20 verified solvable (`LevelSolver` or replaying the intended moves).
+### Levels (50, after the original game – 2026-12-03)
+- **`ClassicLevels.cs` holds the only 50 levels**, laid out after levels 1–50 of *Please Fix The Road* (walkthrough video `9WQcTWxkuhE`, level starts at 0:29 … 15:42). Each level keeps the original's order, world colour (theme), vehicle (car / animal / boat / train), island shape, lakes and road layout as closely as our grid allows. The original's tools are converted to ours: insert cards → spare road pieces lying on the island that you **Move** into water gaps (or **Copy**), bomb → **Destroy**, hand / slide → **Move**, rotate / swap / raise / lower → same. Tools are introduced in the original's order: Move L1, Destroy L5, Copy L12, Rotate L26, Swap L30, Raise L44, Lower L47.
+- Source of truth: **`Tools/levels.py`** (writes `ClassicLevels.cs`; `python levels.py out.cs`). All 50 verified solvable with exactly the given tools (a small Python BFS solver used in the session; levels 22 and 25 checked by replaying the intended moves).
+- The old 20 classic levels, the mechanic showcase (`Handmade`) and the 60 generated levels were deleted (`GeneratedLevels.cs` removed; `Editor/LevelGenerator.cs` still regenerates it if ever needed, but `LevelLibrary.Levels` no longer reads `Generated`).
+- **Animal (trail) levels are explicit now:** `vehicle = "animal"` (L4, 5, 7, 11, 13, 18, 23, 36, 44). `UsesTrail` no longer picks every third level. Trail levels must stay flat (no ramps). Desert got an animal (the autumn Stag).
+- **New themes** (`Themes/Theme_*.asset`, added to `TileSet_Kenney.themes`): **Blossom** (pink world, cyan ground, pink trees), **Tropical** (green world, palms), **Night** (navy world, moonlit), **Crimson** (red world, red/orange trees). World colours per original: blue → Meadow, red → Crimson, navy → Night, yellow → Autumn, orange → Desert, pink → Blossom, green → Tropical, snow → Winter.
+- Editor AUTO SOLVE (beam search, `AutoSolver.Solve`) is slow on the bigger Copy / Swap levels; running it for all 50 levels in one Editor call froze Unity for many minutes – solve one level at a time.
 - `LevelDef.vehicle`: a Car Kit model name (`sedan`, `taxi`, `police`, `van`, `ambulance`), `boat` or `train`. Boat levels draw the route as a **canal** (sunken dirt channel + water ribbon, `CanalPiece`), train levels as a **railway** (ballast, sleepers, two rails, `RailPiece`); boat (tugboat) / locomotive are built from low-poly parts (`BoardView.BuildBoat/BuildTrain`, `BoardViewStyles.cs`). The canal has no centre line (it clashed with the route line). `VehicleFx.cs`: boat wake foam, bow spray, funnel smoke and rocking; train chimney smoke (chuffs spread by distance, so the fast win drive leaves an even trail) and wheel steam. Pieces are pooled low-poly puffs/discs that grow and shrink (no transparency), drawn with `Resources/RoadPuzzleFx.mat` (Standard + emission, colour via MaterialPropertyBlock). The pieces live in a `VehicleFx` object under the board; when the board clears its children (level change) `CheckRoot` drops the dead pieces and makes a new root (fixes a MissingReferenceException). Rules are the same as roads. Avoid ramps on boat/train levels (ramps still use the asphalt model).
 - New flag `H` (house, locked tile): `H` cottage, `H1` town block (tall), `H2` barn. Written after the road char, e.g. `1-H`, `2-H1`.
 - A tool's "new tool" popup is shown only the first time it appears in the level list (`LevelLibrary.Levels`).
 - Raise does not work on water (Board.Shift) – "raising water makes new land" in the description is not implemented.
-- Then `LevelLibrary.Handmade` has the mechanic showcase levels: **Colour Gates, One Way, Seesaw Bridge, Tunnel Run, Deer Crossing**, ...
-- Then 60 generated levels in `GeneratedLevels.cs` (`Editor/LevelGenerator.cs`, menu *RoadPuzzle ▸ Generate Levels*). Worlds of 5 cycle Meadow → Winter → Desert → Autumn.
+- Mechanic flags (gates, one-way, seesaw, tunnel, ice, blocker, star) still work in the engine but no level uses them now.
 - Multi-vehicle levels, crossings and dirt roads are supported. Editor **AUTO SOLVE** (`AutoSolver.cs`, `RoadGameManagerAutoSolve.cs`) and `Editor/LevelSolver.cs` verify solvability.
 - Token format: `<height><road>[flags]`, rows north to south. Mechanic flags (rules in `Board.cs`, visuals in `BoardViewMechanics.cs`):
   - `G<v>` colour gate · `>N/E/S/W` one-way · `K<n>` linked tiles · `Q<n>` seesaw (no sign on the tile any more: the coloured plank looked like debris on the road)
@@ -148,7 +152,7 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 | `Scripts/BoardViewTransition.cs` | Level transition styles |
 | `Scripts/TerrainBuilder.cs` | Flat-shaded island mesh |
 | `Scripts/SfxPlayer.cs`, `SoundSet.cs`, `EngineSynth.cs` | SFX, music playlist/ducking, engine sound |
-| `Scripts/LevelLibrary.cs`, `GeneratedLevels.cs` | Level data |
+| `Scripts/LevelLibrary.cs`, `ClassicLevels.cs`, `Tools/levels.py` | Level data (50 levels after the original) |
 | `Scripts/AutoSolver.cs`, `Editor/LevelSolver.cs`, `Editor/LevelGenerator.cs` | Solvers and generator |
 | `Editor/PlayerPrefsWindow.cs` | PlayerPrefs viewer/editor |
 
@@ -164,6 +168,7 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
+- **2026-12-03 (levels):** levels 1–50 rebuilt after the original game (video walkthrough), everything else removed; new themes Blossom / Tropical / Night / Crimson; explicit animal levels. Not built (build only on request).
 - **2026-12-02 (q):** new finish flag after the original (tall wooden pole, big swallow-tail flag in the vehicle colour, always facing the player); APK 0.17.
 - **2026-12-02 (p):** guide lines are plain tool-coloured dashes for every tool (no black stripes); APK 0.16.
 - **2026-12-02 (o):** placement preview stronger and occluded by what stands in front of it (no see-through); APK 0.15.

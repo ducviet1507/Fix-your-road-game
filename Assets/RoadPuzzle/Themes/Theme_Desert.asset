@@ -54,7 +54,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 4b1c5903872220f40bc0391b6fe24e34, type: 3}
   - {fileID: 919132149155446097, guid: 2a7cac94f43dbf24a90024bca16a5a15, type: 3}
   - {fileID: 919132149155446097, guid: 5d64ac87ef5d387438f718999e95a541, type: 3}
-  animal: {fileID: 0}
+  animal: {fileID: 8233460038352690964, guid: 7ce44b7cb6c653843a78a71f6ef1bc9e, type: 3}
   dirtColor: {r: 0.66, g: 0.62, b: 0.46, a: 1}
   dirtDarkColor: {r: 0.47, g: 0.38, b: 0.26, a: 1}
   dirtRoads: 1

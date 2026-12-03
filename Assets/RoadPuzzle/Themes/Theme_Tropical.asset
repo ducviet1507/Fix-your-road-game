@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5be24511b962d64bb631ebcbd8bbc6a, type: 3}
+  m_Name: Theme_Tropical
+  m_EditorClassIdentifier: Assembly-CSharp::RoadPuzzle.MapTheme
+  displayName: Tropical
+  groundA: {r: 0.58, g: 0.86, b: 0.3, a: 1}
+  groundB: {r: 0.58, g: 0.86, b: 0.3, a: 1}
+  groundEdge: {r: 0.72, g: 0.94, b: 0.42, a: 1}
+  groundLip: {r: 0.36, g: 0.64, b: 0.2, a: 1}
+  sideTop: {r: 0.86, g: 0.72, b: 0.42, a: 1}
+  sideBottom: {r: 0.62, g: 0.48, b: 0.26, a: 1}
+  groundPattern: {fileID: 2800000, guid: 2677c39eb63c682488b7fc7c2abde6ac, type: 3}
+  patternColor: {r: 0.35, g: 0.62, b: 0.28, a: 0.55}
+  patternScale: 0.55
+  bladeColor: {r: 0.32545882, g: 0.6752941, b: 0.21856473, a: 1}
+  bladeTip: {r: 0.6944001, g: 0.9470588, b: 0.36400002, a: 1}
+  bladesPerCell: 16
+  waterColor: {r: 0.42, g: 0.86, b: 0.9, a: 1}
+  waterLines: {r: 1, g: 1, b: 1, a: 0.85}
+  waterPattern: {fileID: 2800000, guid: 8d3e3a1761dc5a64c97b32af46b404bb, type: 3}
+  backgroundTop: {r: 0.26, g: 0.7, b: 0.42, a: 1}
+  backgroundBottom: {r: 0.7, g: 0.93, b: 0.62, a: 1}
+  sunColor: {r: 1, g: 0.97, b: 0.9, a: 1}
+  sunIntensity: 1.22
+  ambientSky: {r: 0.78, g: 0.87, b: 0.96, a: 1}
+  ambientGround: {r: 0.5, g: 0.55, b: 0.45, a: 1}
+  leafColor: {r: 0.3, g: 0.78, b: 0.3, a: 1}
+  leafColor2: {r: 0.18, g: 0.58, b: 0.24, a: 1}
+  trees:
+  - {fileID: 919132149155446097, guid: 40390fd1186c6de45b7dab1e44703f63, type: 3}
+  - {fileID: 919132149155446097, guid: 14dd8e9328a2c754dac9c1e8f4b91247, type: 3}
+  - {fileID: 919132149155446097, guid: a76810d177083d948b6533c880a161c7, type: 3}
+  - {fileID: 919132149155446097, guid: 7af3511c49eb4e24fadda5cbe7d3a567, type: 3}
+  - {fileID: 919132149155446097, guid: 8b03fe626d4f4154695bb3d21770b478, type: 3}
+  - {fileID: 919132149155446097, guid: 009acac4389c67545a7465c0f6ea72b2, type: 3}
+  - {fileID: 919132149155446097, guid: ede948f609e5a144fa6d8d0747f4c272, type: 3}
+  - {fileID: 919132149155446097, guid: ae3cc2c2d5a08df46b1f6949077210dc, type: 3}
+  smallDecor:
+  - {fileID: 919132149155446097, guid: b0690a991c14df146adea680cfe1389d, type: 3}
+  - {fileID: 919132149155446097, guid: 0f7d13a377c1be644842103a98ad3c1f, type: 3}
+  - {fileID: 919132149155446097, guid: f1d77e82eac9797499673c13b0b70de0, type: 3}
+  - {fileID: 919132149155446097, guid: 96d934347a35098488f462e89be5a095, type: 3}
+  - {fileID: 919132149155446097, guid: 449f285321fe66e4fa62f6b1f59b01c5, type: 3}
+  - {fileID: 919132149155446097, guid: 09813e50ae2b6c04fa026243b7379198, type: 3}
+  - {fileID: 919132149155446097, guid: bd8d156b37d5d424a9d04e64081789d9, type: 3}
+  - {fileID: 919132149155446097, guid: 47b8463c14eb5964b95f14354d04831e, type: 3}
+  - {fileID: 919132149155446097, guid: 0528ddfaed74c3d4cbe73ec26940f8ee, type: 3}
+  animal: {fileID: 1336733872479956100, guid: 6066023b03c42f5469b1ce4479d27540, type: 3}
+  dirtColor: {r: 0.68, g: 0.5, b: 0.32, a: 1}
+  dirtDarkColor: {r: 0.55, g: 0.39, b: 0.24, a: 1}
+  dirtRoads: 0
+  treeDensity: 0.5

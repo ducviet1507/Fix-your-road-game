@@ -62,6 +62,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e8649abdbed2be34790c5ad82596d941, type: 2}
   - {fileID: 11400000, guid: 2d01d166e388d654b84755220dda162f, type: 2}
   - {fileID: 11400000, guid: 8b2fce40718dbfa4eb6d7329ee363365, type: 2}
+  - {fileID: 11400000, guid: 38d66d345ea4c1b4fa56add4b4799572, type: 2}
+  - {fileID: 11400000, guid: d1a3417c61fa95148b373785d5aedd2b, type: 2}
+  - {fileID: 11400000, guid: b0211c1f73f96bc428f919eda0ab5b36, type: 2}
+  - {fileID: 11400000, guid: 3155da617d446f040b50aa15e25cb641, type: 2}
   cars:
   - {fileID: 919132149155446097, guid: e0a1b48b58f41f14d840729bd1473b9e, type: 3}
   - {fileID: 919132149155446097, guid: df50d68781da67d4d8f76040d468449b, type: 3}

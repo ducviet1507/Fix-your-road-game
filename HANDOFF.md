@@ -38,6 +38,9 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 
 ## 3. Current state
 
+### Ground colour
+- The island top is one colour per theme: `TerrainBuilder.SetTheme` uses `groundA` for both checker colours (the old A/B checker drew a grid of lines between blocks). Variation comes from the theme's ground pattern texture, which is in world space and seamless.
+
 ### Project basics
 - **Built-in render pipeline only**, **legacy Input Manager only** (`activeInputHandler: 0`). Don't re-add URP/HDRP/Input System.
 - Remaining packages: Unity MCP, UGUI, Rider/VS, Test Framework, built-in modules.

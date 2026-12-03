@@ -28,7 +28,7 @@ namespace RoadPuzzle
         public static Palette Colors = new Palette
         {
             groundA = new Color32(128, 198, 98, 255),
-            groundB = new Color32(119, 189, 92, 255),
+            groundB = new Color32(128, 198, 98, 255),
             edge = new Color32(148, 212, 112, 255),
             lip = new Color32(88, 152, 76, 255),
             sideTop = new Color32(214, 148, 96, 255),
@@ -38,7 +38,8 @@ namespace RoadPuzzle
         public static void SetTheme(MapTheme t)
         {
             if (!t) return;
-            Colors = new Palette { groundA = t.groundA, groundB = t.groundB, edge = t.groundEdge, lip = t.groundLip, sideTop = t.sideTop, sideBottom = t.sideBottom };
+            // one ground colour: the per-cell checker (groundA / groundB) drew a grid of lines between the blocks
+            Colors = new Palette { groundA = t.groundA, groundB = t.groundA, edge = t.groundEdge, lip = t.groundLip, sideTop = t.sideTop, sideBottom = t.sideBottom };
         }
 
         class Builder

@@ -12,7 +12,7 @@ PlayerSettings:
   targetDevice: 2
   useOnDemandResources: 0
   accelerometerFrequency: 60
-  companyName: viet34
+  companyName: minantgame
   productName: Fix your road
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
@@ -164,7 +164,9 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
+    Android: com.minantgame.Fixyourroad
     Standalone: com.DefaultCompany.3D-Project
+    iPhone: com.minantgame.Fixyourroad
   buildNumber:
     Standalone: 0
     VisionOS: 0

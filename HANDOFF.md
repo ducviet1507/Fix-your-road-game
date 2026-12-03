@@ -42,6 +42,7 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 - The island top is one colour per theme: `TerrainBuilder.SetTheme` uses `groundA` for both checker colours (the old A/B checker drew a grid of lines between blocks). Variation comes from the theme's ground pattern texture, which is in world space and seamless.
 
 ### Project basics
+- **Company / package (2026-12-03):** company `minantgame`, Android + iOS id `com.minantgame.Fixyourroad` (was `com.viet34.Fixyourroad`). It is a new app id: an old install stays on the phone beside it and its saved progress is not carried over. Firebase and AdMob apps must be registered with this id.
 - **Built-in render pipeline only**, **legacy Input Manager only** (`activeInputHandler: 0`). Don't re-add URP/HDRP/Input System.
 - Remaining packages: Unity MCP, UGUI, Rider/VS, Test Framework, built-in modules.
 - Kenney assets trimmed to what is used (models + `colormap.png` + `License.txt`). To add a model, copy it with its `.meta` from the original pack.

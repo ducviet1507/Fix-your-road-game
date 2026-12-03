@@ -193,6 +193,15 @@ namespace RoadPuzzle
             return b;
         }
 
+        /// <summary>Only the playable cells (plus a sliver): the camera fits this, the decorative forest ring may run off screen.</summary>
+        public Bounds GetPlayBounds()
+        {
+            float top = board.MaxGroundHeight() * HeightUnit + 0.3f;
+            var b = new Bounds();
+            b.SetMinMax(new Vector3(-0.6f, TerrainBuilder.Bottom, -0.6f), new Vector3(board.W - 0.4f, top, board.H - 0.4f));
+            return b;
+        }
+
         // ------------------------------------------------------------ decorative border (forest around the playable area)
         const int BorderRing = 1;
         readonly Dictionary<Vector2Int, int> borderH = new Dictionary<Vector2Int, int>();

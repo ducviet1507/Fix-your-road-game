@@ -54,3 +54,11 @@ Desktop.ini
 /Builds/
 # Android native build cache (Unity 6 / Gradle)
 /.utmp/
+
+# Firebase config (per project, keep out of the repo; download from Firebase console → Project settings → Your apps)
+/Assets/google-services.json
+/Assets/google-services.json.meta
+/Assets/StreamingAssets/google-services-desktop.json
+/Assets/StreamingAssets/google-services-desktop.json.meta
+/Assets/Plugins/Android/FirebaseApp.androidlib/
+/Assets/Plugins/Android/FirebaseApp.androidlib.meta

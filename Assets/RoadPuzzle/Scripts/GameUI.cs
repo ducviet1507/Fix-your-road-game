@@ -941,7 +941,7 @@ namespace RoadPuzzle
         void BuildSettingsPanel()
         {
             var dim = Dim("SettingsPanel");
-            var face = PanelCard(dim, new Vector2(900, 820), skin.primary, out var title);
+            var face = PanelCard(dim, new Vector2(900, 950), skin.primary, out var title);
             title.text = "SETTINGS";
 
             var soundToggle = SettingRow(face, "SOUND", skin.iconSoundOn, -230, () => SfxPlayer.Muted = !SfxPlayer.Muted, () => !SfxPlayer.Muted);
@@ -962,11 +962,18 @@ namespace RoadPuzzle
                 Toast("Progress reset");
             });
 
+            // consent message again (EEA / UK / US states): only when the ads SDK says the player must be able to reach it
+            var privacy = TextButton(face, "Btn_Privacy", "PRIVACY OPTIONS", null, new Color32(84, 160, 255, 255), new Vector2(560, 100), out var privacyText);
+            privacyText.fontSize = 38;
+            Anchor((RectTransform)privacy.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 200), new Vector2(560, 100));
+            ((RectTransform)privacy.transform).pivot = new Vector2(0.5f, 0);
+            privacy.onClick.AddListener(() => { SfxPlayer.Play(Sfx.UIButton); AdsManager.ShowPrivacyOptions(); });
+
             var close = IconButton(face.parent, "Btn_Close", skin.iconClose, 100, () => { SfxPlayer.Play(Sfx.UIButton); settingsPanel.SetActive(false); });
             close.anchorMin = close.anchorMax = new Vector2(1, 1);
             close.anchoredPosition = new Vector2(-10, -10);
 
-            refreshSettings = () => { soundToggle(); hapticToggle(); armed = false; resetText.text = "RESET PROGRESS"; };
+            refreshSettings = () => { soundToggle(); hapticToggle(); armed = false; resetText.text = "RESET PROGRESS"; privacy.gameObject.SetActive(AdsManager.PrivacyOptionsRequired); };
             settingsPanel = dim.gameObject;
             settingsPanel.SetActive(false);
         }

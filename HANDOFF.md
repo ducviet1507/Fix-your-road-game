@@ -38,6 +38,21 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 
 ## 3. Current state
 
+### Ads + Analytics (2026-12-03)
+- **Google Mobile Ads Unity plugin 11.7.0** (Assets/GoogleMobileAds, includes UMP) and **Firebase Unity SDK 14.2** Analytics (Assets/Firebase). One EDM4U: `Assets/ExternalDependencyManager` 1.2.190. The GMA setting *Enable External Dependency Manager* is **off** so the plugin does not add the UPM `com.unity.external-dependency-manager` package (two EDMs conflict). Custom Gradle templates in Assets/Plugins/Android.
+- AdMob App ID `ca-app-pub-4375620462738637~6732340866` (Assets → Google Mobile Ads → Settings). Interstitial unit `ca-app-pub-4375620462738637/5091956131` in `AdsManager.cs`; **Editor and Development builds use Google's test unit**, release builds the real one. Never tap real ads on your own phone – add its hashed id to *Test Device Hashed Ids* in the GMA settings (printed in logcat) to see test-labelled ads in release builds.
+- `AdsManager`: UMP consent (Update → LoadAndShowConsentFormIfRequired) → MobileAds.Initialize → preload; retry 2→60 s. `ShowAfterLevel` in `WinSequence` after the car reaches the flag, before the win panel: from level 5 (`FirstAdLevel` = index 4), ≥ 75 s apart (`Cooldown`), only when loaded; audio paused while open. Settings panel has **PRIVACY OPTIONS** (shown only when UMP requires it).
+- `GameAnalytics`: level_start, level_complete (seconds, tools_used, undos, stars), level_fail (time_up / restart), tool_used, interstitial_show / interstitial_skip (reason), user property max_level. Consent: the UMP TCF strings are read by Analytics itself.
+- `google-services.json` (and the generated Firebase files) are **git-ignored**: on a new machine download it again from Firebase console → Project settings → Your apps.
+- AdMob: GDPR message published, privacy policy https://sites.google.com/view/... (Google Sites "Fix Your Road – Privacy Policy"), impression-level ad revenue on, linked to Firebase. Still to do in AdMob: frequency cap on the app, store listing once on Google Play.
+
+### Camera zoom, lift height, crash, landing haptic (2026-12-03)
+- `FitCamera` fits `BoardView.GetPlayBounds()` (playable cells only); the decorative forest ring may run off screen, so tiles are bigger on phones. Pan is clamped to the play bounds.
+- `BoardView.LiftHeight` 3.1 (was 2.5): picked / carried tiles float higher.
+- Car launch at the goal: the landing spot is the farthest / deepest one still on screen (`OnScreen`, between the top bar and the tool bar); if none is, the car explodes in the air before it leaves the view.
+- `LandDust` (every tile landing: drop, move, swap, copy, raise) gives a firm haptic tap (32 ms), at most once per 80 ms.
+- Builds: only when the owner asks.
+
 ### Ground colour
 - The island top is one colour per theme: `TerrainBuilder.SetTheme` uses `groundA` for both checker colours (the old A/B checker drew a grid of lines between blocks). Variation comes from the theme's ground pattern texture, which is in world space and seamless.
 

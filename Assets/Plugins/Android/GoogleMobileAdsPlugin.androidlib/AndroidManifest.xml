@@ -1,0 +1,10 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.google.unity.ads.plugin">
+  <uses-sdk android:minSdkVersion="24" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <application>
+    <uses-library android:required="false" android:name="org.apache.http.legacy" />
+    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-4375620462738637~6732340866" />
+    <meta-data android:name="com.google.unity.ads.UNITY_VERSION" android:value="6000.4.0f1" />
+  </application>
+</manifest>

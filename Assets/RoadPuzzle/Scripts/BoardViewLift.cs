@@ -137,7 +137,7 @@ namespace RoadPuzzle
         public UiSkin icons;
         // high enough to read as "picked up", low enough that in the tilted view it still sits over its own cell
         // instead of covering the row behind it (2.1 did on a phone)
-        public const float LiftHeight = 2.5f;     // a picked tile floats high above the board, like the original
+        public const float LiftHeight = 3.1f;     // a picked tile floats high above the board, like the original (was 2.5)
         public const float ArmedHeight = 1.5f;   // where a one-tap tool's target (bomb, rotate, raise, lower) hovers
         GameObject armedGo, slamGo;
 
@@ -490,9 +490,13 @@ namespace RoadPuzzle
             if (t) t.localScale = Vector3.one;
         }
 
+        static float lastLandBuzz = -1f;
+
         void LandDust(Vector2Int p)
         {
             if (!board.InBounds(p)) return;
+            // a tile settling into its (new) place: a firm tap you can feel; two tiles landing together buzz once
+            if (Time.unscaledTime - lastLandBuzz > 0.08f) { lastLandBuzz = Time.unscaledTime; Haptics.Vibrate(32, 180); }
             SpawnRing(CellPos(p) + Vector3.up * (TopY(board[p]) + 0.04f), new Color(1f, 1f, 1f, 0.75f), 2.2f, 0.45f);
             DustBurst(CellPos(p) + Vector3.up * (TopY(board[p]) + 0.05f), new Color(1f, 0.98f, 0.94f), 14, 0.5f);
         }

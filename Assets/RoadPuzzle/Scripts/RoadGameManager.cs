@@ -68,6 +68,8 @@ namespace RoadPuzzle
             SetupShadows();
             SfxPlayer.Create(gameObject, soundSet);
             SfxPlayer.MusicPlay();
+            GameAnalytics.Init();
+            AdsManager.Create(gameObject);
             cam = Camera.main;
             if (cam)
             {
@@ -402,6 +404,8 @@ namespace RoadPuzzle
             undo.Clear();
             busy = won = timeUp = false;
             timeLeft = def.TimeLimit;
+            levelStartTime = Time.time; undoCount = 0; toolsUsedCount = 0;
+            GameAnalytics.LevelStart(index, def);
 
             ApplyTheme(FindTheme(def.theme));
             view.SetLevelSeed(index + 1);
@@ -452,6 +456,7 @@ namespace RoadPuzzle
         void TimeUp()
         {
             timeUp = true; busy = true; timeLeft = 0f;
+            GameAnalytics.LevelFail(LevelIndex, "time_up", Time.time - levelStartTime);
             ui.SetTimer(0f);
             ClearPicks();
             SfxPlayer.Play(Sfx.OutOfTools);
@@ -459,12 +464,25 @@ namespace RoadPuzzle
             ui.ShowTimeUp(() => LoadLevel(LevelIndex));
         }
 
-        public void Restart() { if (!busy || won || timeUp) { SfxPlayer.Play(Sfx.Restart); LoadLevel(LevelIndex); } }
+        public void Restart()
+        {
+            if (!busy || won || timeUp)
+            {
+                if (!won && !timeUp) GameAnalytics.LevelFail(LevelIndex, "restart", Time.time - levelStartTime);
+                SfxPlayer.Play(Sfx.Restart);
+                LoadLevel(LevelIndex);
+            }
+        }
+
+        // analytics counters for the current level
+        float levelStartTime;
+        int undoCount, toolsUsedCount;
 
         public void Undo()
         {
             if (busy || undo.Count == 0) { if (undo.Count == 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("Nothing to undo"); } return; }
             var s = undo.Pop();
+            undoCount++;
             SfxPlayer.Play(Sfx.Undo);
             Board = s.board;
             toolsLeft.Clear();
@@ -739,6 +757,8 @@ namespace RoadPuzzle
             if (!action()) { SfxPlayer.Play(Sfx.Invalid); ui.Toast(failMsg ?? "Can't do that here"); return; }
             undo.Push(new Snapshot { board = before, tools = toolsBefore });
             toolsLeft[tool]--;
+            toolsUsedCount++;
+            GameAnalytics.ToolUsed(LevelIndex, tool);
             if (tool != ToolType.Destroy) SfxPlayer.Play(ToolSound(tool));   // destroy booms on impact (BoardView)
             ClearPicks(false);
             // the badge counts down now; the active tool / hint only move on once the animation has played
@@ -976,10 +996,18 @@ namespace RoadPuzzle
             if (stars.Count > 0) ui.Toast("★ " + collected + " / " + stars.Count + " stars", 2.2f, true);
 
             UnlockNext();
+            GameAnalytics.LevelComplete(LevelIndex, Time.time - levelStartTime, toolsUsedCount, undoCount, collected);
+            GameAnalytics.SetMaxLevel(UnlockedCount);
             yield return new WaitForSeconds(1.1f);
             bool last = LevelIndex >= LevelLibrary.Levels.Length - 1;
-            SfxPlayer.Play(last ? Sfx.AllComplete : Sfx.Win);
-            ui.ShowWin(last, () => GoToLevel(last ? 0 : LevelIndex + 1));
+            // interstitial at the level break, before the Next button (none early on, cooldown, never waited for)
+            int shownLevel = LevelIndex;
+            AdsManager.ShowAfterLevel(shownLevel, () =>
+            {
+                if (LevelIndex != shownLevel || !won) return;   // the player already moved on
+                SfxPlayer.Play(last ? Sfx.AllComplete : Sfx.Win);
+                ui.ShowWin(last, () => GoToLevel(last ? 0 : LevelIndex + 1));
+            });
         }
 
         static float EaseOutBack01(float t) { const float c1 = 1.70158f, c3 = c1 + 1f; float u = t - 1f; return 1f + c3 * u * u * u + c1 * u * u; }
@@ -1020,6 +1048,15 @@ namespace RoadPuzzle
         }
 
         /// <summary>How far from p along dir until outside the board (plus a margin for the decorative border).</summary>
+        /// <summary>Is a board-space point inside the visible play area (between the top bar and the tool bar)?</summary>
+        bool OnScreen(Vector3 boardPos, float margin)
+        {
+            if (!cam || !view) return true;
+            var vp = cam.WorldToViewportPoint(view.transform.TransformPoint(boardPos));
+            return vp.z > 0f && vp.x > margin && vp.x < 1f - margin
+                && vp.y > bottomUiFraction + margin * 0.5f && vp.y < 1f - topUiFraction - margin * 0.5f;
+        }
+
         static float DistanceToLeave(Vector2 p, Vector2 dir, int w, int h, float margin)
         {
             float minX = -0.5f - margin, maxX = w - 0.5f + margin, minY = -0.5f - margin, maxY = h - 0.5f + margin;
@@ -1210,7 +1247,23 @@ namespace RoadPuzzle
                 var throwDir = toCam * 1.2f + (away.sqrMagnitude > 0.01f ? away.normalized : lastDir) * 0.5f + lastDir * 0.3f;
                 throwDir.y = 0f; if (throwDir.sqrMagnitude < 1e-4f) throwDir = toCam; throwDir.Normalize();
                 float clear = DistanceToLeave(new Vector2(start.x, start.z), new Vector2(throwDir.x, throwDir.z), Board.W, Board.H, 1.4f) + 0.6f;
-                const float floorY = -2.4f, grav = 15f;
+                const float grav = 15f;
+                float floorY = -2.4f;
+                // the map is zoomed in now: pick the farthest / deepest landing spot that is still on screen (clear of
+                // the top bar and the tool bar), so the crash and the explosion are always seen
+                var launchAt = start + Vector3.down * sink;
+                float minClear = DistanceToLeave(new Vector2(start.x, start.z), new Vector2(throwDir.x, throwDir.z), Board.W, Board.H, 0.55f) + 0.15f;
+                bool landSeen = false;
+                foreach (var fy in new[] { -2.4f, -1.7f, -1.1f, -0.6f })
+                {
+                    for (float c = clear; c >= minClear - 0.001f && !landSeen; c -= 0.2f)
+                    {
+                        var land = launchAt + throwDir * c; land.y = fy;
+                        if (OnScreen(land, 0.08f)) { clear = c; floorY = fy; landSeen = true; }
+                    }
+                    if (landSeen) break;
+                }
+                if (!landSeen) { clear = minClear; floorY = -0.6f; }
                 float v0 = Mathf.Lerp(5.2f, 7.5f, Mathf.Clamp01((clear - 2f) / 6f));   // longer throws go higher
                 float y0 = start.y - sink;
                 float tLand = (v0 + Mathf.Sqrt(v0 * v0 + 2f * grav * (y0 - floorY))) / grav;
@@ -1237,6 +1290,8 @@ namespace RoadPuzzle
                         view.SpawnPoof(pos + jitter, Random.value < 0.7f ? Color.white : new Color(1f, 0.85f, 0.4f), 0.22f + Random.value * 0.12f);
                     }
                     if (tt >= tLand) break;
+                    // no landing spot on screen: it blows up in the air on the way down, before it drops out of view
+                    if (!landSeen && tc > v0 / grav && !OnScreen(pos, 0.06f)) break;
                     yield return null;
                 }
                 // crash on the ground below: dust ring + boom
@@ -1579,12 +1634,15 @@ namespace RoadPuzzle
             cam.orthographic = true;
             cam.transform.rotation = Quaternion.Euler(cameraEuler.x, viewYaw, cameraEuler.z);
             var b = view.GetBounds();
-            var center = b.center;
+            // fit the playable cells, not the decorative forest ring around them: the map fills the screen and the
+            // tiles are bigger to tap on a phone (the ring just runs off the edges)
+            var fit = view.GetPlayBounds();
+            var center = fit.center;
             var inv = Quaternion.Inverse(cam.transform.rotation);
             float ex = 0f, ey = 0f;
             for (int i = 0; i < 8; i++)
             {
-                var corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                var corner = new Vector3((i & 1) == 0 ? fit.min.x : fit.max.x, (i & 2) == 0 ? fit.min.y : fit.max.y, (i & 4) == 0 ? fit.min.z : fit.max.z);
                 var v = inv * (corner - center);
                 ex = Mathf.Max(ex, Mathf.Abs(v.x));
                 ey = Mathf.Max(ey, Mathf.Abs(v.y));
@@ -1592,12 +1650,12 @@ namespace RoadPuzzle
             float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
             float usable = Mathf.Max(0.3f, 1f - topUiFraction - bottomUiFraction);
             float fitSize = Mathf.Max(ey / usable, ex / (aspect * 0.96f));
-            float size = Mathf.Max(fitSize / Mathf.Max(0.1f, mapZoom), ex / (aspect * 0.99f));
+            float size = Mathf.Max(fitSize / Mathf.Max(0.1f, mapZoom), ex / (aspect * 1.0f));
             // player zoom, and a pan that can't leave the map (none at all when fully zoomed out)
             size /= Mathf.Max(1f, userZoom);
             float room = 1f - 1f / Mathf.Max(1f, userZoom);
-            pan.x = Mathf.Clamp(pan.x, -b.extents.x * room, b.extents.x * room);
-            pan.z = Mathf.Clamp(pan.z, -b.extents.z * room, b.extents.z * room);
+            pan.x = Mathf.Clamp(pan.x, -fit.extents.x * room, fit.extents.x * room);
+            pan.z = Mathf.Clamp(pan.z, -fit.extents.z * room, fit.extents.z * room);
             pan.y = 0f;
             center += pan;
             cam.orthographicSize = size;

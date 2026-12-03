@@ -805,6 +805,7 @@ namespace RoadPuzzle
                 var model = style == RouteStyle.Canal ? BoardView.BuildBoat(car.transform, LevelIndex) : BoardView.BuildTrain(car.transform, LevelIndex);
                 model.transform.localRotation = Quaternion.Euler(0f, -tileSet.carYawOffset, 0f);
                 model.transform.localPosition = Vector3.up * (style == RouteStyle.Canal ? 0.018f : 0.03f);
+                car.AddComponent<VehicleFx>().Init(style == RouteStyle.Canal ? VehicleFx.Kind.Boat : VehicleFx.Kind.Train, model.transform);
                 car.AddComponent<CarIdle>();
             }
             else

@@ -169,14 +169,12 @@ namespace RoadPuzzle
         {
             if (canalMeshes.TryGetValue(mask, out var cached) && cached) return cached;
             var lines = MaskLines(mask, out var ai, out var ao, out var hub);
-            var v = new List<Vector3>(); var tri = new List<int>(); var tri2 = new List<int>();
+            var v = new List<Vector3>(); var tri = new List<int>();
             foreach (var l in lines) Ribbon(l, 0.62f, 0f, v, tri, ai, ao);
             if (hub) Disc(0.31f, 0f, v, tri);
-            // a pale ripple line down the middle
-            foreach (var l in lines) Ribbon(l, 0.05f, 0.004f, v, tri2, ai, ao);
             var mesh = new Mesh { name = "Canal_" + mask };
             mesh.SetVertices(v);
-            mesh.subMeshCount = 2; mesh.SetTriangles(tri, 0); mesh.SetTriangles(tri2, 1);
+            mesh.subMeshCount = 1; mesh.SetTriangles(tri, 0);
             var nrm = new Vector3[v.Count]; for (int i = 0; i < nrm.Length; i++) nrm[i] = Vector3.up;
             mesh.normals = nrm; mesh.RecalculateBounds();
             canalMeshes[mask] = mesh;
@@ -191,9 +189,8 @@ namespace RoadPuzzle
             go.GetComponent<MeshFilter>().sharedMesh = CanalWaterMesh(mask);
             Color water = theme ? theme.waterColor : (Color)new Color32(140, 205, 240, 255);
             var deep = Color.Lerp(water, new Color(0.1f, 0.35f, 0.55f), 0.25f); deep.a = 0.98f;   // a < 1: glossy
-            var ripple = Color.Lerp(water, Color.white, 0.55f); ripple.a = 0.98f;
             var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterials = new[] { LowPoly.Mat(deep), LowPoly.Mat(ripple) };
+            mr.sharedMaterials = new[] { LowPoly.Mat(deep) };
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
@@ -363,40 +360,83 @@ namespace RoadPuzzle
         }
 
         // ------------------------------------------------------------ boat + train
-        /// <summary>A small river boat, bow towards +Z, waterline at y = 0.</summary>
+        /// <summary>A little tugboat, bow towards +Z, waterline at y = 0: two-tone hull with a raised bow, tyre fenders,
+        /// a white deckhouse with a glazed wheelhouse on top, a striped funnel and a mast light.</summary>
         public static GameObject BuildBoat(Transform parent, int seed)
         {
             var rnd = new System.Random(seed);
-            Color[] hulls = { new Color32(226, 78, 64, 255), new Color32(60, 120, 196, 255), new Color32(46, 150, 110, 255), new Color32(236, 168, 52, 255) };
-            var hull = hulls[rnd.Next(hulls.Length)];
-            Color deck = new Color32(196, 150, 104, 255), white = new Color32(248, 248, 244, 255);
+            Color[] uppers = { new Color32(40, 96, 168, 255), new Color32(36, 140, 116, 255), new Color32(236, 170, 48, 255), new Color32(214, 70, 58, 255) };
+            var upper = uppers[rnd.Next(uppers.Length)];
+            Color lower = new Color32(168, 44, 40, 255), white = new Color32(248, 248, 244, 255), deck = new Color32(200, 156, 108, 255);
+            Color black = new Color32(40, 40, 46, 255), orange = new Color32(246, 128, 40, 255);
+            if (upper.r > 0.8f && upper.g < 0.4f) lower = new Color32(46, 52, 70, 255);
             var g = new LowPoly();
-            // hull: deck outline at y = .07, keel outline narrower at y = -.03
-            var top = new[] { new Vector3(-0.11f, 0.07f, -0.24f), new Vector3(0.11f, 0.07f, -0.24f), new Vector3(0.12f, 0.07f, 0.08f), new Vector3(0f, 0.08f, 0.3f), new Vector3(-0.12f, 0.07f, 0.08f) };
-            var bot = new Vector3[top.Length];
-            for (int i = 0; i < top.Length; i++) bot[i] = new Vector3(top[i].x * 0.62f, -0.03f, top[i].z * 0.86f);
-            for (int i = 0; i < top.Length; i++)
+            // outline (x, z) from the stern round to the bow; the bow sits a little higher (sheer)
+            var outl = new[] { new Vector2(-0.13f, -0.3f), new Vector2(0.13f, -0.3f), new Vector2(0.145f, -0.05f), new Vector2(0.13f, 0.14f), new Vector2(0.07f, 0.28f), new Vector2(0f, 0.34f),
+                               new Vector2(-0.07f, 0.28f), new Vector2(-0.13f, 0.14f), new Vector2(-0.145f, -0.05f) };
+            int n = outl.Length;
+            System.Func<int, float> sheer = i => Mathf.Max(0f, outl[i].y - 0.05f) * 0.25f;
+            var keel = new Vector3[n]; var mid = new Vector3[n]; var rim = new Vector3[n];
+            for (int i = 0; i < n; i++)
             {
-                int j = (i + 1) % top.Length;
-                var mid = (top[i] + top[j]) * 0.5f; mid.y = 0f;
-                g.QuadFacing(bot[i], top[i], top[j], bot[j], mid, hull);
+                keel[i] = new Vector3(outl[i].x * 0.6f, -0.04f, outl[i].y * 0.88f);
+                mid[i] = new Vector3(outl[i].x, 0.025f + sheer(i) * 0.5f, outl[i].y);
+                rim[i] = new Vector3(outl[i].x * 1.02f, 0.1f + sheer(i), outl[i].y * 1.01f);
             }
-            g.TriFacing(top[0], top[4], top[3], Vector3.up, deck); g.TriFacing(top[0], top[3], top[2], Vector3.up, deck); g.TriFacing(top[0], top[2], top[1], Vector3.up, deck);
-            // white stripe
-            for (int i = 0; i < top.Length; i++)
+            for (int i = 0; i < n; i++)
             {
-                int j = (i + 1) % top.Length;
-                var o = (top[i] + top[j]) * 0.5f; o.y = 0f; var nI = o.normalized * 0.003f;
-                g.QuadFacing(top[i] + Vector3.down * 0.035f + nI, top[i] + Vector3.down * 0.015f + nI, top[j] + Vector3.down * 0.015f + nI, top[j] + Vector3.down * 0.035f + nI, o, white);
+                int j = (i + 1) % n;
+                var outw = new Vector3((outl[i].x + outl[j].x) * 0.5f, 0f, (outl[i].y + outl[j].y) * 0.5f);
+                g.QuadFacing(keel[i], mid[i], mid[j], keel[j], outw, lower);
+                g.QuadFacing(mid[i], rim[i], rim[j], mid[j], outw, upper);
+                // white sheer stripe just under the rim
+                var o = outw.normalized * 0.003f;
+                g.QuadFacing(rim[i] + Vector3.down * 0.03f + o, rim[i] + Vector3.down * 0.015f + o, rim[j] + Vector3.down * 0.015f + o, rim[j] + Vector3.down * 0.03f + o, outw, white);
             }
-            // cabin + roof + funnel
-            g.Box(new Vector3(0f, 0.13f, -0.06f), 0.16f, 0.12f, 0.18f, white);
-            g.Box(new Vector3(0f, 0.2f, -0.06f), 0.19f, 0.022f, 0.22f, hull);
-            g.Box(new Vector3(0f, 0.145f, 0.032f), 0.13f, 0.045f, 0.004f, Glass);
-            g.Cylinder(new Vector3(0f, 0.2f, -0.12f), Vector3.up, 0.03f, 0.08f, 8, new Color32(60, 60, 66, 255));
+            // keel bottom and deck (fans from the middle), deck sits a little below the rim (bulwarks)
+            var kc = Vector3.zero; foreach (var k in keel) kc += k; kc /= n;
+            for (int i = 0; i < n; i++) g.TriFacing(kc, keel[i], keel[(i + 1) % n], Vector3.down, lower);
+            var dc = new Vector3(0f, 0.08f, 0f);
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                var di = new Vector3(rim[i].x * 0.9f, 0.08f + sheer(i) * 0.8f, rim[i].z * 0.94f);
+                var dj = new Vector3(rim[j].x * 0.9f, 0.08f + sheer(j) * 0.8f, rim[j].z * 0.94f);
+                g.TriFacing(dc, di, dj, Vector3.up, deck);
+                // inner bulwark face + rim cap
+                var inw = -new Vector3(di.x + dj.x, 0f, di.z + dj.z);
+                g.QuadFacing(di, rim[i], rim[j], dj, inw, white);
+            }
+            // tyre fenders along both sides
+            for (int s = -1; s <= 1; s += 2)
+                for (int i = 0; i < 3; i++)
+                {
+                    float z = -0.2f + i * 0.13f;
+                    g.Cylinder(new Vector3(0.148f * s, 0.045f, z), Vector3.forward, 0.022f, 0.035f, 7, black);
+                }
+            g.Cylinder(new Vector3(0f, 0.12f, 0.33f), Vector3.forward, 0.02f, 0.03f, 7, black);   // bow fender
+            // deckhouse + wheelhouse
+            g.Box(new Vector3(0f, 0.135f, -0.08f), 0.19f, 0.11f, 0.24f, white);
+            g.Box(new Vector3(0f, 0.15f, 0.042f), 0.15f, 0.04f, 0.004f, Glass);
+            for (int s = -1; s <= 1; s += 2) g.Box(new Vector3(0.096f * s, 0.15f, -0.08f), 0.004f, 0.035f, 0.17f, Glass);
+            g.Box(new Vector3(0f, 0.23f, -0.03f), 0.16f, 0.08f, 0.12f, white);
+            g.Box(new Vector3(0f, 0.24f, 0.031f), 0.13f, 0.045f, 0.004f, Glass);
+            for (int s = -1; s <= 1; s += 2) g.Box(new Vector3(0.081f * s, 0.24f, -0.03f), 0.004f, 0.045f, 0.09f, Glass);
+            g.Box(new Vector3(0f, 0.278f, -0.03f), 0.19f, 0.018f, 0.15f, upper);
+            // striped funnel behind the wheelhouse
+            g.Cylinder(new Vector3(0f, 0.19f, -0.13f), Vector3.up, 0.035f, 0.07f, 8, upper);
+            g.Cylinder(new Vector3(0f, 0.26f, -0.13f), Vector3.up, 0.036f, 0.025f, 8, white);
+            g.Cylinder(new Vector3(0f, 0.285f, -0.13f), Vector3.up, 0.037f, 0.025f, 8, black);
+            // mast + light, life ring on the deckhouse back
+            g.Cylinder(new Vector3(0f, 0.287f, -0.01f), Vector3.up, 0.006f, 0.08f, 5, white);
+            g.Box(new Vector3(0f, 0.372f, -0.01f), 0.018f, 0.018f, 0.018f, new Color32(255, 226, 120, 255));
+            g.Cylinder(new Vector3(0f, 0.13f, -0.2f), Vector3.back, 0.03f, 0.006f, 8, orange, white);
+            // a crate on the aft deck
+            g.Box(new Vector3(0.05f, 0.105f, -0.255f), 0.05f, 0.045f, 0.05f, new Color32(176, 124, 72, 255));
             var root = new GameObject("Boat");
             root.transform.SetParent(parent, false);
-            g.Build("BoatMesh", root.transform);
+            var mesh = g.Build("BoatMesh", root.transform);
+            mesh.transform.localScale = Vector3.one * 1.12f;
             return root;
         }
 

@@ -168,7 +168,7 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Ideas: rotate both ways, merge Raise/Lower, Move/Slide-row/Bridge tools, hint button, star rating, ads/IAP.
 
 ## 6. Session log
-- **2026-12-03 (levels):** levels 1–50 rebuilt after the original game (video walkthrough), everything else removed; new themes Blossom / Tropical / Night / Crimson; explicit animal levels. Not built (build only on request).
+- **2026-12-03 (levels):** levels 1–50 rebuilt after the original game (video walkthrough), everything else removed; new themes Blossom / Tropical / Night / Crimson; explicit animal levels. APK `Builds/FixYourRoad-0.24.apk` (version 0.24, code 24, real ads).
 - **2026-12-02 (q):** new finish flag after the original (tall wooden pole, big swallow-tail flag in the vehicle colour, always facing the player); APK 0.17.
 - **2026-12-02 (p):** guide lines are plain tool-coloured dashes for every tool (no black stripes); APK 0.16.
 - **2026-12-02 (o):** placement preview stronger and occluded by what stands in front of it (no see-through); APK 0.15.

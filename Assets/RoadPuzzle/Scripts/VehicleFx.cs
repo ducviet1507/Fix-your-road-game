@@ -43,11 +43,24 @@ namespace RoadPuzzle
 
         void Start()
         {
+            MakeRoot();
+            lastPos = transform.localPosition;
+            started = true;
+        }
+
+        void MakeRoot()
+        {
             var go = new GameObject("VehicleFx");
             go.transform.SetParent(transform.parent, false);
             fxRoot = go.transform;
-            lastPos = transform.localPosition;
-            started = true;
+        }
+
+        /// <summary>The board can clear its children (level change, rebuild) and take the effect pieces with it.</summary>
+        void CheckRoot()
+        {
+            if (fxRoot) return;
+            live.Clear(); poolPuff.Clear(); poolDisc.Clear();
+            if (transform.parent) MakeRoot();
         }
 
         void OnDestroy() { if (fxRoot) Destroy(fxRoot.gameObject); }
@@ -87,8 +100,9 @@ namespace RoadPuzzle
         Transform Take(bool flat, Color col)
         {
             var pool = flat ? poolDisc : poolPuff;
-            Transform t;
-            if (pool.Count > 0) { t = pool.Pop(); t.gameObject.SetActive(true); }
+            Transform t = null;
+            while (pool.Count > 0 && !t) t = pool.Pop();
+            if (t) t.gameObject.SetActive(true);
             else
             {
                 var go = new GameObject(flat ? "foam" : "puff", typeof(MeshFilter), typeof(MeshRenderer));
@@ -131,6 +145,8 @@ namespace RoadPuzzle
         void LateUpdate()
         {
             if (!started || !model) return;
+            CheckRoot();
+            if (!fxRoot) return;
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var lp = transform.localPosition;
             float inst = new Vector2(lp.x - lastPos.x, lp.z - lastPos.z).magnitude / dt;
@@ -156,6 +172,7 @@ namespace RoadPuzzle
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 var b = live[i];
+                if (!b.t) { live.RemoveAt(i); continue; }
                 b.age += dt;
                 float u = b.age / b.life;
                 if (u >= 1f)

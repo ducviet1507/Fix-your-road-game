@@ -1009,9 +1009,8 @@ namespace RoadPuzzle
                 yield return null;
             }
             LandDust(a); LandDust(b);
-            if (va) StartCoroutine(LandSquash(va.transform));
-            if (vb) StartCoroutine(LandSquash(vb.transform));
             RebuildAll();
+            SquashCell(a); SquashCell(b);
         }
 
         public IEnumerator AnimateCopyLift(Vector2Int src, Vector2Int dst)
@@ -1047,9 +1046,10 @@ namespace RoadPuzzle
             Destroy(line);
             EmitFx(CellPos(dst) + Vector3.up * (TopY(board[dst]) + 0.15f), Vector3.zero, new Color(0.55f, 1f, 0.92f), 10, 0.2f, 1.1f, 0.45f, 0.8f, 0.3f);
             LandDust(dst);
-            yield return new WaitForSeconds(0.05f);
+            yield return new WaitForSeconds(0.05f);   // the source's drop has ended by now
             Destroy(ghost);
             RebuildAll();
+            SquashCell(dst);
         }
 
         public IEnumerator AnimatePushLift(Vector2Int p, List<Board.Move> moves)

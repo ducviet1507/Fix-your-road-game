@@ -183,3 +183,8 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
 - **2026-12-02:** music at half the SFX loudness, phone shadow fix (runtime shadow settings + fitted distance), lower view-relative sun with long lower-left shadows, more saturated themes, APK 0.2.
 - **2026-12-01** (`6e5cc8a`): mechanic levels, 11 transitions + cinematic blend, synthesised SFX + Christmas BGM, zoom/pan, marker/UI polish, PlayerPrefs window, app icon, shaders included, first APK.
 - 2026-11-27 and earlier: original-style levels and generator, tool UX rework, map rotation, multi-vehicle/crossings/dirt roads, route line, goal kick, AUTO SOLVE, asset cleanup.
+
+## Stable forest after tools (no rebuild of untouched tiles)
+- `BoardView.RebuildAll()` now keeps every cell view whose tile is unchanged (same `Cell`, active, not detached / in a hole / lifted, at rest at `CellPos`, no rotation). Only changed / moved tiles are re-created; `RefreshDirtAround` runs for each rebuilt tile so kept dirt-road neighbours update their trench ends. Before, every Move / Swap / Copy re-created the whole forest the moment the block landed, which read as the trees around the block jumping.
+- The landing squash now runs on the freshly built view (`SquashCell(p)` after `RebuildAll`) in `AnimateSwapLift`, `AnimateSwapCarry`, `AnimateMoveCarry` and `AnimateCopyLift`; before, RebuildAll destroyed the squashing view on the same frame so the block snapped.
+- Verified in Play mode (L3 Move, L4 Swap, L5 Copy): only the target tiles get new GameObjects; all others keep their instance IDs. No console errors.

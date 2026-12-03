@@ -416,19 +416,49 @@ namespace RoadPuzzle
                 BuildTerrain(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y));
         }
 
+        /// <summary>
+        /// Brings every cell view up to date after a tool / undo. Views whose tile did not change (and that sit at
+        /// rest in their cell) are kept as they are: re-creating the whole forest every time made the trees around
+        /// a just-placed block flicker. Only changed / moved / lifted cells are rebuilt.
+        /// </summary>
         public void RebuildAll()
         {
+            var old = shown;
+            var keep = new bool[board.W, board.H];
+            for (int x = 0; x < board.W; x++)
+                for (int y = 0; y < board.H; y++)
+                {
+                    var p = new Vector2Int(x, y);
+                    var v = views[x, y];
+                    keep[x, y] = v && v.activeSelf && old != null && old.W == board.W && old.H == board.H
+                        && old[p].Equals(board[p]) && !detached.Contains(p) && !holes.Contains(p) && !lifted.ContainsKey(p)
+                        && (v.transform.localPosition - CellPos(p)).sqrMagnitude < 1e-6f
+                        && Quaternion.Angle(v.transform.localRotation, Quaternion.identity) < 0.01f;   // (a landing squash may still run: it ends on its own)
+                }
             shown = board.Clone();
             ClearLiftFx();
             detached.Clear();
             holes.Clear();
+            var changed = new List<Vector2Int>();
             for (int x = 0; x < board.W; x++)
                 for (int y = 0; y < board.H; y++)
                 {
+                    if (keep[x, y]) continue;
                     if (views[x, y]) Destroy(views[x, y]);
                     views[x, y] = CreateCell(new Vector2Int(x, y));
+                    changed.Add(new Vector2Int(x, y));
                 }
             RebuildTerrain();
+            // a kept dirt-road neighbour's trench ends follow the changed tile
+            foreach (var p in changed) RefreshDirtAround(p);
+        }
+
+        /// <summary>Squash-and-stretch on the freshly built view of a just-landed tile.</summary>
+        void SquashCell(Vector2Int p)
+        {
+            if (!board.InBounds(p)) return;
+            var v = views[p.x, p.y];
+            if (v && v.activeSelf) StartCoroutine(LandSquash(v.transform));
         }
 
         public void RebuildCell(Vector2Int p, bool pop)

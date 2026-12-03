@@ -475,10 +475,9 @@ namespace RoadPuzzle
                 yield return null;
             }
             LandDust(b);
-            if (va) StartCoroutine(LandSquash(va.transform));
             SpawnRing(CellPos(a) + Vector3.up * (TerrainBuilder.WaterLevel + 0.02f), new Color(0.85f, 0.95f, 1f, 0.8f), 1.6f, 0.45f);
-            yield return new WaitForSeconds(0.05f);
             RebuildAll();
+            SquashCell(b);
         }
 
         /// <summary>
@@ -507,9 +506,8 @@ namespace RoadPuzzle
                 yield return null;
             }
             LandDust(a); LandDust(b);
-            if (va) StartCoroutine(LandSquash(va.transform));
-            if (vb) StartCoroutine(LandSquash(vb.transform));
             RebuildAll();
+            SquashCell(a); SquashCell(b);
         }
 
         /// <summary>

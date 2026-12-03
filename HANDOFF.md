@@ -33,6 +33,7 @@ _Last updated: 2026-12-02 (classic 20 levels, boats, trains, houses)_ · dev mac
   - codedom = C# 6. Avoid reusing variable names inside lambdas; `ZipArchive` is not available.
   - Long jobs (builds, captures over time): schedule via a one-shot `EditorApplication.update` callback that writes results to `Temp/*.txt`, then poll. Unity stops answering during `BuildPipeline.BuildPlayer`.
   - Screenshots: `ScreenCapture.CaptureScreenshot` (includes UI) into `Temp/`; world-only shots via `cam.Render()` into a RenderTexture.
+- Softer SFX (2026-12-03): Copy, Raise, Lower, Rotate, ToolSelect and Invalid use warm low synthesised clips `Audio/sfx_*.wav` (marimba-like notes, wooden taps, low thumps/sweeps, low-passed ~3 kHz; generator: `Tools/sfx_generate.py`, numpy only). UI ticks are no longer pitched up (1.05–1.1 instead of 1.45–1.6).
 - Audio and music must be **original/synthesised or public domain** – never copy the original game's sounds or melodies.
 
 ## 3. Current state

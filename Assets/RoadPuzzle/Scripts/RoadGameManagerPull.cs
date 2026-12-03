@@ -49,11 +49,11 @@ namespace RoadPuzzle
             if (ready != pullReady)
             {
                 pullReady = ready;
-                if (ready) { SfxPlayer.Play(Sfx.UIButton, 1.6f); Haptics.Medium(); }
+                if (ready) { SfxPlayer.Play(Sfx.UIButton, 1.1f); Haptics.Medium(); }
                 ui.SetStep(ToolType.Raise, 1, 1, ready ? "Let go to raise it" : "Pull it up, then let go", false);
             }
             // creaks as the rope stretches
-            if (!ready && !pullBlockedTile && pull - pullTick > 0.3f) { pullTick = pull; SfxPlayer.Play(Sfx.UIButton, 0.75f + pull * 0.5f); Haptics.Light(); }
+            if (!ready && !pullBlockedTile && pull - pullTick > 0.3f) { pullTick = pull; SfxPlayer.Play(Sfx.UIButton, 0.7f + pull * 0.25f); Haptics.Light(); }
             if (pullBlockedTile && pull - pullTick > 0.35f) { pullTick = pull; Haptics.Light(); }
         }
 

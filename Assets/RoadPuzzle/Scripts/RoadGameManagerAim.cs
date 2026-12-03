@@ -166,7 +166,7 @@ namespace RoadPuzzle
                 // the tile goes where the finger is; green where it can land, red where it can't
                 bool ok = q.HasValue && aimTargets.Contains(q.Value);
                 view.SetFootprint(q, ok);
-                if (q != aimCell && ok) SfxPlayer.Play(Sfx.UIButton, 1.45f);
+                if (q != aimCell && ok) SfxPlayer.Play(Sfx.UIButton, 1.05f);
                 aimCell = q;
                 RefreshUI();
                 return;
@@ -174,7 +174,7 @@ namespace RoadPuzzle
             else
                 view.SetAim(q, ToolSprite(tool), float.NaN);
             aimCell = q;
-            if (changed && q.HasValue) SfxPlayer.Play(Sfx.UIButton, 1.45f);
+            if (changed && q.HasValue) SfxPlayer.Play(Sfx.UIButton, 1.05f);
             if (changed) RefreshUI();
         }
 

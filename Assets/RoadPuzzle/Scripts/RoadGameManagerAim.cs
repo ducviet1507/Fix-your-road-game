@@ -198,8 +198,10 @@ namespace RoadPuzzle
 
             if (Input.GetMouseButton(0))
             {
+                if (pullDrag) { UpdatePullDrag(pos); return; }
                 if (!aimDrag && delta.magnitude > dragMin)
                 {
+                    if (TryBeginPull(delta)) { pullDrag = true; UpdatePullDrag(pos); return; }
                     if (activeTool.HasValue && CanSteer())
                     {
                         aimDrag = true;
@@ -227,6 +229,7 @@ namespace RoadPuzzle
             {
                 tracking = false;
                 view.ShowHover(null, null, true);
+                if (pullDrag) { EndPullDrag(); return; }
                 if (aimDrag) { aimDrag = false; EndSteer(); return; }
                 if (delta.magnitude < swipeMin) OnTapCell(downCell);
             }

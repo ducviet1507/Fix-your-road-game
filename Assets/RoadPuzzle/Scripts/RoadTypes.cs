@@ -77,7 +77,7 @@ namespace RoadPuzzle
                 case ToolType.Swap: return "Pick two tiles and swap them.";
                 case ToolType.Copy: return "Pick a tile, then paste a copy of it onto another tile.";
                 case ToolType.Destroy: return "Blow a tile up. It leaves a water gap behind.";
-                case ToolType.Raise: return "Raise a tile one level. Raising water makes new land.";
+                case ToolType.Raise: return "Pull a tile up one level: press it and drag up, let go past the mark.";
                 case ToolType.Lower: return "Lower a tile one level.";
             }
             return "";
@@ -90,6 +90,7 @@ namespace RoadPuzzle
                 case ToolType.Push: return "Drag a tile onto a water gap";
                 case ToolType.Swap: return "Tap the first tile to swap";
                 case ToolType.Copy: return "Tap the tile to copy";
+                case ToolType.Raise: return "Press a tile and pull it up";
                 default: return "Tap a tile to aim, tap it again to " + (t == ToolType.Destroy ? "blow it up" : t == ToolType.Rotate ? "turn it" : t.ToString().ToLower() + " it");
             }
         }

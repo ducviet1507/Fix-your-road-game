@@ -405,6 +405,8 @@ namespace RoadPuzzle
 
             ApplyTheme(FindTheme(def.theme));
             view.SetLevelSeed(index + 1);
+            view.EndPullNow();
+            pullDrag = false;
             view.SetRouteStyle(StyleOf(def));
             view.SetTrail(UsesTrail(index));
             view.SetDirtRoad(UsesDirtRoad(index));
@@ -554,7 +556,7 @@ namespace RoadPuzzle
             {
                 step = t == ToolType.Destroy ? "Tap again or ✓ to blow it up"
                      : t == ToolType.Rotate ? "Tap again or ✓ to turn it"
-                     : t == ToolType.Raise ? "Tap again or ✓ to raise it"
+                     : t == ToolType.Raise ? "Pull it up, or tap again / ✓"
                      : "Tap again or ✓ to lower it";
                 ui.SetStep(t, 2, 2, step, true, true);
                 return;
@@ -566,7 +568,7 @@ namespace RoadPuzzle
             else
                 step = t == ToolType.Rotate ? "Tap a road tile, or drag the card onto it"
                      : t == ToolType.Destroy ? "Tap a tile, or drag the bomb onto it"
-                     : t == ToolType.Raise ? "Tap a tile, or drag the card onto it"
+                     : t == ToolType.Raise ? "Press a tile and pull it up"
                      : t == ToolType.Lower ? "Tap a tile, or drag the card onto it"
                      : t == ToolType.Copy ? "Drag the tile to copy"
                      : t == ToolType.Swap ? "Drag a tile onto another"
@@ -631,12 +633,12 @@ namespace RoadPuzzle
         void ApplyOneTap(ToolType tool, Vector2Int p)
         {
             // the hovering marker is slammed down by the animation when it is over this tile
-            if (armed == p) view.KeepArmedForSlam(); else view.ShowArmed(null, null);
+            if (armed == p && tool != ToolType.Raise) view.KeepArmedForSlam(); else view.ShowArmed(null, null);
             switch (tool)
             {
                 case ToolType.Rotate: Apply(tool, () => Board.Rotate(p), () => view.AnimateRotateLift(p)); break;
                 case ToolType.Destroy: Apply(tool, () => Board.Destroy(p), () => view.AnimateDestroyLift(p)); break;
-                case ToolType.Raise: Apply(tool, () => Board.Raise(p), () => view.AnimateHeightLift(p)); break;
+                case ToolType.Raise: Apply(tool, () => Board.Raise(p), () => view.AnimateRaisePull(p)); break;   // hauled up on a rope
                 case ToolType.Lower: Apply(tool, () => Board.Lower(p), () => view.AnimateHeightLift(p)); break;
             }
         }

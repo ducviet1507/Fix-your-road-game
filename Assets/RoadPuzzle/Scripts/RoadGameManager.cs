@@ -577,7 +577,7 @@ namespace RoadPuzzle
             foreach (var row in def.rows)
                 foreach (var tok in row.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
                 {
-                    int a = tok.IndexOf('A', 2);
+                    int a = tok.Length > 2 ? tok.IndexOf('A', 2) : -1;   // ("_" holes are one character)
                     if (a >= 0 && a + 1 < tok.Length && tok[a + 1] >= '1' && tok[a + 1] <= '9') return true;
                 }
             return false;

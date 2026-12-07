@@ -271,3 +271,4 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - L1 is 8×7. The car's road comes in from the east edge, the flag road comes down from the north edge, and the corner and the cell before it are gaps. A channel of holes runs south from the corner to the lake in the south-west.
   - L2 is 8×8. A big lake fills the west and middle; the road runs south down its east side and jogs east to the car on the south edge; four N-S straight gaps, four straight cards.
   - L3–L10 were already built from the same frames (route shape, terrain, rocks, holes, card set). Tile positions are approximate, because the video's camera hides cells behind trees.
+- Fix: `RoadGameManager.MultiVehicle` crashed (ArgumentOutOfRange in `IndexOf('A', 2)`) on one-character tokens such as the `_` hole; it now skips tokens of two characters or fewer. All 10 levels load in Play mode with no errors.

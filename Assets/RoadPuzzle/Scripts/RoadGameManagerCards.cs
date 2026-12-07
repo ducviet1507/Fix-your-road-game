@@ -62,7 +62,14 @@ namespace RoadPuzzle
         {
             if (busy || i < 0 || i >= cards.Count) return;
             if (cards[i].uses <= 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("This card is used up"); return; }
-            if (activeCard == i && !pickA.HasValue && aimAt.HasValue) { ClearAim(); RefreshUI(); return; }
+            // the picked card again: turn its piece (the original's turn key); cards that can't turn flip instead
+            if (activeCard == i)
+            {
+                var c = cards[i];
+                if (pickA.HasValue ? (c.tool == ToolType.Copy || c.tool == ToolType.Push) : c.CanTurn) TurnAim(1);
+                else if (!pickA.HasValue && c.CanFlip) FlipAim();
+                return;
+            }
             activeCard = i;
             SfxPlayer.Play(Sfx.ToolSelect);
             ClearAim();
@@ -93,6 +100,14 @@ namespace RoadPuzzle
             if (pickA.HasValue && (c.tool == ToolType.Copy || c.tool == ToolType.Push)) aimTurn = (aimTurn + dir + 4) % 4;
             else if (!pickA.HasValue) aimRot = (aimRot + dir + 4) % 4;
             UpdatePreview(); RefreshUI();
+        }
+
+        /// <summary>Holding a card: pick it and flip its piece.</summary>
+        public void HoldCard(int i)
+        {
+            if (busy || i < 0 || i >= cards.Count || cards[i].uses <= 0) return;
+            if (activeCard != i) SelectCard(i);
+            if (cards[i].CanFlip) FlipAim();
         }
 
         public void FlipAim()
@@ -234,7 +249,7 @@ namespace RoadPuzzle
         // ------------------------------------------------------------ hint + preview
         void RefreshUI()
         {
-            ui.RefreshCards(cards, activeCard);
+            ui.RefreshCards(cards, activeCard, aimRot, aimFlip);
             var c = ActiveCard;
             if (c == null)
             {

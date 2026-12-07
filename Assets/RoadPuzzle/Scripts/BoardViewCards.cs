@@ -32,7 +32,25 @@ namespace RoadPuzzle
             previewGos.Clear();
         }
 
-        Material slabOkMat, slabBadMat, slabEdgeMat, guideMat, glowOkMat, glowBadMat;
+        Material slabOkMat, slabBadMat, slabEdgeMat, guideMat, glowOkMat, glowBadMat, guideOkMat, guideBadMat, patchOkMat, patchBadMat;
+        readonly Dictionary<Material, Material> redMats = new Dictionary<Material, Material>();
+
+        /// <summary>The original tints a piece red where it can't go down.</summary>
+        Material RedMat(Material m0)
+        {
+            if (!m0) return m0;
+            if (redMats.TryGetValue(m0, out var m) && m) return m;
+            var sh = Shader.Find("RoadPuzzle/Ghost");
+            if (!sh) return m0;
+            m = new Material(sh);
+            if (m0.HasProperty("_MainTex") && m0.mainTexture) m.mainTexture = m0.mainTexture;
+            var col = m0.HasProperty("_Color") ? m0.color : Color.white;
+            m.SetColor("_Color", new Color(col.r, col.g, col.b, 0.92f));
+            m.SetFloat("_VertexMix", 0.8f);
+            m.SetColor("_Tint", new Color(1f, 0.15f, 0.15f, 0.55f));
+            redMats[m0] = m;
+            return m;
+        }
         static Mesh cubeMesh;
 
         void EnsureSlabMats()
@@ -46,8 +64,12 @@ namespace RoadPuzzle
             slabBadMat = new Material(overlay) { mainTexture = roundTex, color = new Color(0.78f, 0.12f, 0.18f, 0.6f) };
             slabEdgeMat = new Material(overlay) { mainTexture = frameTex, color = new Color(1f, 1f, 1f, 0.9f) };
             guideMat = new Material(flat) { color = new Color(1f, 1f, 1f, 0.85f) };
-            glowOkMat = new Material(flat) { color = new Color(0.45f, 1f, 0.4f, 0.22f) };
-            glowBadMat = new Material(flat) { color = new Color(1f, 0.3f, 0.3f, 0.26f) };
+            glowOkMat = new Material(flat) { color = new Color(0.55f, 1f, 0.25f, 0.5f) };
+            glowBadMat = new Material(flat) { color = new Color(1f, 0.22f, 0.22f, 0.5f) };
+            guideOkMat = new Material(flat) { color = new Color(0.55f, 1f, 0.3f, 0.95f) };
+            guideBadMat = new Material(flat) { color = new Color(1f, 0.25f, 0.25f, 0.95f) };
+            patchOkMat = new Material(overlay) { mainTexture = roundTex, color = new Color(0.5f, 1f, 0.3f, 0.35f) };
+            patchBadMat = new Material(overlay) { mainTexture = roundTex, color = new Color(1f, 0.2f, 0.25f, 0.45f) };
             if (!cubeMesh) cubeMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
         }
 
@@ -66,11 +88,11 @@ namespace RoadPuzzle
         }
 
         /// <summary>A dashed white line straight down from a floating preview to the ground (the original's guide lines).</summary>
-        void DashLine(Transform parent, Vector3 top, float bottomY)
+        void DashLine(Transform parent, Vector3 top, float bottomY, Material mat = null)
         {
             const float dash = 0.07f, gap = 0.06f;
             for (float y = top.y - dash * 0.5f; y > bottomY + dash * 0.3f; y -= dash + gap)
-                Box("Dash", parent, guideMat, new Vector3(top.x, y, top.z), new Vector3(0.025f, dash, 0.025f));
+                Box("Dash", parent, mat ? mat : guideMat, new Vector3(top.x, y, top.z), new Vector3(0.025f, dash, 0.025f));
         }
 
         /// <summary>
@@ -90,18 +112,26 @@ namespace RoadPuzzle
             foreach (var p in cells) under = Mathf.Max(under, SurfaceY(p));
             bool lifting = false;
             foreach (var kv in ghostAt) if (!kv.Value.IsEmpty) { lifting = true; break; }
-            float floatY = under + (lifting ? 0.8f : 0.42f);
+            float floatY = under + (lifting ? 1.15f : 0.42f);
 
             var root = new GameObject("CardPreview");
             root.transform.SetParent(transform, false);
             previewGos.Add(root);
 
+            var ghostCorners = new HashSet<Vector2Int>();
             bool anyGhost = false;
             foreach (var kv in ghostAt) if (!kv.Value.IsEmpty) { anyGhost = true; break; }
             if (anyGhost)
             {
-                var g = PieceGhost(ghost, floatY - 0.02f);
+                var g = PieceGhost(ghost, floatY);
                 g.transform.SetParent(root.transform, false);
+                if (!ok)
+                    foreach (var r in g.GetComponentsInChildren<Renderer>())
+                    {
+                        var ms = r.sharedMaterials;
+                        for (int k = 0; k < ms.Length; k++) ms[k] = RedMat(ms[k]);
+                        r.sharedMaterials = ms;
+                    }
             }
 
             for (int i = 0; i < cells.Count; i++)
@@ -112,12 +142,18 @@ namespace RoadPuzzle
                 bool hasGhost = ghostAt.TryGetValue(p, out var gc) && !gc.IsEmpty;
                 if (hasGhost)
                 {
-                    // the block floats over its cell; a soft glow column joins it to the ground
-                    float h = floatY - ground;
-                    if (h > 0.02f)
-                        Box("Glow", root.transform, ok ? glowOkMat : glowBadMat, at + Vector3.up * (ground + h * 0.5f), new Vector3(0.9f, h, 0.9f));
-                    var edge = FlatQuad("Frame", root.transform, ok ? slabEdgeMat : previewBadMat, 1.04f);
-                    edge.transform.localPosition = at + Vector3.up * (floatY - 0.02f + TopY(gc) + 0.02f);
+                    // like the original: a see-through green (red) layer right under the floating block, dashed lines
+                    // from its corners down to the island and a tinted patch on the cells it would land on
+                    Box("Glow", root.transform, ok ? glowOkMat : glowBadMat, at + Vector3.up * (floatY - 0.1f), new Vector3(1f, 0.2f, 1f));
+                    var patch = FlatQuad("Patch", root.transform, ok ? patchOkMat : patchBadMat, 0.94f);
+                    patch.transform.localPosition = at + Vector3.up * (ground + 0.01f);
+                    foreach (var cx in new[] { -0.47f, 0.47f })
+                        foreach (var cz in new[] { -0.47f, 0.47f })
+                        {
+                            var corner = p + new Vector2Int(cx > 0 ? 1 : 0, cz > 0 ? 1 : 0);
+                            if (!ghostCorners.Add(corner)) continue;
+                            DashLine(root.transform, at + new Vector3(cx, floatY - 0.2f, cz), ground, ok ? guideOkMat : guideBadMat);
+                        }
                     continue;
                 }
                 var slab = FlatQuad("Slab", root.transform, ok ? slabOkMat : slabBadMat, 0.96f);

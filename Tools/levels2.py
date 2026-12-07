@@ -27,7 +27,7 @@ lv("First Gap", "Meadow", "sedan", [R("15"), R("1c")], [
     "1- 1- _ 1- 1- 1-",
     "0- 0- 1- 1- 1- 1-",
     "0- 0- 0- 1- 1- 1-",
-], new=["Insert"], note="Drag the road piece onto the gap. The buttons above turn it.")
+], new=["Insert"], note="Drag the road piece onto the gap. Tap the card again to turn it.")
 lv("Around The Lake", "Crimson", "taxi", [R("15"), R("15"), R("15"), R("15")], [
     "14B 1- 1- 1- 1- 14A",
     "15 0- 0- 0- 0- 15",

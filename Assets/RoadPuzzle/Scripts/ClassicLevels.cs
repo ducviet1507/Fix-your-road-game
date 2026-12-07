@@ -12,7 +12,7 @@ namespace RoadPuzzle
             {
                 title = "First Gap", theme = "Meadow", difficulty = Difficulty.Easy, vehicle = "sedan",
                 newTools = new[] { ToolType.Insert },
-                note = "Drag the road piece onto the gap. The buttons above turn it.",
+                note = "Drag the road piece onto the gap. Tap the card again to turn it.",
                 tools = new[] { Road("15"), Road("1c") },
                 rows = new[]
                 {

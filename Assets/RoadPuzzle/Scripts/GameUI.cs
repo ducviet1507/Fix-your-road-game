@@ -41,6 +41,9 @@ namespace RoadPuzzle
             public Image tile, icon, underline, badgeFace, badgeShade;
             public Text count;
             public int lastCount = -1;
+            public RectTransform art;
+            public float tileSize;
+            public int artRot, artFlip = -1;
         }
         readonly List<ToolSlot> slots = new List<ToolSlot>();
         readonly RectTransform[] arrows = new RectTransform[4];
@@ -514,6 +517,14 @@ namespace RoadPuzzle
 
         public void SetStep(ToolType? tool, int step, int steps, string text, bool canCancel, bool canConfirm = false, bool canTurn = false, bool canFlip = false)
         {
+            // like the original: no on-screen turn buttons and no step bubble (tap the card again to turn it,
+            // hold it to flip; tap the same spot again to use it)
+            if (aimRow) aimRow.gameObject.SetActive(false);
+            if (hintBubble) hintBubble.gameObject.SetActive(false);
+        }
+
+        void SetStepOld(ToolType? tool, int step, int steps, string text, bool canCancel, bool canConfirm = false, bool canTurn = false, bool canFlip = false)
+        {
             if (aimRow)
             {
                 aimRow.gameObject.SetActive(canTurn || canFlip);
@@ -612,28 +623,7 @@ namespace RoadPuzzle
                 // the original's card: a dark square, the tool in white with its pattern beside it (Insert: the piece itself)
                 var tile = Img("Tile", body, rounded, new Color(1, 1, 1, 0.07f));
                 Anchor(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(tileSize, tileSize));
-                Image icon;
-                Texture thumb = t == ToolType.Insert ? gm.CardThumb(card) : null;
-                if (thumb)
-                {
-                    icon = Icon(tile.transform, null, 1, Color.clear);
-                    var raw = new GameObject("Piece", typeof(RectTransform)).AddComponent<RawImage>();
-                    raw.transform.SetParent(tile.transform, false);
-                    raw.texture = thumb; raw.raycastTarget = false;
-                    Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * tileSize * 0.86f);
-                }
-                else if (t == ToolType.Insert)
-                {
-                    icon = Icon(tile.transform, null, 1, Color.clear);
-                    DrawPiece(tile.rectTransform, card, tileSize * 0.8f);
-                }
-                else
-                {
-                    icon = Icon(tile.transform, ToolIcon(t), tileSize * 0.4f, Color.white);
-                    icon.rectTransform.anchoredPosition = new Vector2(-tileSize * 0.2f, 0f);
-                    if (t == ToolType.Rotate) icon.rectTransform.localScale = new Vector3(-1, 1, 1);
-                    DrawPattern(tile.rectTransform, card.shape, new Vector2(tileSize * 0.22f, 0f), tileSize * 0.36f, Color.white);
-                }
+                var art = Rect("Art", tile.transform); Stretch(art);
 
                 const float bs = 50f;
                 var badge = Rect("CountBadge", tile.transform);
@@ -665,17 +655,55 @@ namespace RoadPuzzle
                 dl.childControlWidth = dl.childControlHeight = false; dl.childForceExpandWidth = dl.childForceExpandHeight = false;
                 slot.dots = dots;
 
-                var btn = root.gameObject.AddComponent<Button>();
                 var hit = root.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0.001f);
-                btn.targetGraphic = hit;
-                btn.transition = Selectable.Transition.None;
-                btn.onClick.AddListener(() => gm.SelectCard(index));
                 var drag = root.gameObject.AddComponent<CardDrag>();
                 drag.gm = gm; drag.ui = this; drag.index = index; drag.tool = t;
                 root.gameObject.AddComponent<PressScale>();
-                slot.root = root; slot.body = body; slot.tile = tile; slot.icon = icon; slot.underline = underline;
+                slot.root = root; slot.body = body; slot.tile = tile; slot.underline = underline;
+                slot.art = art; slot.tileSize = tileSize;
+                DrawArt(slot, card, 0, false);
                 slot.badge = badge; slot.badgeFace = bFace; slot.badgeShade = bShade; slot.count = count;
                 slots.Add(slot);
+            }
+        }
+
+        /// <summary>The card's picture, turned / flipped the way the card is aimed: the road piece as a little 3D block
+        /// (Insert), otherwise the tool icon with its footprint.</summary>
+        void DrawArt(ToolSlot s, Card card, int rot, bool flip)
+        {
+            int f = flip ? 1 : 0;
+            if (s.artRot == rot && s.artFlip == f) return;
+            s.artRot = rot; s.artFlip = f;
+            foreach (Transform c in s.art) Destroy(c.gameObject);
+            float tileSize = s.tileSize;
+            var t = card.tool;
+            var turned = card.Clone();
+            turned.shape = Shapes.Turn(card.shape, rot, flip);
+            if (card.piece != null)
+            {
+                turned.piece = new Cell[card.piece.Length];
+                for (int i = 0; i < card.piece.Length; i++) turned.piece[i] = Shapes.Turn(card.piece[i], rot, flip);
+            }
+            Texture thumb = t == ToolType.Insert ? gm.CardThumb(turned) : null;
+            if (thumb)
+            {
+                s.icon = null;
+                var raw = new GameObject("Piece", typeof(RectTransform)).AddComponent<RawImage>();
+                raw.transform.SetParent(s.art, false);
+                raw.texture = thumb; raw.raycastTarget = false;
+                Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * tileSize * 0.86f);
+            }
+            else if (t == ToolType.Insert)
+            {
+                s.icon = null;
+                DrawPiece(s.art, turned, tileSize * 0.8f);
+            }
+            else
+            {
+                s.icon = Icon(s.art, ToolIcon(t), tileSize * 0.4f, Color.white);
+                s.icon.rectTransform.anchoredPosition = new Vector2(-tileSize * 0.2f, 0f);
+                if (t == ToolType.Rotate) s.icon.rectTransform.localScale = new Vector3(-1, 1, 1);
+                DrawPattern(s.art, turned.shape, new Vector2(tileSize * 0.22f, 0f), tileSize * 0.36f, Color.white);
             }
         }
 
@@ -740,10 +768,12 @@ namespace RoadPuzzle
             }
         }
 
-        public void RefreshCards(IList<Card> cards, int active)
+        public void RefreshCards(IList<Card> cards, int active, int rot = 0, bool flip = false)
         {
             for (int i = 0; i < slots.Count && i < cards.Count; i++)
             {
+                if (i == active) DrawArt(slots[i], cards[i], rot, flip);
+                else DrawArt(slots[i], cards[i], 0, false);
                 int n = cards[i].uses;
                 bool sel = i == active;
                 bool any = active >= 0;
@@ -751,7 +781,7 @@ namespace RoadPuzzle
                 var col = ToolInfo.Color(s.tool);
 
                 s.tile.color = new Color(1f, 1f, 1f, n == 0 ? 0.03f : sel ? 0.16f : 0.07f);
-                if (s.icon && s.tool != ToolType.Insert) s.icon.color = new Color(1f, 1f, 1f, n == 0 ? 0.3f : sel ? 1f : 0.85f);
+                if (s.icon) s.icon.color = new Color(1f, 1f, 1f, n == 0 ? 0.3f : sel ? 1f : 0.85f);
                 var cg = s.tile.GetComponent<CanvasGroup>();
                 if (!cg) cg = s.tile.gameObject.AddComponent<CanvasGroup>();
                 cg.alpha = n == 0 ? 0.35f : 1f;
@@ -1289,17 +1319,37 @@ namespace RoadPuzzle
 
     /// <summary>Pushes a chunky button's face down while pressed.</summary>
     /// <summary>Lets a tool card be dragged out of the bar and dropped on a tile (a tap still just selects it).</summary>
-    /// <summary>Drag a card from the bar onto the island (its pattern plate follows the finger, letting go uses it).</summary>
-    public class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    /// <summary>A card in the bar: tap to pick it (tap it again to turn its piece, hold it to flip), or drag it onto
+    /// the island (its piece follows the finger, letting go uses it).</summary>
+    public class CardDrag : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         public RoadGameManager gm;
         public GameUI ui;
         public int index;
         public ToolType tool;
-        bool on;
+        bool on, held, dragged, longDone;
+        float downAt;
+
+        public void OnPointerDown(PointerEventData e) { held = true; dragged = false; longDone = false; downAt = Time.unscaledTime; }
+        public void OnPointerUp(PointerEventData e) { held = false; }
+
+        void Update()
+        {
+            if (!held || dragged || longDone || Time.unscaledTime - downAt < 0.55f) return;
+            longDone = true;
+            gm.HoldCard(index);
+        }
+
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (dragged || longDone) return;
+            gm.SelectCard(index);
+        }
 
         public void OnBeginDrag(PointerEventData e)
         {
+            dragged = true;
+            if (longDone) return;
             on = gm.BeginCardDrag(index);
             if (on) ui.ShowCardGhost(tool, e.position);
         }
@@ -1311,6 +1361,7 @@ namespace RoadPuzzle
 
         public void OnEndDrag(PointerEventData e)
         {
+            held = false;
             if (!on) return;
             on = false;
             gm.EndCardDrag(e.position);

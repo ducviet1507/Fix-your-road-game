@@ -230,3 +230,13 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - `BoardView.CreateCell(p)` now calls `CreateCellView(p, cell)`.
 - Not done yet: the original's tooltip over the selected card (PC hover), and restyling the ⟲ ⇋ ⟳ buttons and the hint pill (they are mobile additions).
 - Checked in Play mode (screenshots of L1 and L6). Not built.
+
+### No turn buttons, original-style hover marker (2026-12-07)
+- The user pointed out that the original has no ⟲ ⇋ ⟳ buttons and no hint bubble. `GameUI.SetStep` now hides both. The old body is kept as `SetStepOld`, unused.
+- **Turning:** tap the selected card again to turn its piece 90° clockwise. Cards that can't turn flip instead. Hold a card (0.55 s) to flip it (`RoadGameManager.HoldCard`).
+- **Card input:** `CardDrag` handles tap, hold and drag; the card no longer has a Button. The card picture (`GameUI.DrawArt`) is redrawn turned and flipped to match the aim, and Insert thumbnails are re-rendered for the turned piece.
+- **Hover marker,** after the original (video around 74 s):
+  - The piece floats high (`under + 1.15`) as the real block, with a see-through green layer right under it.
+  - Green dashed lines run from its corners down to the island, and a green patch marks the cells below.
+  - Where the piece can't go, everything turns red and the block is tinted with the `RoadPuzzle/Ghost` shader (`RedMat`).
+- Level 1's note now says "Tap the card again to turn it", in both `ClassicLevels.cs` and `Tools/levels2.py`.

@@ -14,6 +14,8 @@ namespace RoadPuzzle
     {
         readonly List<Card> cards = new List<Card>();
         int activeCard = -1;
+        /// <summary>The player picked the active card themselves (an automatically picked card isn't turned by the first tap).</summary>
+        bool cardPicked;
 
         int aimRot;          // footprint quarter turns (Push: = direction)
         bool aimFlip;
@@ -63,6 +65,13 @@ namespace RoadPuzzle
             if (busy || i < 0 || i >= cards.Count) return;
             if (cards[i].uses <= 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("This card is used up"); return; }
             // the picked card again: turn its piece (the original's turn key); cards that can't turn flip instead
+            if (activeCard == i && !cardPicked)
+            {
+                cardPicked = true;
+                SfxPlayer.Play(Sfx.ToolSelect);
+                RefreshUI();
+                return;
+            }
             if (activeCard == i)
             {
                 var c = cards[i];
@@ -71,6 +80,7 @@ namespace RoadPuzzle
                 return;
             }
             activeCard = i;
+            cardPicked = true;
             SfxPlayer.Play(Sfx.ToolSelect);
             ClearAim();
             RefreshUI();
@@ -208,7 +218,7 @@ namespace RoadPuzzle
             UpdateCar();
             RefreshRoute();
             busy = false;
-            if (ActiveCard == null || ActiveCard.uses <= 0) activeCard = FirstAvailableCard();
+            if (ActiveCard == null || ActiveCard.uses <= 0) { activeCard = FirstAvailableCard(); cardPicked = false; }
             aimRot = 0; aimFlip = false; aimTurn = 0;
             RefreshUI();
             var path = Board.FindPath();
@@ -241,7 +251,7 @@ namespace RoadPuzzle
             view.Build(Board);
             SpawnCar();
             RefreshRoute();
-            if (ActiveCard == null || ActiveCard.uses <= 0) activeCard = FirstAvailableCard();
+            if (ActiveCard == null || ActiveCard.uses <= 0) { activeCard = FirstAvailableCard(); cardPicked = false; }
             ClearAim();
             RefreshUI();
         }
@@ -421,6 +431,7 @@ namespace RoadPuzzle
             if (busy || loading || won || timeUp || Board == null || ui.AnyOverlayOpen) return false;
             if (i < 0 || i >= cards.Count || cards[i].uses <= 0) { SfxPlayer.Play(Sfx.Invalid); return false; }
             if (activeCard != i || pickA.HasValue) { activeCard = i; ClearAim(); SfxPlayer.Play(Sfx.ToolSelect); }
+            cardPicked = true;
             cardDragging = true;
             RefreshUI();
             return true;

@@ -209,3 +209,12 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Rocks: flag `O` (e.g. `2-O`): nothing can be built on them, the bomb clears them (drawn with the tile set's locked decor).
 - Rotate with a line pattern (not mapping onto itself) turns each tile on its own spot; squares turn as one block.
 - Checked in Play mode: L1 (insert preview, turn, drop-in, win), L5 / L42 new-tool popups, L45 push preview + slide. No console errors. Not built yet.
+
+### Fix: "I can not play" — drag cards onto the island (2026-12-07)
+- The user couldn't play: tapping the island needed two taps (one shows the plate, a second on the same spot uses it), and dragging a card did nothing.
+- Added `CardDrag` (GameUI.cs). It lets you drag a card from the bar: the card ghost follows the finger, and the plate shows just above it on the island.
+- Letting go uses the card if the spot is valid (green). For Copy / Hand / Swap, letting go picks the area.
+- If the spot is invalid, the red plate stays so you can move or turn it.
+- New methods in `RoadGameManagerCards.cs`: `BeginCardDrag`, `CardDragMove`, `EndCardDrag`, `PreviewValid`. The hint texts now say "Drag the card onto ...".
+- Tap-to-aim + tap again / ✓ still works.
+- Checked in Play mode with reflection: drag → plate → release used the card (uses 1→0). No console errors. Not built.

@@ -656,6 +656,8 @@ namespace RoadPuzzle
                 btn.targetGraphic = hit;
                 btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => gm.SelectCard(index));
+                var drag = root.gameObject.AddComponent<CardDrag>();
+                drag.gm = gm; drag.ui = this; drag.index = index; drag.tool = t;
                 root.gameObject.AddComponent<PressScale>();
                 slot.root = root; slot.body = body; slot.tile = tile; slot.icon = icon; slot.underline = underline;
                 slot.badge = badge; slot.badgeFace = bFace; slot.badgeShade = bShade; slot.count = count;
@@ -1265,6 +1267,35 @@ namespace RoadPuzzle
 
     /// <summary>Pushes a chunky button's face down while pressed.</summary>
     /// <summary>Lets a tool card be dragged out of the bar and dropped on a tile (a tap still just selects it).</summary>
+    /// <summary>Drag a card from the bar onto the island (its pattern plate follows the finger, letting go uses it).</summary>
+    public class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        public RoadGameManager gm;
+        public GameUI ui;
+        public int index;
+        public ToolType tool;
+        bool on;
+
+        public void OnBeginDrag(PointerEventData e)
+        {
+            on = gm.BeginCardDrag(index);
+            if (on) ui.ShowCardGhost(tool, e.position);
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (on) ui.MoveCardGhost(e.position, gm.CardDragMove(e.position));
+        }
+
+        public void OnEndDrag(PointerEventData e)
+        {
+            if (!on) return;
+            on = false;
+            gm.EndCardDrag(e.position);
+            ui.EndCardGhost(tool, true);
+        }
+    }
+
     public class ChunkyPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         public RectTransform face;

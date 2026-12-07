@@ -254,10 +254,10 @@ namespace RoadPuzzle
                      : c.tool == ToolType.Slide ? "Turn the arrow, tap again or ✓ to push"
                      : "Tap again or ✓ to use it";
             else
-                text = c.tool == ToolType.Insert ? "Drag the road onto the island"
-                     : c.tool == ToolType.Slide ? "Tap the tile to push"
-                     : two ? (c.tool == ToolType.Swap ? "Tap the first area" : c.tool == ToolType.Copy ? "Tap the tiles to copy" : "Tap the tiles to pick up")
-                     : "Drag the pattern onto the island";
+                text = c.tool == ToolType.Insert ? "Drag the card onto the island, or tap where it goes"
+                     : c.tool == ToolType.Slide ? "Drag the card onto the tile to push"
+                     : two ? (c.tool == ToolType.Swap ? "Drag the card onto the first area" : c.tool == ToolType.Copy ? "Drag the card onto the tiles to copy" : "Drag the card onto the tiles to pick up")
+                     : "Drag the card onto the island, or tap where it goes";
             bool canTurn = (pickA.HasValue ? c.tool == ToolType.Copy || c.tool == ToolType.Push : c.CanTurn);
             bool canFlip = !pickA.HasValue && c.CanFlip && (c.tool == ToolType.Insert || c.tool == ToolType.Copy || c.tool == ToolType.Push || !Shapes.FlipSymmetric(c.shape));
             ui.SetStep(c.tool, pickA.HasValue ? 2 : 1, two ? 2 : 1, text, aimAt.HasValue || pickA.HasValue, aimAt.HasValue, canTurn, canFlip);
@@ -396,6 +396,52 @@ namespace RoadPuzzle
                 // a tap on the plate that was already there uses the card
                 if (!aimMoved && downAim.HasValue && downAim == aimAt && delta.magnitude < dragMin) ConfirmAim();
             }
+        }
+
+        // ------------------------------------------------------------ dragging a card from the bar onto the island
+        bool cardDragging;
+
+        public bool BeginCardDrag(int i)
+        {
+            if (busy || loading || won || timeUp || Board == null || ui.AnyOverlayOpen) return false;
+            if (i < 0 || i >= cards.Count || cards[i].uses <= 0) { SfxPlayer.Play(Sfx.Invalid); return false; }
+            if (activeCard != i || pickA.HasValue) { activeCard = i; ClearAim(); SfxPlayer.Play(Sfx.ToolSelect); }
+            cardDragging = true;
+            RefreshUI();
+            return true;
+        }
+
+        /// <summary>The plate follows the dragged card (a little above the finger). True while it is over the island.</summary>
+        public bool CardDragMove(Vector2 screen)
+        {
+            if (!cardDragging) return false;
+            var q = ui.IsOverToolbar(screen) ? null : BoardCellAt(screen + Vector2.up * DragLift * 1.6f);
+            if (q != aimAt) { aimAt = q; UpdatePreview(); RefreshUI(); }
+            return q.HasValue;
+        }
+
+        /// <summary>Let go over the island: the card is used there (Copy / Hand / Swap: the area is picked). Where it
+        /// can't be used the red plate stays, to be moved or turned.</summary>
+        public void EndCardDrag(Vector2 screen)
+        {
+            if (!cardDragging) return;
+            CardDragMove(screen);
+            cardDragging = false;
+            var c = ActiveCard;
+            if (c == null || !aimAt.HasValue) { RefreshUI(); return; }
+            if (PreviewValid()) ConfirmAim();
+            else { SfxPlayer.Play(Sfx.Invalid); RefreshUI(); }
+        }
+
+        bool PreviewValid()
+        {
+            var c = ActiveCard;
+            if (c == null || !aimAt.HasValue) return false;
+            var p = aimAt.Value;
+            if (pickA.HasValue) return Board.CanUseCard(c, pickA.Value, p, pickRot, pickFlip, c.tool == ToolType.Swap ? 0 : aimTurn);
+            var cells = Board.Place(p, c.shape, aimRot, aimFlip);
+            if (ToolInfo.TwoStep(c.tool)) return c.tool == ToolType.Swap ? SwapPickOk(cells) : Board.CanPickArea(c.tool, cells);
+            return Board.CanUseCard(c, p, p, aimRot, aimFlip, c.tool == ToolType.Slide ? aimRot : 0);
         }
 
         void SetAim(Vector2Int? q)

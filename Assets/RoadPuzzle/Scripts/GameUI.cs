@@ -448,7 +448,12 @@ namespace RoadPuzzle
         }
 
         /// <summary>A copy of the card follows the finger (a little above it, so the finger never hides the target).</summary>
-        public void ShowCardGhost(ToolType t, Vector2 screen)
+        // The original shows no card under the finger: the piece itself floats over the island. These stay as no-ops.
+        public void ShowCardGhost(ToolType t, Vector2 screen) { }
+        public void MoveCardGhost(Vector2 screen, bool onTarget) { }
+        public void EndCardGhost(ToolType t, bool used) { }
+
+        void ShowCardGhostOld(ToolType t, Vector2 screen)
         {
             if (!ghost)
             {
@@ -479,7 +484,7 @@ namespace RoadPuzzle
         }
 
         /// <summary>Over a valid tile the card shrinks and fades so the plate on the map takes over.</summary>
-        public void MoveCardGhost(Vector2 screen, bool onTarget)
+        void MoveCardGhostOld(Vector2 screen, bool onTarget)
         {
             if (!ghost) return;
             ghost.anchoredPosition = CanvasPoint(screen + Vector2.up * (Screen.height * 0.06f)) - CanvasRect.rect.center;
@@ -490,7 +495,7 @@ namespace RoadPuzzle
         }
 
         /// <summary>Used: the card vanishes into the map. Not used: it flies back to its slot.</summary>
-        public void EndCardGhost(ToolType t, bool used)
+        void EndCardGhostOld(ToolType t, bool used)
         {
             if (!ghost) return;
             if (ghostAnim != null) StopCoroutine(ghostAnim);

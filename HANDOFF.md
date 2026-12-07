@@ -240,3 +240,4 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - Green dashed lines run from its corners down to the island, and a green patch marks the cells below.
   - Where the piece can't go, everything turns red and the block is tinted with the `RoadPuzzle/Ghost` shader (`RedMat`).
 - Level 1's note now says "Tap the card again to turn it", in both `ClassicLevels.cs` and `Tools/levels2.py`.
+- Removed the card that followed the finger while dragging (a green tile with a ✓, the Insert tool's icon); the original has none. `ShowCardGhost` / `MoveCardGhost` / `EndCardGhost` are now no-ops (the old versions are kept with an `Old` suffix). Only the 3D piece floats over the island.

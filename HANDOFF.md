@@ -241,3 +241,5 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - Where the piece can't go, everything turns red and the block is tinted with the `RoadPuzzle/Ghost` shader (`RedMat`).
 - Level 1's note now says "Tap the card again to turn it", in both `ClassicLevels.cs` and `Tools/levels2.py`.
 - Removed the card that followed the finger while dragging (a green tile with a ✓, the Insert tool's icon); the original has none. `ShowCardGhost` / `MoveCardGhost` / `EndCardGhost` are now no-ops (the old versions are kept with an `Old` suffix). Only the 3D piece floats over the island.
+- **Map rotation locked** (`RoadGameManager.LockMapRotation = true`): `Spin` and `RotateView` do nothing, so swipes and two-finger twists no longer turn the map, and the two turn-map buttons at the top are hidden. Pinch zoom and pan still work.
+- Insert card thumbnails are rendered from the island camera's own angle (`viewRot`, which is part of the cache key), so the piece on the card faces the same way as on the island.

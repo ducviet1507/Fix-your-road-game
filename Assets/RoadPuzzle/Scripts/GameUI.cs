@@ -181,6 +181,9 @@ namespace RoadPuzzle
             turnR.anchorMin = turnR.anchorMax = new Vector2(1, 1); turnR.pivot = new Vector2(1, 1);
             turnR.anchoredPosition = new Vector2(-margin - (size - rot) * 0.5f, rotY);
             turnR.Find("Face/Icon").localScale = new Vector3(-1, 1, 1);   // mirrored = clockwise
+            // the map is locked like the original's: no turning
+            turnL.gameObject.SetActive(false);
+            turnR.gameObject.SetActive(false);
         }
 
         // ------------------------------------------------------------ bottom bar (like the original)

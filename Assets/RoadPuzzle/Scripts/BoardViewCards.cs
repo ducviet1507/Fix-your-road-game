@@ -223,7 +223,10 @@ namespace RoadPuzzle
         public Texture PieceThumb(Card card, int size = 192)
         {
             if (card == null || card.piece == null || !terrainMat) return null;
+            var mainCam = Camera.main;
+            var viewRot = mainCam ? Quaternion.Inverse(transform.rotation) * mainCam.transform.rotation : Quaternion.Euler(48f, -40f, 0f);
             var sb = new System.Text.StringBuilder(theme ? theme.name : "-");
+            sb.Append('@').Append(Mathf.RoundToInt(viewRot.eulerAngles.y)).Append(',').Append(Mathf.RoundToInt(viewRot.eulerAngles.x));
             for (int i = 0; i < card.shape.Length; i++) sb.Append('|').Append(card.shape[i]).Append(card.piece[i].Mask).Append(card.piece[i].height).Append(card.piece[i].isRamp ? (int)card.piece[i].rampUp : 9);
             string key = sb.ToString();
             if (thumbs.TryGetValue(key, out var have) && have) return have;
@@ -250,7 +253,7 @@ namespace RoadPuzzle
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
-            cam.transform.rotation = Quaternion.Euler(48f, -40f, 0f);
+            cam.transform.rotation = viewRot;   // seen exactly like the island (g has no rotation)
             cam.transform.position = bounds.center - cam.transform.forward * 30f;
             cam.nearClipPlane = 1f; cam.farClipPlane = 60f;
             // fit the block's corners into the picture

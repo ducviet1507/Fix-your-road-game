@@ -1024,7 +1024,7 @@ namespace RoadPuzzle
         /// <summary>Turns the map a quarter turn: +1 clockwise, -1 counter-clockwise (as seen on screen).</summary>
         public void RotateView(int dir)
         {
-            if (ui.AnyOverlayOpen || loading) return;
+            if (LockMapRotation || ui.AnyOverlayOpen || loading) return;
             SfxPlayer.Play(Sfx.UIButton);
             targetYaw = SnapYaw(targetYaw) - dir * 90f;
         }
@@ -1050,8 +1050,12 @@ namespace RoadPuzzle
             targetYaw = SnapYaw(viewYaw);
         }
 
+        /// <summary>The map keeps one view angle (the cards' pictures and pieces always match the island).</summary>
+        const bool LockMapRotation = true;
+
         void Spin(float degrees)
         {
+            if (LockMapRotation) return;
             viewYaw += degrees;
             targetYaw = viewYaw;
             FitCamera();

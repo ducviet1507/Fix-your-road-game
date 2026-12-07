@@ -267,3 +267,7 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - `Tools/check10.py` verifies all 10 without turning: all OK. The C# AutoSolver also solves all 10 (19 ms – 3 s).
 - **Demo build:** `LevelLibrary.DemoLevelCount = 10` keeps only the first 10 levels; the HUD shows "LEVEL x OF 10". Levels 11–50 stay in `ClassicLevels.cs` and still need their orientations written into the cards if they come back. Partial results from the interrupted `Tools/bake.py`-style run: L15 needs its copy pattern vertical (`#|#`); L33 had no solution even with turning in the Python solver.
 - Level 1's note is now just "Drag the road piece onto the gap."
+- **L1 and L2 redone after the video** (re-read at 0:31–0:46 and 0:51–1:06):
+  - L1 is 8×7. The car's road comes in from the east edge, the flag road comes down from the north edge, and the corner and the cell before it are gaps. A channel of holes runs south from the corner to the lake in the south-west.
+  - L2 is 8×8. A big lake fills the west and middle; the road runs south down its east side and jogs east to the car on the south edge; four N-S straight gaps, four straight cards.
+  - L3–L10 were already built from the same frames (route shape, terrain, rocks, holes, card set). Tile positions are approximate, because the video's camera hides cells behind trees.

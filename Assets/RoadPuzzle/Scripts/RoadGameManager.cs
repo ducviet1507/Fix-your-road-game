@@ -191,7 +191,7 @@ namespace RoadPuzzle
         /// <summary>Animated level change (next level, level select): old island leaves, theme fades, new island arrives.</summary>
         public void GoToLevel(int index)
         {
-            if (transitioning) return;
+            if (transitioning || loading) return;   // (stopping the splash half-way would leave the loading screen up)
             StopAllCoroutines();
             StartCoroutine(TransitionTo(index));
         }

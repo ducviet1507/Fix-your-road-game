@@ -243,3 +243,5 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Removed the card that followed the finger while dragging (a green tile with a ✓, the Insert tool's icon); the original has none. `ShowCardGhost` / `MoveCardGhost` / `EndCardGhost` are now no-ops (the old versions are kept with an `Old` suffix). Only the 3D piece floats over the island.
 - **Map rotation locked** (`RoadGameManager.LockMapRotation = true`): `Spin` and `RotateView` do nothing, so swipes and two-finger twists no longer turn the map, and the two turn-map buttons at the top are hidden. Pinch zoom and pan still work.
 - Insert card thumbnails are rendered from the island camera's own angle (`viewRot`, which is part of the cache key), so the piece on the card faces the same way as on the island.
+- `GoToLevel` now does nothing while the opening splash is loading. Calling it mid-splash stopped the splash coroutine and left the loading screen up forever (found while testing).
+- Level 1 checked in Play mode. Solution: straight card turned once into the gap next to the car's road, then the bend card turned twice into the corner under the flag's road. `won` becomes true.

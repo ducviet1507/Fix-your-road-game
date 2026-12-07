@@ -641,9 +641,11 @@ namespace RoadPuzzle
             }
         }
 
-        GameObject CreateCell(Vector2Int p)
+        GameObject CreateCell(Vector2Int p) => CreateCellView(p, board[p]);
+
+        /// <summary>A cell's decoration (road piece, trees, house, ...) for a given tile; also used for card ghosts.</summary>
+        GameObject CreateCellView(Vector2Int p, Cell c)
         {
-            var c = board[p];
             var root = new GameObject($"Cell_{p.x}_{p.y}");
             root.transform.SetParent(transform, false);
             root.transform.localPosition = CellPos(p);

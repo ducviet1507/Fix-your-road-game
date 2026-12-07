@@ -433,6 +433,8 @@ namespace RoadPuzzle
             else { SfxPlayer.Play(Sfx.Invalid); RefreshUI(); }
         }
 
+        public Texture CardThumb(Card c) => view ? view.PieceThumb(c) : null;
+
         bool PreviewValid()
         {
             var c = ActiveCard;

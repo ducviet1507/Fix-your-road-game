@@ -609,20 +609,30 @@ namespace RoadPuzzle
                 var body = Rect("Body", root); Stretch(body);
 
                 float tileSize = Mathf.Min(w - 12f, 132f);
-                var tile = Img("Tile", body, rounded, new Color(1, 1, 1, 0.08f));
-                Anchor(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(tileSize, tileSize));
+                // the original's card: a dark square, the tool in white with its pattern beside it (Insert: the piece itself)
+                var tile = Img("Tile", body, rounded, new Color(1, 1, 1, 0.07f));
+                Anchor(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(tileSize, tileSize));
                 Image icon;
-                if (t == ToolType.Insert)
+                Texture thumb = t == ToolType.Insert ? gm.CardThumb(card) : null;
+                if (thumb)
+                {
+                    icon = Icon(tile.transform, null, 1, Color.clear);
+                    var raw = new GameObject("Piece", typeof(RectTransform)).AddComponent<RawImage>();
+                    raw.transform.SetParent(tile.transform, false);
+                    raw.texture = thumb; raw.raycastTarget = false;
+                    Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * tileSize * 0.86f);
+                }
+                else if (t == ToolType.Insert)
                 {
                     icon = Icon(tile.transform, null, 1, Color.clear);
                     DrawPiece(tile.rectTransform, card, tileSize * 0.8f);
                 }
                 else
                 {
-                    icon = Icon(tile.transform, ToolIcon(t), tileSize * 0.42f, Color.white);
-                    icon.rectTransform.anchoredPosition = new Vector2(-tileSize * 0.18f, tileSize * 0.16f);
+                    icon = Icon(tile.transform, ToolIcon(t), tileSize * 0.4f, Color.white);
+                    icon.rectTransform.anchoredPosition = new Vector2(-tileSize * 0.2f, 0f);
                     if (t == ToolType.Rotate) icon.rectTransform.localScale = new Vector3(-1, 1, 1);
-                    DrawPattern(tile.rectTransform, card.shape, new Vector2(tileSize * 0.2f, -tileSize * 0.2f), tileSize * 0.44f, ToolInfo.Color(t));
+                    DrawPattern(tile.rectTransform, card.shape, new Vector2(tileSize * 0.22f, 0f), tileSize * 0.36f, Color.white);
                 }
 
                 const float bs = 50f;
@@ -639,9 +649,13 @@ namespace RoadPuzzle
                 Stretch(count.rectTransform);
                 var slot = new ToolSlot { tool = t };
 
-                var underline = Img("Underline", body, rounded, new Color32(80, 170, 255, 255));
-                Anchor(underline.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(tileSize * 0.7f, 8));
-                underline.type = Image.Type.Simple; underline.raycastTarget = false;
+                var underline = Img("Underline", body, null, new Color32(56, 150, 255, 255));
+                Anchor(underline.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, -6), new Vector2(tileSize, 6));
+                underline.raycastTarget = false;
+                var notch = Img("Notch", underline.transform, null, new Color32(56, 150, 255, 255));
+                Anchor(notch.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(16, 16));
+                notch.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+                notch.raycastTarget = false;
 
                 var dots = Rect("Dots", body);
                 Anchor(dots, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(tileSize, 18));
@@ -665,7 +679,7 @@ namespace RoadPuzzle
             }
         }
 
-        /// <summary>The card's pattern as little squares (the original's dots on the card).</summary>
+        /// <summary>The card's pattern as little white tiles seen at an angle, like the original's card art.</summary>
         void DrawPattern(RectTransform parent, Vector2Int[] shape, Vector2 center, float box, Color col)
         {
             int minX = 0, maxX = 0, minY = 0, maxY = 0;
@@ -673,11 +687,19 @@ namespace RoadPuzzle
             int n = Mathf.Max(maxX - minX + 1, maxY - minY + 1, 2);
             float cell = box / n;
             var mid = new Vector2((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
+            // squash, then turn 45°: a flat grid seen from the island camera's angle
+            var iso = Rect("Iso", parent);
+            Anchor(iso, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), center, Vector2.one * box);
+            iso.localScale = new Vector3(1f, 0.62f, 1f);
+            var rot = Rect("Turn", iso);
+            Anchor(rot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * box);
+            rot.localRotation = Quaternion.Euler(0, 0, 45);
+            rot.localScale = Vector3.one * 1.2f;
             foreach (var o in shape)
             {
-                var sq = Img("Dot", parent, rounded, Color.Lerp(col, Color.white, 0.35f));
-                sq.type = Image.Type.Simple; sq.raycastTarget = false;
-                Anchor(sq.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), center + ((Vector2)o - mid) * cell, Vector2.one * cell * 0.78f);
+                var sq = Img("Dot", rot, null, col);
+                sq.raycastTarget = false;
+                Anchor(sq.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), ((Vector2)o - mid) * cell, Vector2.one * cell * 0.8f);
             }
         }
 
@@ -728,14 +750,14 @@ namespace RoadPuzzle
                 var s = slots[i];
                 var col = ToolInfo.Color(s.tool);
 
-                s.tile.color = sel ? Color.Lerp(col, Color.black, 0.15f) : new Color(1f, 1f, 1f, n > 0 ? 0.1f : 0.03f);
-                if (s.icon) s.icon.color = new Color(1f, 1f, 1f, n == 0 ? 0.22f : sel ? 1f : any ? 0.6f : 0.9f);
+                s.tile.color = new Color(1f, 1f, 1f, n == 0 ? 0.03f : sel ? 0.16f : 0.07f);
+                if (s.icon && s.tool != ToolType.Insert) s.icon.color = new Color(1f, 1f, 1f, n == 0 ? 0.3f : sel ? 1f : 0.85f);
                 var cg = s.tile.GetComponent<CanvasGroup>();
                 if (!cg) cg = s.tile.gameObject.AddComponent<CanvasGroup>();
                 cg.alpha = n == 0 ? 0.35f : 1f;
-                s.underline.enabled = sel;
-                s.body.localScale = Vector3.one * (sel ? 1.08f : 1f);
-                s.body.anchoredPosition = new Vector2(0, sel ? 6f : 0f);
+                s.underline.gameObject.SetActive(sel);
+                s.body.localScale = Vector3.one;
+                s.body.anchoredPosition = Vector2.zero;
 
                 s.count.text = n.ToString();
                 s.badgeFace.color = n == 0 ? new Color32(150, 158, 176, 255) : Color.white;
@@ -747,9 +769,9 @@ namespace RoadPuzzle
                 if (s.dots)
                 {
                     s.dots.gameObject.SetActive(useDots);
-                    while (s.dots.childCount < n) { var d = Img("Dot", s.dots, circle, Color.white); d.rectTransform.sizeDelta = new Vector2(14, 14); d.raycastTarget = false; }
+                    while (s.dots.childCount < n) { var d = Img("Dot", s.dots, null, Color.white); d.rectTransform.sizeDelta = new Vector2(12, 12); d.rectTransform.localRotation = Quaternion.Euler(0, 0, 45); d.raycastTarget = false; }
                     for (int k = s.dots.childCount - 1; k >= n; k--) DestroyImmediate(s.dots.GetChild(k).gameObject);
-                    Color dc = sel ? (Color)new Color32(110, 190, 255, 255) : new Color(1f, 1f, 1f, 0.85f);
+                    Color dc = sel ? (Color)new Color32(70, 165, 255, 255) : (Color)new Color32(52, 92, 150, 255);
                     foreach (Transform d in s.dots) d.GetComponent<Image>().color = dc;
                 }
                 if (s.lastCount >= 0 && n < s.lastCount)

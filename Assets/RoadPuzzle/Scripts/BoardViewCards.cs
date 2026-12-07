@@ -32,55 +32,212 @@ namespace RoadPuzzle
             previewGos.Clear();
         }
 
-        /// <summary>Plates over the cells a card would touch. ghost = tiles that would be put down there (drawn as road lines).</summary>
+        Material slabOkMat, slabBadMat, slabEdgeMat, guideMat, glowOkMat, glowBadMat;
+        static Mesh cubeMesh;
+
+        void EnsureSlabMats()
+        {
+            EnsurePreviewMats();
+            if (slabOkMat) return;
+            var overlay = Shader.Find("RoadPuzzle/Overlay");
+            if (!overlay) overlay = Shader.Find("Sprites/Default");
+            var flat = Shader.Find("Sprites/Default");
+            slabOkMat = new Material(overlay) { mainTexture = roundTex, color = new Color(0.1f, 0.11f, 0.24f, 0.62f) };
+            slabBadMat = new Material(overlay) { mainTexture = roundTex, color = new Color(0.78f, 0.12f, 0.18f, 0.6f) };
+            slabEdgeMat = new Material(overlay) { mainTexture = frameTex, color = new Color(1f, 1f, 1f, 0.9f) };
+            guideMat = new Material(flat) { color = new Color(1f, 1f, 1f, 0.85f) };
+            glowOkMat = new Material(flat) { color = new Color(0.45f, 1f, 0.4f, 0.22f) };
+            glowBadMat = new Material(flat) { color = new Color(1f, 0.3f, 0.3f, 0.26f) };
+            if (!cubeMesh) cubeMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        }
+
+        GameObject Box(string name, Transform parent, Material mat, Vector3 pos, Vector3 size)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = size;
+            go.GetComponent<MeshFilter>().sharedMesh = cubeMesh;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return go;
+        }
+
+        /// <summary>A dashed white line straight down from a floating preview to the ground (the original's guide lines).</summary>
+        void DashLine(Transform parent, Vector3 top, float bottomY)
+        {
+            const float dash = 0.07f, gap = 0.06f;
+            for (float y = top.y - dash * 0.5f; y > bottomY + dash * 0.3f; y -= dash + gap)
+                Box("Dash", parent, guideMat, new Vector3(top.x, y, top.z), new Vector3(0.025f, dash, 0.025f));
+        }
+
+        /// <summary>
+        /// The original's card preview: the card's footprint floats above the island as a dark see-through slab with a
+        /// white outline (red where the card can't be used) and the tool icon, dashed lines going down to the cells.
+        /// Pieces that would be put down (Insert / Copy / Hand) float there as the real blocks, a glow column under them.
+        /// </summary>
         public void ShowCardPreview(List<Vector2Int> cells, bool ok, Color col, List<KeyValuePair<Vector2Int, Cell>> ghost, Sprite icon, int arrowDir)
         {
             ClearCardPreview();
-            EnsurePreviewMats();
-            previewOkMat.color = new Color(col.r, col.g, col.b, 0.72f);
-            previewEdgeMat.color = ok ? Color.Lerp(col, Color.white, 0.45f) : new Color(1f, 0.55f, 0.55f, 1f);
+            EnsureSlabMats();
             var ghostAt = new Dictionary<Vector2Int, Cell>();
             if (ghost != null) foreach (var kv in ghost) ghostAt[kv.Key] = kv.Value;
+
+            // one height for the whole footprint, a little above the highest thing under it
+            float under = HeightUnit;
+            foreach (var p in cells) under = Mathf.Max(under, SurfaceY(p));
+            bool lifting = false;
+            foreach (var kv in ghostAt) if (!kv.Value.IsEmpty) { lifting = true; break; }
+            float floatY = under + (lifting ? 0.8f : 0.42f);
+
+            var root = new GameObject("CardPreview");
+            root.transform.SetParent(transform, false);
+            previewGos.Add(root);
+
+            bool anyGhost = false;
+            foreach (var kv in ghostAt) if (!kv.Value.IsEmpty) { anyGhost = true; break; }
+            if (anyGhost)
+            {
+                var g = PieceGhost(ghost, floatY - 0.02f);
+                g.transform.SetParent(root.transform, false);
+            }
+
             for (int i = 0; i < cells.Count; i++)
             {
                 var p = cells[i];
-                bool pivot = i == 0 || (cells.Count > 0 && p == cells[0]);
-                float yaw = arrowDir >= 0 ? arrowDir * 90f : float.NaN;
-                var go = TargetTile("CardPlate", p, (arrowDir >= 0 || (pivot && !ghostAt.ContainsKey(p))) ? icon : null, yaw, ok ? previewOkMat : previewBadMat, previewEdgeMat, 0.5f);
-                if (ghostAt.TryGetValue(p, out var gc)) DrawGhostRoad(go.transform.Find("Float"), gc);
-                previewGos.Add(go);
+                var at = CellPos(p);
+                float ground = SurfaceY(p);
+                bool hasGhost = ghostAt.TryGetValue(p, out var gc) && !gc.IsEmpty;
+                if (hasGhost)
+                {
+                    // the block floats over its cell; a soft glow column joins it to the ground
+                    float h = floatY - ground;
+                    if (h > 0.02f)
+                        Box("Glow", root.transform, ok ? glowOkMat : glowBadMat, at + Vector3.up * (ground + h * 0.5f), new Vector3(0.9f, h, 0.9f));
+                    var edge = FlatQuad("Frame", root.transform, ok ? slabEdgeMat : previewBadMat, 1.04f);
+                    edge.transform.localPosition = at + Vector3.up * (floatY - 0.02f + TopY(gc) + 0.02f);
+                    continue;
+                }
+                var slab = FlatQuad("Slab", root.transform, ok ? slabOkMat : slabBadMat, 0.96f);
+                slab.transform.localPosition = at + Vector3.up * floatY;
+                var frame = FlatQuad("Frame", root.transform, slabEdgeMat, 1.0f);
+                frame.transform.localPosition = at + Vector3.up * (floatY + 0.004f);
+                foreach (var cx in new[] { -0.4f, 0.4f })
+                    foreach (var cz in new[] { -0.4f, 0.4f })
+                        DashLine(root.transform, at + new Vector3(cx, floatY - 0.01f, cz), ground);
+                bool pivot = i == 0;
+                if (icon && (pivot || arrowDir >= 0))
+                {
+                    var iconGo = new GameObject("Icon");
+                    iconGo.transform.SetParent(root.transform, false);
+                    iconGo.transform.localPosition = at + Vector3.up * (floatY + 0.01f);
+                    float yaw = arrowDir >= 0 ? arrowDir * 90f : CameraYaw;
+                    if (arrowDir < 0) billboards.Add(iconGo.transform);
+                    iconGo.transform.localRotation = Quaternion.Euler(90f, yaw, 0f);
+                    var sr = iconGo.AddComponent<SpriteRenderer>();
+                    sr.sharedMaterial = iconMat;
+                    sr.sprite = icon;
+                    sr.color = ok ? Color.white : new Color(1f, 0.85f, 0.85f, 1f);
+                    float units = icon.rect.width / icon.pixelsPerUnit;
+                    iconGo.transform.localScale = Vector3.one * (0.5f / Mathf.Max(0.01f, units));
+                }
             }
         }
 
-        /// <summary>White road lines of a piece on its plate (the original shows the piece itself floating there).</summary>
-        void DrawGhostRoad(Transform parent, Cell c)
+        /// <summary>Real blocks for a set of tiles (cell → tile), floating rise above the board's base: the island's ground
+        /// block plus each tile's road piece / decoration. No colliders.</summary>
+        GameObject PieceGhost(List<KeyValuePair<Vector2Int, Cell>> tiles, float rise)
         {
-            if (!parent) return;
-            int m = c.Mask;
-            float w = 0.2f;
-            var core = FlatQuad("Road", parent, previewRoadMat, w);
-            core.transform.localPosition = Vector3.up * 0.012f;
-            for (int d = 0; d < 4; d++)
+            var root = new GameObject("CardGhost");
+            root.transform.SetParent(transform, false);
+            var hs = new Dictionary<Vector2Int, int>();
+            foreach (var kv in tiles)
             {
-                if ((m & (1 << d)) == 0) continue;
-                var arm = FlatQuad("Arm", parent, previewRoadMat, 1f);
-                var dv = DirUtil.World((Dir)d);
-                arm.transform.localPosition = dv * 0.22f + Vector3.up * 0.012f;
-                arm.transform.localScale = new Vector3(d % 2 == 1 ? 0.44f : w, d % 2 == 1 ? w : 0.44f, 1f);
+                if (kv.Value.IsEmpty) continue;
+                hs[kv.Key] = Mathf.Max(0, kv.Value.height);
             }
-            if (c.isRamp)
+            // the block's foot (TerrainBuilder.Bottom = 0) sits at rise
+            root.transform.localPosition = Vector3.up * rise;
+            var block = new GameObject("Block", typeof(MeshFilter), typeof(MeshRenderer));
+            block.transform.SetParent(root.transform, false);
+            block.GetComponent<MeshRenderer>().sharedMaterials = new[] { terrainMat, waterMat };
+            block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => hs.TryGetValue(q, out var h) ? h : -1, new List<Vector2Int>(hs.Keys), Vector3.zero);
+            foreach (var kv in tiles)
             {
-                // an arrow up the ramp
-                var tip = FlatQuad("RampUp", parent, previewRoadMat, 0.16f);
-                tip.transform.localPosition = DirUtil.World(c.rampUp) * 0.36f + Vector3.up * 0.014f;
-                tip.transform.localRotation = Quaternion.Euler(90f, 45f, 0f);
+                if (kv.Value.IsEmpty || kv.Value.IsWater) continue;
+                GameObject v;
+                try { v = CreateCellView(kv.Key, kv.Value); }
+                catch (System.Exception) { continue; }
+                if (!v) continue;
+                v.transform.SetParent(root.transform, false);
+                v.transform.localPosition = CellPos(kv.Key);
+                foreach (var c in v.GetComponentsInChildren<Collider>()) DestroyImmediate(c);
+                var cr = v.GetComponent<CellRef>();
+                if (cr) DestroyImmediate(cr);
             }
-            if (c.height > 1)
+            return root;
+        }
+
+        // ------------------------------------------------------------ card thumbnails (Insert cards show their piece)
+        readonly Dictionary<string, RenderTexture> thumbs = new Dictionary<string, RenderTexture>();
+
+        /// <summary>The road piece of an Insert card rendered as a little 3D block, like the original's card art.</summary>
+        public Texture PieceThumb(Card card, int size = 192)
+        {
+            if (card == null || card.piece == null || !terrainMat) return null;
+            var sb = new System.Text.StringBuilder(theme ? theme.name : "-");
+            for (int i = 0; i < card.shape.Length; i++) sb.Append('|').Append(card.shape[i]).Append(card.piece[i].Mask).Append(card.piece[i].height).Append(card.piece[i].isRamp ? (int)card.piece[i].rampUp : 9);
+            string key = sb.ToString();
+            if (thumbs.TryGetValue(key, out var have) && have) return have;
+
+            var tiles = new List<KeyValuePair<Vector2Int, Cell>>();
+            for (int i = 0; i < card.shape.Length; i++)
             {
-                // raised piece: a second, smaller square marks the extra level
-                var hi = FlatQuad("High", parent, previewEdgeMat, 0.5f);
-                hi.transform.localPosition = Vector3.up * 0.016f;
+                var c = card.piece[i];
+                if (c.height <= 0) c.height = 1;
+                tiles.Add(new KeyValuePair<Vector2Int, Cell>(card.shape[i], c));
             }
+            var g = PieceGhost(tiles, 0f);
+            g.transform.SetParent(null, false);
+            g.transform.position = new Vector3(5000f, 0f, 5000f);
+            g.transform.rotation = Quaternion.identity;
+            g.transform.localScale = Vector3.one;
+
+            var bounds = new Bounds(g.transform.position, Vector3.zero);
+            foreach (var r in g.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
+
+            var camGo = new GameObject("ThumbCam");
+            var cam = camGo.AddComponent<Camera>();
+            cam.enabled = false;
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            cam.transform.rotation = Quaternion.Euler(48f, -40f, 0f);
+            cam.transform.position = bounds.center - cam.transform.forward * 30f;
+            cam.nearClipPlane = 1f; cam.farClipPlane = 60f;
+            // fit the block's corners into the picture
+            float half = 0.1f;
+            var e = bounds.extents;
+            for (int k = 0; k < 8; k++)
+            {
+                var corner = bounds.center + new Vector3((k & 1) == 0 ? -e.x : e.x, (k & 2) == 0 ? -e.y : e.y, (k & 4) == 0 ? -e.z : e.z);
+                var lp = cam.transform.InverseTransformPoint(corner);
+                half = Mathf.Max(half, Mathf.Abs(lp.x), Mathf.Abs(lp.y));
+            }
+            cam.orthographicSize = half * 1.08f;
+            var rt = new RenderTexture(size, size, 16, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "Thumb" };
+            var fog = RenderSettings.fog;
+            RenderSettings.fog = false;
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.targetTexture = null;
+            RenderSettings.fog = fog;
+            DestroyImmediate(camGo);
+            DestroyImmediate(g);
+            thumbs[key] = rt;
+            return rt;
         }
 
         // ------------------------------------------------------------ the picked area of a two-step card

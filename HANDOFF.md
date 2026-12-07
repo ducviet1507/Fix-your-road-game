@@ -218,3 +218,15 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - New methods in `RoadGameManagerCards.cs`: `BeginCardDrag`, `CardDragMove`, `EndCardDrag`, `PreviewValid`. The hint texts now say "Drag the card onto ...".
 - Tap-to-aim + tap again / ✓ still works.
 - Checked in Play mode with reflection: drag → plate → release used the card (uses 1→0). No console errors. Not built.
+
+### Card bar + board preview restyled like the original (2026-12-07)
+- **Cards** (`GameUI.BuildCards`):
+  - Dark square tiles (no tool-coloured fill). Non-road cards show a white tool icon with the footprint as white tiles at an angle (`DrawPattern`, a squashed 45° grid).
+  - Insert cards show their road piece as a small 3D block. `BoardView.PieceThumb` renders it to a RenderTexture with an off-screen orthographic camera (cached per theme and piece); `DrawPiece` is the fallback.
+  - Uses are small blue diamonds above each card. The selected card gets a lighter tile and a blue underline with a notch.
+- **Board preview** (`BoardViewCards.ShowCardPreview`):
+  - The footprint floats above the island as a dark see-through slab with a white outline (red when the card can't be used), the tool icon on the pivot, and dashed white lines down to the cells.
+  - Insert / Copy / Hand pieces float there as real blocks (`PieceGhost`: island block mesh + `CreateCellView` decoration, no colliders), with a green / red glow column under them.
+- `BoardView.CreateCell(p)` now calls `CreateCellView(p, cell)`.
+- Not done yet: the original's tooltip over the selected card (PC hover), and restyling the ⟲ ⇋ ⟳ buttons and the hint pill (they are mobile additions).
+- Checked in Play mode (screenshots of L1 and L6). Not built.

@@ -193,3 +193,16 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - `BoardView.RebuildAll()` now keeps every cell view whose tile is unchanged (same `Cell`, active, not detached / in a hole / lifted, at rest at `CellPos`, no rotation). Only changed / moved tiles are re-created; `RefreshDirtAround` runs for each rebuilt tile so kept dirt-road neighbours update their trench ends. Before, every Move / Swap / Copy re-created the whole forest the moment the block landed, which read as the trees around the block jumping.
 - The landing squash now runs on the freshly built view (`SquashCell(p)` after `RebuildAll`) in `AnimateSwapLift`, `AnimateSwapCarry`, `AnimateMoveCarry` and `AnimateCopyLift`; before, RebuildAll destroyed the squashing view on the same frame so the block snapped.
 - Verified in Play mode (L3 Move, L4 Swap, L5 Copy): only the target tiles get new GameObjects; all others keep their instance IDs. No console errors.
+
+## Original tools: cards with footprints (2026-12-07, in progress)
+- Rules doc: project doc `claude/original-tool-rules.md` (approved by the user).
+- `ToolType` now: Push (= HAND), Rotate, Swap, Copy, Destroy (= BOMB), Raise, Lower, **Insert** (road piece card), **Slide** (= PUSH, slides a row).
+- `Cards.cs`: `Card` (tool, uses, footprint `shape`, Insert `piece`), `Shapes` (pattern codes `1 2 3 4 d sq x 3x3 L T ...` or rows like `#.|##`, turning / flipping offsets and tiles).
+- `LevelLibrary`: `T(tool, n, shape)` and `Road(piece, n)` (piece rows split by `|`, cells by spaces, e.g. `"1a 1c"`).
+- Empty cells: token `_` (height -1). Bomb and Hand leave them; Insert / Copy / Hand put tiles on empty cells or plain ground (`Board.Buildable`). The island mesh leaves them open (`ShownHeight` -1). The decorative border ring is off (`BorderRing = 0`): the island is just the board, like the original.
+- `BoardCards.cs`: `Board.UseCard(card, a, b, rot, flip, turn)` = Insert / Bomb / CarryArea (Copy, Hand) / RotateArea (turns the block round its middle) / SwapArea / SlideArea (direction = turn) / ShiftArea. All-or-nothing.
+- `RoadGameManagerCards.cs`: card selection, the plate under the finger (green / red, road piece drawn on it), tap the same spot again or ✓ to use, ⟲ ⟳ and flip buttons above the hint, two-step Copy / Hand / Swap, undo + **redo**. Old drag-to-use / rope-pull input (`RoadGameManagerAim.cs`, `RoadGameManagerPull.cs`) and `Editor/LevelGenerator.cs` were deleted.
+- `BoardViewCards.cs`: preview plates, picked-area lift, one animation per card (drop-in, blast, carry, turn, slide with fall-off, column shift).
+- `GameUI`: card bar (tool icon + pattern dots; Insert cards draw their road piece), uses dots above, Undo + Redo left, Restart right.
+- `AutoSolver` works on cards (Editor AUTO SOLVE + `EditorTools.LevelSolver`).
+- Levels still the old 50 until the transcription from the video is done.

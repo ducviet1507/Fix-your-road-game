@@ -5,7 +5,9 @@ namespace RoadPuzzle
     /// <summary>Grid directions. N = +Z, E = +X, S = -Z, W = -X. Mask bits: N=1, E=2, S=4, W=8.</summary>
     public enum Dir { N = 0, E = 1, S = 2, W = 3 }
 
-    public enum ToolType { Push, Rotate, Swap, Copy, Destroy, Raise, Lower }
+    /// <summary>The original game's tools. Push = the hand (pick tiles up, put them down elsewhere), Slide = the push card
+    /// (slides a line of tiles one step), Insert = a road piece card, Destroy = the bomb.</summary>
+    public enum ToolType { Push, Rotate, Swap, Copy, Destroy, Raise, Lower, Insert, Slide }
 
     public static class DirUtil
     {
@@ -32,7 +34,7 @@ namespace RoadPuzzle
     [System.Serializable]
     public struct Cell
     {
-        public int height;     // 0 = water (empty). 1..Board.MaxHeight = ground level
+        public int height;     // -1 = empty (no tile: a hole you see through), 0 = lake water, 1..Board.MaxHeight = ground level
         public int roadMask;   // road openings, N=1 E=2 S=4 W=8
         public bool isRamp;    // ramp road: low side = height, high side (rampUp) = height + 1
         public Dir rampUp;
@@ -51,7 +53,9 @@ namespace RoadPuzzle
         public bool star;       // optional star on the road: a vehicle driving over it collects it
         public int house;       // 0 none, 1 = a house, 2 = a town block (tall), 3 = a barn: scenery on a fixed tile
 
-        public bool IsWater => height <= 0;
+        public bool IsWater => height <= 0;      // no ground: lake or empty
+        public bool IsEmpty => height < 0;       // a hole: bombed / picked up / never there (Insert, Hand and Copy fill it)
+        public bool IsLake => height == 0;
         public bool HasRoad => !IsWater && (isRamp || roadMask != 0);
         public int Mask => isRamp ? (DirUtil.Bit(rampUp) | DirUtil.Bit(DirUtil.Opp(rampUp))) : roadMask;
         public int EdgeHeight(Dir side)
@@ -66,19 +70,31 @@ namespace RoadPuzzle
 
     public static class ToolInfo
     {
-        public static string Name(ToolType t) => t == ToolType.Push ? "MOVE" : t.ToString().ToUpper();
+        public static string Name(ToolType t)
+        {
+            switch (t)
+            {
+                case ToolType.Push: return "HAND";
+                case ToolType.Destroy: return "BOMB";
+                case ToolType.Slide: return "PUSH";
+                case ToolType.Insert: return "ROAD";
+                default: return t.ToString().ToUpper();
+            }
+        }
 
         public static string Description(ToolType t)
         {
             switch (t)
             {
-                case ToolType.Push: return "Pick up a tile and put it down on any water gap. Where it stood becomes water.";
-                case ToolType.Rotate: return "Turn a tile 90° clockwise.";
-                case ToolType.Swap: return "Pick two tiles and swap them.";
-                case ToolType.Copy: return "Pick a tile, then paste a copy of it onto another tile.";
-                case ToolType.Destroy: return "Blow a tile up. It leaves a water gap behind.";
-                case ToolType.Raise: return "Pull a tile up one level: press it and drag up, let go past the mark.";
-                case ToolType.Lower: return "Lower a tile one level.";
+                case ToolType.Insert: return "Put the piece on the card onto empty ground. Turn it first if you need to.";
+                case ToolType.Destroy: return "Blow up the tiles under the bomb's pattern. They leave empty holes.";
+                case ToolType.Copy: return "Pick tiles, then put a copy of them onto empty ground.";
+                case ToolType.Push: return "Pick tiles up and put them down somewhere else. They leave holes behind.";
+                case ToolType.Rotate: return "Turn the tiles under the pattern a quarter turn.";
+                case ToolType.Swap: return "Pick two areas: they trade places.";
+                case ToolType.Slide: return "Push a row of tiles one step. The row slides until the first hole; at the edge the last tile falls off.";
+                case ToolType.Raise: return "Lift the tiles under the pattern one level.";
+                case ToolType.Lower: return "Sink the tiles under the pattern one level.";
             }
             return "";
         }
@@ -87,27 +103,33 @@ namespace RoadPuzzle
         {
             switch (t)
             {
-                case ToolType.Push: return "Drag a tile onto a water gap";
-                case ToolType.Swap: return "Tap the first tile to swap";
-                case ToolType.Copy: return "Tap the tile to copy";
-                case ToolType.Raise: return "Press a tile and pull it up";
-                default: return "Tap a tile to aim, tap it again to " + (t == ToolType.Destroy ? "blow it up" : t == ToolType.Rotate ? "turn it" : t.ToString().ToLower() + " it");
+                case ToolType.Copy: return "Tap the tiles to copy";
+                case ToolType.Push: return "Tap the tiles to pick up";
+                case ToolType.Swap: return "Tap the first area";
+                case ToolType.Slide: return "Tap a tile, turn the arrow, tap again";
+                default: return "Tap to aim, tap again to use";
             }
         }
 
+        /// <summary>Card / marker colour, after the original (rotate yellow, copy cyan, push magenta, bomb purple...).</summary>
         public static Color Color(ToolType t)
         {
             switch (t)
             {
-                case ToolType.Push: return new Color32(255, 159, 67, 255);
-                case ToolType.Rotate: return new Color32(84, 160, 255, 255);
-                case ToolType.Swap: return new Color32(165, 94, 234, 255);
-                case ToolType.Copy: return new Color32(38, 196, 186, 255);
-                case ToolType.Destroy: return new Color32(238, 82, 83, 255);
+                case ToolType.Insert: return new Color32(86, 190, 120, 255);
+                case ToolType.Destroy: return new Color32(122, 62, 170, 255);
+                case ToolType.Copy: return new Color32(38, 190, 220, 255);
+                case ToolType.Push: return new Color32(70, 130, 245, 255);
+                case ToolType.Rotate: return new Color32(244, 182, 38, 255);
+                case ToolType.Swap: return new Color32(255, 128, 64, 255);
+                case ToolType.Slide: return new Color32(226, 64, 182, 255);
                 case ToolType.Raise: return new Color32(76, 196, 104, 255);
                 case ToolType.Lower: return new Color32(176, 124, 84, 255);
             }
             return UnityEngine.Color.white;
         }
+
+        /// <summary>Tools that are used in two steps: pick an area, then put it down / pick the second area.</summary>
+        public static bool TwoStep(ToolType t) => t == ToolType.Copy || t == ToolType.Push || t == ToolType.Swap;
     }
 }

@@ -5,7 +5,9 @@ namespace RoadPuzzle
     {
         public ToolType tool;
         public int count;
-        public ToolCount(ToolType tool, int count) { this.tool = tool; this.count = count; }
+        public string shape;   // footprint pattern (Shapes.Parse): "1", "2", "d", "sq", "x", "3x3", "4" or rows like "#.|##"
+        public string piece;   // Insert cards: the road piece, rows north→south split by '|', cells by spaces ("1a 1c")
+        public ToolCount(ToolType tool, int count, string shape = "1", string piece = null) { this.tool = tool; this.count = count; this.shape = shape; this.piece = piece; }
     }
 
     public enum Difficulty { Easy, Normal, Hard, Expert, Master }
@@ -64,7 +66,9 @@ namespace RoadPuzzle
     /// </summary>
     public static partial class LevelLibrary
     {
-        static ToolCount T(ToolType t, int n) => new ToolCount(t, n);
+        static ToolCount T(ToolType t, int n, string shape = "1") => new ToolCount(t, n, shape);
+        /// <summary>An Insert card: a road piece (e.g. "1a", "1a 1c", "1a|15").</summary>
+        static ToolCount Road(string piece, int n = 1) => new ToolCount(ToolType.Insert, n, null, piece);
 
         static LevelDef[] all;
 

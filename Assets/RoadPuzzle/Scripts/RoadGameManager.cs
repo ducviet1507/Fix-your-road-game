@@ -36,17 +36,13 @@ namespace RoadPuzzle
         readonly List<GameObject> moreCars = new List<GameObject>();   // vehicles 1.. on multi-vehicle levels
         GameObject VehicleCar(int v) => v == 0 ? car : (v - 1 < moreCars.Count ? moreCars[v - 1] : null);
 
-        readonly Dictionary<ToolType, int> toolsLeft = new Dictionary<ToolType, int>();
-        readonly List<ToolType> toolOrder = new List<ToolType>();
-        ToolType? activeTool;
-        Vector2Int? firstPick;
-        Vector2Int? pushCell;
         bool busy, won, timeUp;
         float timeLeft;
         bool loading;
 
-        struct Snapshot { public Board board; public Dictionary<ToolType, int> tools; }
+        struct Snapshot { public Board board; public int[] uses; }
         readonly Stack<Snapshot> undo = new Stack<Snapshot>();
+        readonly Stack<Snapshot> redo = new Stack<Snapshot>();
 
         // input
         bool tracking;
@@ -205,7 +201,7 @@ namespace RoadPuzzle
             transitioning = busy = true;
             SfxPlayer.EngineStop();
             SfxPlayer.LaunchStop();
-            ClearPicks();
+            ClearAim();
             ui.HideOverlays();
             ui.SetToolbarVisible(false);
             ui.SetStep(null, 0, 0, "", false);
@@ -395,13 +391,9 @@ namespace RoadPuzzle
             var def = LevelLibrary.Levels[index];
 
             Board = Board.Parse(def.rows);
-            toolsLeft.Clear(); toolOrder.Clear();
-            foreach (var tc in def.tools)
-            {
-                if (!toolsLeft.ContainsKey(tc.tool)) { toolsLeft[tc.tool] = 0; toolOrder.Add(tc.tool); }
-                toolsLeft[tc.tool] += tc.count;
-            }
-            undo.Clear();
+            cards.Clear();
+            foreach (var tc in def.tools) cards.Add(Card.From(tc));
+            undo.Clear(); redo.Clear();
             busy = won = timeUp = false;
             timeLeft = def.TimeLimit;
             levelStartTime = Time.time; undoCount = 0; toolsUsedCount = 0;
@@ -410,7 +402,6 @@ namespace RoadPuzzle
             ApplyTheme(FindTheme(def.theme));
             view.SetLevelSeed(index + 1);
             view.EndPullNow();
-            pullDrag = false;
             view.SetRouteStyle(StyleOf(def));
             view.SetTrail(UsesTrail(index));
             view.SetDirtRoad(UsesDirtRoad(index));
@@ -424,9 +415,9 @@ namespace RoadPuzzle
             ui.SetLevel(index, LevelLibrary.Levels.Length, def.title);
             ui.SetDifficulty(def.difficulty);
             ui.SetTimer(timeLeft);
-            ui.BuildTools(toolOrder);
-            activeTool = toolOrder.Count > 0 ? toolOrder[0] : (ToolType?)null;
-            ClearPicks();
+            ui.BuildCards(cards);
+            activeCard = FirstAvailableCard();
+            ClearAim();
             RefreshUI();
         }
 
@@ -458,7 +449,7 @@ namespace RoadPuzzle
             timeUp = true; busy = true; timeLeft = 0f;
             GameAnalytics.LevelFail(LevelIndex, "time_up", Time.time - levelStartTime);
             ui.SetTimer(0f);
-            ClearPicks();
+            ClearAim();
             SfxPlayer.Play(Sfx.OutOfTools);
             Haptics.Warning();
             ui.ShowTimeUp(() => LoadLevel(LevelIndex));
@@ -477,327 +468,6 @@ namespace RoadPuzzle
         // analytics counters for the current level
         float levelStartTime;
         int undoCount, toolsUsedCount;
-
-        public void Undo()
-        {
-            if (busy || undo.Count == 0) { if (undo.Count == 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("Nothing to undo"); } return; }
-            var s = undo.Pop();
-            undoCount++;
-            SfxPlayer.Play(Sfx.Undo);
-            Board = s.board;
-            toolsLeft.Clear();
-            foreach (var kv in s.tools) toolsLeft[kv.Key] = kv.Value;
-            view.Build(Board);
-            SpawnCar();
-            RefreshRoute();
-            if (!activeTool.HasValue || toolsLeft[activeTool.Value] <= 0) activeTool = FirstAvailableTool();
-            ClearPicks();
-            RefreshUI();
-        }
-
-        ToolType? FirstAvailableTool()
-        {
-            foreach (var t in toolOrder) if (toolsLeft[t] > 0) return t;
-            return null;
-        }
-
-        // ------------------------------------------------------------ tools / picks
-        public void SelectTool(ToolType t)
-        {
-            if (busy) return;
-            if (toolsLeft[t] <= 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("No " + ToolInfo.Name(t) + " left"); return; }
-            activeTool = t;
-            SfxPlayer.Play(Sfx.ToolSelect);
-            ClearPicks();
-            RefreshUI();
-        }
-
-        /// <summary>Puts a lifted tile back without using the tool (the ✕ next to the step hint).</summary>
-        public void CancelPick()
-        {
-            if (busy || (!firstPick.HasValue && !armed.HasValue)) return;
-            SfxPlayer.Play(Sfx.UIButton);
-            ClearPicks();
-            RefreshUI();
-        }
-
-        Vector2Int? armed;   // one-tap tools: the tile the first tap aimed at; a second tap there confirms
-
-        void ClearPicks(bool dropLifted = true)
-        {
-            armed = null;
-            aimCell = null; aimDrag = false;
-            if (view) { view.ShowArmed(null, null); view.SetAim(null, null, float.NaN); if (dropLifted) view.EndCarry(); }
-            if (dropLifted && firstPick.HasValue && view.IsLifted(firstPick.Value)) StartCoroutine(view.Drop(firstPick.Value));
-            firstPick = null; pushCell = null;
-            view.ClearMarkers();
-            view.ShowHover(null, null, true);
-            view.SetHighlight(0, null);
-            view.SetHighlight(1, null);
-            ui.HidePushArrows();
-        }
-
-        Sprite ToolSprite(ToolType t)
-        {
-            if (!uiSkin) return null;
-            switch (t)
-            {
-                case ToolType.Swap: return uiSkin.iconSwap;
-                case ToolType.Copy: return uiSkin.iconCopy;
-                case ToolType.Push: return uiSkin.iconPush;
-                case ToolType.Rotate: return uiSkin.iconRotate;
-                case ToolType.Destroy: return uiSkin.iconDestroy;
-                case ToolType.Raise: return uiSkin.iconRaise;
-                default: return uiSkin.iconLower;
-            }
-        }
-
-        static int StepCount(ToolType t) => 2;   // pick, then confirm/target: nothing happens on a single stray tap
-
-        void RefreshUI()
-        {
-            ui.RefreshTools(toolsLeft, activeTool);
-            if (!activeTool.HasValue)
-            {
-                ui.SetStep(null, 0, 0, FirstAvailableTool().HasValue ? "Pick a tool" : "Out of tools – Undo or Restart", false);
-                return;
-            }
-            var t = activeTool.Value;
-            view.SetAccent(ToolInfo.Color(t));
-            string step;
-            if (cardDrag)
-            {
-                ui.SetStep(t, 1, StepCount(t), aimCell.HasValue ? "Let go to use it here" : "Drop it on a tile", false);
-                return;
-            }
-            if (armed.HasValue)
-            {
-                step = t == ToolType.Destroy ? "Tap again or ✓ to blow it up"
-                     : t == ToolType.Rotate ? "Tap again or ✓ to turn it"
-                     : t == ToolType.Raise ? "Pull it up, or tap again / ✓"
-                     : "Tap again or ✓ to lower it";
-                ui.SetStep(t, 2, 2, step, true, true);
-                return;
-            }
-            if (firstPick.HasValue)
-                step = t == ToolType.Swap ? (aimCell.HasValue ? "Let go to swap" : "Drag onto a tile to swap")
-                     : t == ToolType.Copy ? (aimCell.HasValue ? "Let go to paste the copy" : "Drag to where the copy goes")
-                     : (aimCell.HasValue ? "Let go to move it here" : "Drag it onto a water gap");
-            else
-                step = t == ToolType.Rotate ? "Tap a road tile, or drag the card onto it"
-                     : t == ToolType.Destroy ? "Tap a tile, or drag the bomb onto it"
-                     : t == ToolType.Raise ? "Press a tile and pull it up"
-                     : t == ToolType.Lower ? "Tap a tile, or drag the card onto it"
-                     : t == ToolType.Copy ? "Drag the tile to copy"
-                     : t == ToolType.Swap ? "Drag a tile onto another"
-                     : "Drag a tile to move it";
-            ui.SetStep(t, firstPick.HasValue ? 2 : 1, StepCount(t), step, firstPick.HasValue);
-        }
-
-        /// <summary>Touch-down feedback on the cell under the finger, before the tap is committed.</summary>
-        void PreviewCell(Vector2Int? cell)
-        {
-            if (!cell.HasValue || !activeTool.HasValue) { view.ShowHover(null, null, true); return; }
-            var t = activeTool.Value; var p = cell.Value;
-            if (armed.HasValue && armed.Value == p) { view.ShowHover(null, null, true); return; }
-            if (firstPick.HasValue)
-            {
-                // step 2: the finger may be starting a drag anywhere; misses are reported on release
-                view.ShowHover(null, null, true);
-                return;
-            }
-            view.ShowHover(p, ToolSprite(t), Board.CanPick(t, p, false));
-        }
-
-        void OnTapCell(Vector2Int? cell)
-        {
-            if (!activeTool.HasValue) { SfxPlayer.Play(Sfx.Invalid); ui.Toast(FirstAvailableTool().HasValue ? "Pick a tool first" : "Out of tools! Undo or Restart"); return; }
-            var tool = activeTool.Value;
-            if (!cell.HasValue) { if (firstPick.HasValue || armed.HasValue) { ClearPicks(); RefreshUI(); } return; }
-            var p = cell.Value;
-
-            // step 2: a tile is already lifted
-            if (firstPick.HasValue)
-            {
-                var a = firstPick.Value;
-                if (p == a) { SfxPlayer.Play(Sfx.UIButton); ClearPicks(); RefreshUI(); return; } // tap the lifted tile = put it back
-                if (tool == ToolType.Push && Board.InBounds(p) && !Board.CanPick(tool, p, true) && Board.CanPick(tool, p, false)) { ClearPicks(); PickFirst(tool, p); return; }   // tapped another land tile: pick that one
-                if (!Board.InBounds(p) || !Board.CanPick(tool, p, true)) { Reject(tool, p); return; }
-                if (tool == ToolType.Swap) Apply(tool, () => Board.Swap(a, p), () => view.AnimateSwapLift(a, p));
-                else if (tool == ToolType.Push) Apply(tool, () => Board.MoveTile(a, p), () => view.AnimateMoveCarry(a, p));
-                else Apply(tool, () => Board.Copy(a, p), () => view.AnimateCopyLift(a, p));
-                return;
-            }
-
-            // step 1: pick a tile
-            if (!Board.InBounds(p)) { if (armed.HasValue) { ClearPicks(); RefreshUI(); } return; }
-            if (!Board.CanPick(tool, p, false)) { Reject(tool, p); return; }
-            bool oneTap = tool == ToolType.Rotate || tool == ToolType.Destroy || tool == ToolType.Raise || tool == ToolType.Lower;
-            if (oneTap && armed != p)
-            {
-                // first tap only aims (a stray tap or the start of a spin never costs a tool)
-                armed = p;
-                CollectTargets(tool, null);
-                SfxPlayer.Play(Sfx.TileSelect);
-                view.ShowArmed(p, ToolSprite(tool), tool == ToolType.Destroy);
-                RefreshUI();
-                return;
-            }
-            if (oneTap) ApplyOneTap(tool, p);
-            else PickFirst(tool, p);
-        }
-
-        /// <summary>Uses a one-tap tool on p (second tap on the armed tile, or a swipe gesture).</summary>
-        void ApplyOneTap(ToolType tool, Vector2Int p)
-        {
-            // the hovering marker is slammed down by the animation when it is over this tile
-            if (armed == p && tool != ToolType.Raise) view.KeepArmedForSlam(); else view.ShowArmed(null, null);
-            switch (tool)
-            {
-                case ToolType.Rotate: Apply(tool, () => Board.Rotate(p), () => view.AnimateRotateLift(p)); break;
-                case ToolType.Destroy: Apply(tool, () => Board.Destroy(p), () => view.AnimateDestroyLift(p)); break;
-                case ToolType.Raise: Apply(tool, () => Board.Raise(p), () => view.AnimateRaisePull(p)); break;   // hauled up on a rope
-                case ToolType.Lower: Apply(tool, () => Board.Lower(p), () => view.AnimateHeightLift(p)); break;
-            }
-        }
-
-        /// <summary>Lifts the picked tile and marks every valid target with the tool icon.</summary>
-        void PickFirst(ToolType tool, Vector2Int p)
-        {
-            firstPick = p;
-            if (tool == ToolType.Push) pushCell = p;
-            SfxPlayer.Play(Sfx.TileSelect);
-            StartCoroutine(view.Lift(p, BoardView.LiftHeight, ToolSprite(tool)));
-            var specs = new List<BoardView.MarkerSpec>();
-            if (tool == ToolType.Push)
-            {
-                for (int i = 0; i < 4; i++)
-                    if (Board.Clone().Push(p, (Dir)i, null))
-                        specs.Add(new BoardView.MarkerSpec(p + DirUtil.Delta[i], uiSkin ? uiSkin.iconArrow : null, i * 90f));
-            }
-            else
-            {
-                var icon = ToolSprite(tool);
-                for (int x = 0; x < Board.W; x++)
-                    for (int y = 0; y < Board.H; y++)
-                    {
-                        var q = new Vector2Int(x, y);
-                        if (q != p && Board.CanPick(tool, q, true)) specs.Add(new BoardView.MarkerSpec(q, icon));
-                    }
-            }
-            view.ClearMarkers();   // no target markers: the tile is dragged and shows green / red where it would land
-            CollectTargets(tool, p);
-            RefreshUI();
-        }
-
-        void Reject(ToolType tool, Vector2Int p)
-        {
-            string msg = "Can't do that here";
-            if (Board.InBounds(p))
-            {
-                var c = Board[p];
-                if (c.locked) msg = "That tile is locked";
-                else if (tool == ToolType.Rotate && !c.HasRoad) msg = "Nothing to rotate there";
-                else if (tool == ToolType.Raise) msg = "Can't go any higher";
-                else if (tool == ToolType.Lower) msg = c.IsWater ? "That's water" : "Can't go any lower";
-                else if (tool == ToolType.Push && !c.IsWater) msg = "Put it down on a water gap";
-                else if (c.IsWater) msg = "That's water";
-            }
-            SfxPlayer.Play(Sfx.Invalid);
-            ui.Toast(msg);
-        }
-
-        public void OnPushArrow(Dir d)
-        {
-            if (busy || !pushCell.HasValue) return;
-            DoPush(pushCell.Value, d);
-        }
-
-        void DoPush(Vector2Int p, Dir d)
-        {
-            var moves = new List<Board.Move>();
-            Apply(ToolType.Push, () => Board.Push(p, d, moves), () => view.AnimatePushLift(p, moves), "Something locked is in the way");
-        }
-
-        bool Single(ToolType t, Vector2Int p)
-        {
-            switch (t)
-            {
-                case ToolType.Rotate: return Board.Rotate(p);
-                case ToolType.Destroy: return Board.Destroy(p);
-                case ToolType.Raise: return Board.Raise(p);
-                case ToolType.Lower: return Board.Lower(p);
-            }
-            return false;
-        }
-
-        IEnumerator AnimateSingle(ToolType t, Vector2Int p)
-        {
-            if (t == ToolType.Destroy) { yield return view.AnimateDestroy(p); yield break; }
-            view.RebuildCell(p, true);
-            if (t == ToolType.Raise || t == ToolType.Lower)
-                view.SpawnPoof(BoardView.CellPos(p) + Vector3.up * BoardView.TopY(Board[p]), new Color(0.85f, 0.75f, 0.6f), 0.8f);
-            yield return new WaitForSeconds(0.2f);
-        }
-
-        IEnumerator AnimateCopy(Vector2Int src, Vector2Int dst)
-        {
-            view.SpawnPoof(BoardView.CellPos(src) + Vector3.up * 0.5f, new Color(0.3f, 1f, 0.9f), 0.7f);
-            yield return new WaitForSeconds(0.1f);
-            view.RebuildCell(dst, true);
-            view.SpawnPoof(BoardView.CellPos(dst) + Vector3.up * 0.5f, new Color(0.3f, 1f, 0.9f), 0.9f);
-            yield return new WaitForSeconds(0.2f);
-        }
-
-        void Apply(ToolType tool, System.Func<bool> action, System.Func<IEnumerator> anim, string failMsg = null)
-        {
-            if (busy || toolsLeft[tool] <= 0) return;
-            var before = Board.Clone();
-            var toolsBefore = new Dictionary<ToolType, int>(toolsLeft);
-            if (!action()) { SfxPlayer.Play(Sfx.Invalid); ui.Toast(failMsg ?? "Can't do that here"); return; }
-            undo.Push(new Snapshot { board = before, tools = toolsBefore });
-            toolsLeft[tool]--;
-            toolsUsedCount++;
-            GameAnalytics.ToolUsed(LevelIndex, tool);
-            if (tool != ToolType.Destroy) SfxPlayer.Play(ToolSound(tool));   // destroy booms on impact (BoardView)
-            ClearPicks(false);
-            // the badge counts down now; the active tool / hint only move on once the animation has played
-            ui.RefreshTools(toolsLeft, activeTool);
-            ui.SetStep(null, 0, 0, "", false);
-            StartCoroutine(AfterAction(anim()));
-        }
-
-        static Sfx ToolSound(ToolType t)
-        {
-            switch (t)
-            {
-                case ToolType.Push: return Sfx.Push;
-                case ToolType.Rotate: return Sfx.Rotate;
-                case ToolType.Swap: return Sfx.Swap;
-                case ToolType.Copy: return Sfx.Copy;
-                case ToolType.Destroy: return Sfx.Destroy;
-                case ToolType.Raise: return Sfx.Raise;
-                default: return Sfx.Lower;
-            }
-        }
-
-        IEnumerator AfterAction(IEnumerator anim)
-        {
-            busy = true;
-            yield return anim;
-            // tool finished: soft landing thump + a little confirmation chime
-            SfxPlayer.Play(Sfx.ToolLand);
-            SfxPlayer.Play(Sfx.ToolDone);
-            view.SetBoard(Board);
-            UpdateCar();
-            RefreshRoute();
-            busy = false;
-            if (activeTool.HasValue && toolsLeft[activeTool.Value] <= 0) activeTool = FirstAvailableTool();
-            RefreshUI();
-            var path = Board.FindPath();
-            if (path != null) StartCoroutine(WinSequence(path));
-            else if (!FirstAvailableTool().HasValue) { SfxPlayer.Play(Sfx.OutOfTools); ui.Toast("Out of tools! Undo or Restart", 2.4f); }
-        }
 
         // ------------------------------------------------------------ car + win
         void SpawnCar()
@@ -961,7 +631,7 @@ namespace RoadPuzzle
                 }
             for (int v = 0; v < paths.Count; v++) view.ShowRoute(v, paths[v]);
             busy = true; won = true;
-            ClearPicks();
+            ClearAim();
             ui.SetToolbarVisible(false);
             ui.SetStep(null, 0, 0, "The road is fixed!", false);
             while (view.RouteAnimating) yield return null;
@@ -1487,21 +1157,6 @@ namespace RoadPuzzle
                 if (dot > bestDot) { bestDot = dot; best = (Dir)i; }
             }
             return best;
-        }
-
-        void ShowArrows(Vector2Int p)
-        {
-            Vector2 center = ScreenOf(view.CellTop(p));
-            float minDist = Screen.height * 0.13f;
-            ui.ShowPushArrows(
-                d =>
-                {
-                    Vector2 s = ScreenOf(view.CellTop(p) + DirUtil.World(d) * 0.85f);
-                    Vector2 v = s - center;
-                    return v.magnitude < minDist ? center + v.normalized * minDist : s;
-                },
-                d => ScreenDir(p, d),
-                d => Board.Clone().Push(p, d, null));
         }
 
         /// <summary>Clears unlocked levels and intro popups, then restarts from level 1.</summary>

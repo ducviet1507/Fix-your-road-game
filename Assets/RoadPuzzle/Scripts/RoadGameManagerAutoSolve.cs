@@ -31,9 +31,9 @@ namespace RoadPuzzle
         {
             autoSolving = true;
             autoStatus = "Searching...";
-            ClearPicks();
+            ClearAim();
             var board = Board.Clone();
-            var tools = new Dictionary<ToolType, int>(toolsLeft);
+            var cardsCopy = cards.ConvertAll(c => c.Clone());
             int level = LevelIndex;
             List<SolveMove> moves = null;
             bool done = false;
@@ -45,7 +45,7 @@ namespace RoadPuzzle
                     // widen the beam until something is found
                     foreach (int beam in new[] { 60, 250, 800 })
                     {
-                        moves = AutoSolver.Solve(board, tools, beam, () => level != LevelIndex);
+                        moves = AutoSolver.Solve(board, cardsCopy, beam, () => level != LevelIndex);
                         if (moves != null) break;
                     }
                 }
@@ -77,28 +77,9 @@ namespace RoadPuzzle
 
         void PlayMove(SolveMove m)
         {
-            activeTool = m.tool;
-            switch (m.tool)
-            {
-                case ToolType.Rotate:
-                case ToolType.Destroy:
-                case ToolType.Raise:
-                case ToolType.Lower:
-                    ApplyOneTap(m.tool, m.a);
-                    break;
-                case ToolType.Swap:
-                    { var a = m.a; var b = m.b; Apply(m.tool, () => Board.Swap(a, b), () => view.AnimateSwapLift(a, b)); }
-                    break;
-                case ToolType.Copy:
-                    { var a = m.a; var b = m.b; Apply(m.tool, () => Board.Copy(a, b), () => view.AnimateCopyLift(a, b)); }
-                    break;
-                case ToolType.Push:
-                    {
-                        var p = m.a; var q = m.b;
-                        Apply(ToolType.Push, () => Board.MoveTile(p, q), () => view.AnimateMoveCarry(p, q));
-                    }
-                    break;
-            }
+            activeCard = m.card;
+            var c = cards[m.card];
+            UseCard(c, m.a, m.b, m.rot, m.flip, m.turn);
         }
     }
 }

@@ -3,36 +3,40 @@ using UnityEngine;
 
 namespace RoadPuzzle
 {
+    /// <summary>One card use: card index, anchors (b = second area / drop point), footprint turn + flip, extra turn
+    /// (Copy / Hand: the carried tiles; Push: the direction).</summary>
     public struct SolveMove
     {
+        public int card;
         public ToolType tool;
-        public Vector2Int a, b;   // b: second cell for Swap / Copy
-        public Dir dir;           // (unused since Push became Move)
-        public override string ToString() => tool + " " + a + (tool == ToolType.Swap || tool == ToolType.Copy || tool == ToolType.Push ? " -> " + b : "");
+        public Vector2Int a, b;
+        public int rot, turn;
+        public bool flip;
+        public override string ToString() => tool + " " + a + (ToolInfo.TwoStep(tool) ? " -> " + b : "") + (rot != 0 ? " r" + rot : "") + (flip ? " f" : "") + (turn != 0 ? " t" + turn : "");
     }
 
     /// <summary>
-    /// Finds a sequence of tool moves that fixes the board (every vehicle reaches its goal) with the tool cards left.
-    /// Beam search: each step expands every kept board by every sensible move, scores the results by how many road
-    /// breaks still stand between each vehicle and its goal, and keeps the best few. Pure C#, safe to run off the main thread.
+    /// Finds a sequence of card uses that fixes the board (every vehicle reaches its goal). Beam search: each step
+    /// expands every kept board by every sensible card use, scores the results by how many road breaks still stand
+    /// between each vehicle and its goal, and keeps the best few. Pure C#, safe to run off the main thread.
     /// </summary>
     public static class AutoSolver
     {
-        public static List<SolveMove> Solve(Board start, Dictionary<ToolType, int> toolsLeft, int beamWidth, System.Func<bool> cancelled)
+        public static List<SolveMove> Solve(Board start, List<Card> cards, int beamWidth, System.Func<bool> cancelled)
         {
-            var tools = new int[7];
-            foreach (var kv in toolsLeft) tools[(int)kv.Key] = kv.Value;
-            int total = 0; foreach (var t in tools) total += t;
+            var uses = new int[cards.Count];
+            int total = 0;
+            for (int i = 0; i < cards.Count; i++) { uses[i] = cards[i].uses; total += uses[i]; }
             if (start.FindPath() != null) return new List<SolveMove>();
-            var beam = new List<Node> { new Node { board = start, tools = tools, moves = new List<SolveMove>(), score = Score(start, out _) } };
-            var seen = new HashSet<long> { Hash(start, tools) };
+            var beam = new List<Node> { new Node { board = start, tools = uses, moves = new List<SolveMove>(), score = Score(start, out _) } };
+            var seen = new HashSet<long> { Hash(start, uses) };
             for (int depth = 0; depth < total; depth++)
             {
                 var next = new List<Node>();
                 foreach (var n in beam)
                 {
                     if (cancelled != null && cancelled()) return null;
-                    foreach (var ch in Expand(n))
+                    foreach (var ch in Expand(n, cards))
                     {
                         long h = Hash(ch.board, ch.tools);
                         if (!seen.Add(h)) continue;
@@ -117,76 +121,98 @@ namespace RoadPuzzle
             return dist;
         }
 
-        static IEnumerable<Node> Expand(Node n)
+        /// <summary>Distinct footprint orientations of a card (a square needs one, a line two...).</summary>
+        static List<(int rot, bool flip)> Orientations(Card c, bool withFlip)
+        {
+            var l = new List<(int, bool)>();
+            var keys = new HashSet<string>();
+            for (int f = 0; f < (withFlip ? 2 : 1); f++)
+                for (int r = 0; r < 4; r++)
+                {
+                    var sh = Shapes.Turn(c.shape, r, f == 1);
+                    string k = "";
+                    var pts = new List<string>();
+                    for (int i = 0; i < sh.Length; i++)
+                    {
+                        string cell = c.piece != null ? Shapes.Turn(c.piece[i], r, f == 1).roadMask + "/" + (c.piece[i].isRamp ? (int)Shapes.Turn(c.piece[i], r, f == 1).rampUp : -1) : "";
+                        pts.Add(sh[i].x + "," + sh[i].y + ":" + cell);
+                    }
+                    pts.Sort(); k = string.Join(";", pts);
+                    if (keys.Add(k)) l.Add((r, f == 1));
+                }
+            return l;
+        }
+
+        static bool Touches(Board b, bool[,] tg, List<Vector2Int> cells)
+        {
+            foreach (var p in cells) if (b.InBounds(p) && tg[p.x, p.y]) return true;
+            return false;
+        }
+
+        static IEnumerable<Node> Expand(Node n, List<Card> cards)
         {
             var b = n.board;
             var tg = Targets(b);
-            for (int ti = 0; ti < 7; ti++)
+            for (int ci = 0; ci < cards.Count; ci++)
             {
-                if (n.tools[ti] <= 0) continue;
-                var tool = (ToolType)ti;
-                for (int x = 0; x < b.W; x++)
-                    for (int y = 0; y < b.H; y++)
-                    {
-                        var p = new Vector2Int(x, y);
-                        if (!b.Editable(p)) continue;
-                        var c = b[p];
-                        switch (tool)
+                if (n.tools[ci] <= 0) continue;
+                var card = cards[ci];
+                var tool = card.tool;
+                bool carry = tool == ToolType.Copy || tool == ToolType.Push;
+                var orients = Orientations(card, tool == ToolType.Insert || carry);
+                foreach (var (rot, flip) in orients)
+                    for (int x = 0; x < b.W; x++)
+                        for (int y = 0; y < b.H; y++)
                         {
-                            case ToolType.Rotate:
-                                if (!tg[x, y] || !c.HasRoad || (!c.isRamp && c.roadMask == 15 && c.overpass == 0 && c.oneWay == 0 && c.link == 0)) break;
-                                yield return Child(n, ti, new SolveMove { tool = tool, a = p }, bb => bb.Rotate(p));
-                                break;
-                            case ToolType.Raise:
-                            case ToolType.Lower:
-                                if (!(tg[x, y] || c.link != 0 || c.seesaw != 0) || !(c.HasRoad || c.link != 0 || c.seesaw != 0)) break;
-                                yield return Child(n, ti, new SolveMove { tool = tool, a = p }, bb => tool == ToolType.Raise ? bb.Raise(p) : bb.Lower(p));
-                                break;
-                            case ToolType.Destroy:
-                                if (c.IsWater || !tg[x, y]) break;
-                                yield return Child(n, ti, new SolveMove { tool = tool, a = p }, bb => bb.Destroy(p));
-                                break;
-                            case ToolType.Push:
-                                // Move: a land tile onto a water gap; worth it when the gap is in the corridor or the tile is in the way
-                                if (c.IsWater) break;
-                                for (int x2 = 0; x2 < b.W; x2++)
-                                    for (int y2 = 0; y2 < b.H; y2++)
+                            var a = new Vector2Int(x, y);
+                            var cl = b.Place(a, card.shape, rot, flip);
+                            if (tool == ToolType.Slide)
+                            {
+                                for (int d = 0; d < 4; d++)
+                                {
+                                    var m = new SolveMove { card = ci, tool = tool, a = a, rot = d, turn = d };
+                                    var ch = Child(n, ci, m, bb => bb.UseCard(card, m.a, m.b, m.rot, m.flip, m.turn));
+                                    if (ch != null) yield return ch;
+                                }
+                                continue;
+                            }
+                            if (!ToolInfo.TwoStep(tool))
+                            {
+                                if (!Touches(b, tg, cl)) continue;
+                                var m = new SolveMove { card = ci, tool = tool, a = a, rot = rot, flip = flip };
+                                var ch = Child(n, ci, m, bb => bb.UseCard(card, m.a, m.b, m.rot, m.flip, m.turn));
+                                if (ch != null) yield return ch;
+                                continue;
+                            }
+                            // two-step: the picked area must hold something worth carrying (a road), the target must touch the corridor
+                            bool road = false;
+                            foreach (var p in cl) if (b.InBounds(p) && b[p].HasRoad) road = true;
+                            if (!road && tool != ToolType.Swap) continue;
+                            if (tool == ToolType.Swap && !road && !Touches(b, tg, cl)) continue;
+                            for (int x2 = 0; x2 < b.W; x2++)
+                                for (int y2 = 0; y2 < b.H; y2++)
+                                {
+                                    var q = new Vector2Int(x2, y2);
+                                    if (q == a) continue;
+                                    for (int t = 0; t < (carry ? 4 : 1); t++)
                                     {
-                                        var q = new Vector2Int(x2, y2);
-                                        if (!b.CanPick(ToolType.Push, q, true) || !(tg[x2, y2] || tg[x, y])) continue;
-                                        var qq = q;
-                                        yield return Child(n, ti, new SolveMove { tool = tool, a = p, b = qq }, bb => bb.MoveTile(p, qq));
+                                        var cq = new List<Vector2Int>();
+                                        foreach (var o in card.shape) cq.Add(q + Shapes.Turn(Shapes.Turn(o, rot, flip), t, false));
+                                        if (!Touches(b, tg, cq) && !(tool == ToolType.Swap && Touches(b, tg, cl))) continue;
+                                        var m = new SolveMove { card = ci, tool = tool, a = a, b = q, rot = rot, flip = flip, turn = t };
+                                        var ch = Child(n, ci, m, bb => bb.UseCard(card, m.a, m.b, m.rot, m.flip, m.turn));
+                                        if (ch != null) yield return ch;
                                     }
-                                break;
-                            case ToolType.Swap:
-                            case ToolType.Copy:
-                                // only moves that carry a road piece somewhere are worth trying
-                                if (!c.HasRoad) break;
-                                if (tool == ToolType.Copy && !b.CanPick(ToolType.Copy, p, false)) break;
-                                for (int x2 = 0; x2 < b.W; x2++)
-                                    for (int y2 = 0; y2 < b.H; y2++)
-                                    {
-                                        var q = new Vector2Int(x2, y2);
-                                        if (q == p || !b.Editable(q)) continue;
-                                        var cq = b[q];
-                                        if (cq.height == c.height && cq.roadMask == c.roadMask && cq.isRamp == c.isRamp && cq.rampUp == c.rampUp && cq.crossing == c.crossing) continue;
-                                        if (tool == ToolType.Swap && cq.HasRoad && (q.x * 100 + q.y) < (p.x * 100 + p.y)) continue;   // each road-road pair once
-                                        // a copy must land in the corridor; a swap must touch it at one end
-                                        if (tool == ToolType.Copy ? !tg[x2, y2] : !(tg[x2, y2] || tg[x, y])) continue;
-                                        var qq = q;
-                                        yield return Child(n, ti, new SolveMove { tool = tool, a = p, b = qq }, bb => tool == ToolType.Swap ? bb.Swap(p, qq) : bb.Copy(p, qq));
-                                    }
-                                break;
+                                }
                         }
-                    }
             }
         }
 
-        static Node Child(Node n, int ti, SolveMove m, System.Func<Board, bool> op)
+        static Node Child(Node n, int ci, SolveMove m, System.Func<Board, bool> op)
         {
             var bb = n.board.Clone();
-            if (!op(bb)) return new Node { board = n.board, tools = n.tools, moves = n.moves, score = int.MaxValue };   // filtered by the hash
-            var t = (int[])n.tools.Clone(); t[ti]--;
+            if (!op(bb)) return null;
+            var t = (int[])n.tools.Clone(); t[ci]--;
             var mv = new List<SolveMove>(n.moves) { m };
             return new Node { board = bb, tools = t, moves = mv };
         }

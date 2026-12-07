@@ -1,0 +1,410 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RoadPuzzle
+{
+    /// <summary>
+    /// The original game's cards on a phone. Pick a card in the bar; its pattern follows your finger over the island as
+    /// a coloured plate (green = it can go here, red = it can't). Let go to leave it there, turn / flip it with the
+    /// buttons, tap the same spot again (or ✓) to use the card. Copy, Hand and Swap take two steps: first the tiles to
+    /// take, then where they go. Dragging off the island turns the map.
+    /// </summary>
+    public partial class RoadGameManager
+    {
+        readonly List<Card> cards = new List<Card>();
+        int activeCard = -1;
+
+        int aimRot;          // footprint quarter turns (Push: = direction)
+        bool aimFlip;
+        int aimTurn;         // Copy / Hand: extra turn of the carried tiles
+        Vector2Int? aimAt;   // pivot cell of the plate
+        Vector2Int? pickA;   // two-step tools: the area already taken
+        int pickRot; bool pickFlip;
+        bool aimMoved;       // the plate moved during this touch (so letting go doesn't use the card)
+
+        Card ActiveCard => activeCard >= 0 && activeCard < cards.Count ? cards[activeCard] : null;
+
+        int FirstAvailableCard()
+        {
+            for (int i = 0; i < cards.Count; i++) if (cards[i].uses > 0) return i;
+            return -1;
+        }
+
+        int[] Uses()
+        {
+            var u = new int[cards.Count];
+            for (int i = 0; i < cards.Count; i++) u[i] = cards[i].uses;
+            return u;
+        }
+
+        void SetUses(int[] u) { for (int i = 0; i < cards.Count && i < u.Length; i++) cards[i].uses = u[i]; }
+
+        Sprite ToolSprite(ToolType t)
+        {
+            if (!uiSkin) return null;
+            switch (t)
+            {
+                case ToolType.Swap: return uiSkin.iconSwap;
+                case ToolType.Copy: return uiSkin.iconCopy;
+                case ToolType.Push: return uiSkin.iconPush;
+                case ToolType.Rotate: return uiSkin.iconRotate;
+                case ToolType.Destroy: return uiSkin.iconDestroy;
+                case ToolType.Raise: return uiSkin.iconRaise;
+                case ToolType.Lower: return uiSkin.iconLower;
+                case ToolType.Slide: return uiSkin.iconArrow;
+                default: return null;
+            }
+        }
+
+        // ------------------------------------------------------------ cards
+        public void SelectCard(int i)
+        {
+            if (busy || i < 0 || i >= cards.Count) return;
+            if (cards[i].uses <= 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("This card is used up"); return; }
+            if (activeCard == i && !pickA.HasValue && aimAt.HasValue) { ClearAim(); RefreshUI(); return; }
+            activeCard = i;
+            SfxPlayer.Play(Sfx.ToolSelect);
+            ClearAim();
+            RefreshUI();
+        }
+
+        void ClearAim()
+        {
+            aimAt = null; pickA = null; aimRot = 0; aimFlip = false; aimTurn = 0;
+            if (view) { view.ClearCardPreview(); view.DropArea(); view.ShowHover(null, null, true); view.ClearMarkers(); }
+        }
+
+        public void CancelAim()
+        {
+            if (busy) return;
+            SfxPlayer.Play(Sfx.UIButton);
+            if (pickA.HasValue) { pickA = null; view.DropArea(); }
+            else aimAt = null;
+            UpdatePreview(); RefreshUI();
+        }
+
+        /// <summary>⟲ / ⟳: turn the pattern (or, for a picked area, the tiles being carried; for Push the arrow).</summary>
+        public void TurnAim(int dir)
+        {
+            var c = ActiveCard;
+            if (busy || c == null) return;
+            SfxPlayer.Play(Sfx.Rotate, 1.3f);
+            if (pickA.HasValue && (c.tool == ToolType.Copy || c.tool == ToolType.Push)) aimTurn = (aimTurn + dir + 4) % 4;
+            else if (!pickA.HasValue) aimRot = (aimRot + dir + 4) % 4;
+            UpdatePreview(); RefreshUI();
+        }
+
+        public void FlipAim()
+        {
+            if (busy || ActiveCard == null || pickA.HasValue) return;
+            SfxPlayer.Play(Sfx.UIButton);
+            aimFlip = !aimFlip;
+            UpdatePreview(); RefreshUI();
+        }
+
+        /// <summary>✓ or a second tap on the plate.</summary>
+        public void ConfirmAim()
+        {
+            var c = ActiveCard;
+            if (busy || c == null || !aimAt.HasValue) return;
+            var p = aimAt.Value;
+            if (ToolInfo.TwoStep(c.tool) && !pickA.HasValue)
+            {
+                var cells = Board.Place(p, c.shape, aimRot, aimFlip);
+                bool ok = c.tool == ToolType.Swap ? SwapPickOk(cells) : Board.CanPickArea(c.tool, cells);
+                if (!ok) { Reject(c, p); return; }
+                pickA = p; pickRot = aimRot; pickFlip = aimFlip; aimTurn = 0;
+                SfxPlayer.Play(Sfx.TileSelect);
+                view.LiftArea(cells, c.tool == ToolType.Copy);
+                aimAt = null;
+                UpdatePreview(); RefreshUI();
+                return;
+            }
+            if (pickA.HasValue) UseCard(c, pickA.Value, p, pickRot, pickFlip, aimTurn);
+            else UseCard(c, p, p, aimRot, aimFlip, c.tool == ToolType.Slide ? aimRot : 0);
+        }
+
+        bool SwapPickOk(List<Vector2Int> cells)
+        {
+            foreach (var q in cells) if (!Board.InBounds(q) || Board[q].locked) return false;
+            return true;
+        }
+
+        void Reject(Card c, Vector2Int p)
+        {
+            string msg = "Can't use it here";
+            if (c.tool == ToolType.Insert || (pickA.HasValue && c.tool != ToolType.Swap)) msg = "It only fits on empty cells or plain ground";
+            else if (c.tool == ToolType.Swap && pickA.HasValue) msg = "The two areas can't overlap";
+            else if (c.tool == ToolType.Slide) msg = "Something locked is in the way";
+            else if (c.tool == ToolType.Rotate) msg = "Nothing to turn there";
+            else if (c.tool == ToolType.Raise) msg = "Can't go any higher";
+            else if (c.tool == ToolType.Lower) msg = "Can't go any lower";
+            else if (Board.InBounds(p) && Board[p].locked) msg = "That tile is locked";
+            SfxPlayer.Play(Sfx.Invalid);
+            ui.Toast(msg);
+        }
+
+        /// <summary>Uses the card for real (undo snapshot, animation, win check).</summary>
+        void UseCard(Card c, Vector2Int a, Vector2Int b, int rot, bool flip, int turn)
+        {
+            if (busy || c.uses <= 0) return;
+            var before = Board.Clone();
+            var usesBefore = Uses();
+            var res = new Board.CardResult();
+            if (!Board.UseCard(c, a, b, rot, flip, turn, res)) { Reject(c, ToolInfo.TwoStep(c.tool) ? b : a); return; }
+            undo.Push(new Snapshot { board = before, uses = usesBefore });
+            redo.Clear();
+            c.uses--;
+            toolsUsedCount++;
+            GameAnalytics.ToolUsed(LevelIndex, c.tool);
+            SfxPlayer.Play(ToolSound(c.tool));
+            view.ClearCardPreview();
+            view.DropArea(true);
+            aimAt = null; pickA = null;
+            ui.RefreshCards(cards, activeCard);
+            ui.SetStep(null, 0, 0, "", false);
+            StartCoroutine(AfterAction(view.AnimateCard(c.tool, res, c.tool == ToolType.Slide ? (Dir)(((turn % 4) + 4) % 4) : Dir.N)));
+        }
+
+        static Sfx ToolSound(ToolType t)
+        {
+            switch (t)
+            {
+                case ToolType.Push: return Sfx.Push;
+                case ToolType.Slide: return Sfx.Push;
+                case ToolType.Rotate: return Sfx.Rotate;
+                case ToolType.Swap: return Sfx.Swap;
+                case ToolType.Copy: return Sfx.Copy;
+                case ToolType.Insert: return Sfx.Copy;
+                case ToolType.Destroy: return Sfx.Destroy;
+                case ToolType.Raise: return Sfx.Raise;
+                default: return Sfx.Lower;
+            }
+        }
+
+        IEnumerator AfterAction(IEnumerator anim)
+        {
+            busy = true;
+            yield return anim;
+            SfxPlayer.Play(Sfx.ToolLand);
+            SfxPlayer.Play(Sfx.ToolDone);
+            view.SetBoard(Board);
+            UpdateCar();
+            RefreshRoute();
+            busy = false;
+            if (ActiveCard == null || ActiveCard.uses <= 0) activeCard = FirstAvailableCard();
+            aimRot = 0; aimFlip = false; aimTurn = 0;
+            RefreshUI();
+            var path = Board.FindPath();
+            if (path != null) StartCoroutine(WinSequence(path));
+            else if (FirstAvailableCard() < 0) { SfxPlayer.Play(Sfx.OutOfTools); ui.Toast("Out of cards! Undo or Restart", 2.4f); }
+        }
+
+        public void Undo()
+        {
+            if (busy || undo.Count == 0) { if (undo.Count == 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("Nothing to undo"); } return; }
+            redo.Push(new Snapshot { board = Board.Clone(), uses = Uses() });
+            var s = undo.Pop();
+            undoCount++;
+            SfxPlayer.Play(Sfx.Undo);
+            RestoreSnapshot(s);
+        }
+
+        public void Redo()
+        {
+            if (busy || redo.Count == 0) { if (redo.Count == 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("Nothing to redo"); } return; }
+            undo.Push(new Snapshot { board = Board.Clone(), uses = Uses() });
+            SfxPlayer.Play(Sfx.Undo, 1.15f);
+            RestoreSnapshot(redo.Pop());
+        }
+
+        void RestoreSnapshot(Snapshot s)
+        {
+            Board = s.board;
+            SetUses(s.uses);
+            view.Build(Board);
+            SpawnCar();
+            RefreshRoute();
+            if (ActiveCard == null || ActiveCard.uses <= 0) activeCard = FirstAvailableCard();
+            ClearAim();
+            RefreshUI();
+        }
+
+        // ------------------------------------------------------------ hint + preview
+        void RefreshUI()
+        {
+            ui.RefreshCards(cards, activeCard);
+            var c = ActiveCard;
+            if (c == null)
+            {
+                ui.SetStep(null, 0, 0, FirstAvailableCard() >= 0 ? "Pick a card" : "Out of cards – Undo or Restart", false);
+                return;
+            }
+            view.SetAccent(ToolInfo.Color(c.tool));
+            bool two = ToolInfo.TwoStep(c.tool);
+            string text;
+            if (pickA.HasValue)
+                text = c.tool == ToolType.Swap ? (aimAt.HasValue ? "Tap again or ✓ to swap" : "Now tap the other area")
+                     : (aimAt.HasValue ? "Tap again or ✓ to put it here" : "Tap where it goes");
+            else if (aimAt.HasValue)
+                text = two ? "Tap again or ✓ to pick these tiles"
+                     : c.tool == ToolType.Insert ? "Tap again or ✓ to lay the road"
+                     : c.tool == ToolType.Destroy ? "Tap again or ✓ to blow it up"
+                     : c.tool == ToolType.Slide ? "Turn the arrow, tap again or ✓ to push"
+                     : "Tap again or ✓ to use it";
+            else
+                text = c.tool == ToolType.Insert ? "Drag the road onto the island"
+                     : c.tool == ToolType.Slide ? "Tap the tile to push"
+                     : two ? (c.tool == ToolType.Swap ? "Tap the first area" : c.tool == ToolType.Copy ? "Tap the tiles to copy" : "Tap the tiles to pick up")
+                     : "Drag the pattern onto the island";
+            bool canTurn = (pickA.HasValue ? c.tool == ToolType.Copy || c.tool == ToolType.Push : c.CanTurn);
+            bool canFlip = !pickA.HasValue && c.CanFlip && (c.tool == ToolType.Insert || c.tool == ToolType.Copy || c.tool == ToolType.Push || !Shapes.FlipSymmetric(c.shape));
+            ui.SetStep(c.tool, pickA.HasValue ? 2 : 1, two ? 2 : 1, text, aimAt.HasValue || pickA.HasValue, aimAt.HasValue, canTurn, canFlip);
+        }
+
+        /// <summary>Redraws the plate under the finger: the cells the card would touch, green / red, with the piece drawn on.</summary>
+        void UpdatePreview()
+        {
+            var c = ActiveCard;
+            if (c == null || !aimAt.HasValue) { view.ClearCardPreview(); return; }
+            var p = aimAt.Value;
+            var col = ToolInfo.Color(c.tool);
+            var ghost = new List<KeyValuePair<Vector2Int, Cell>>();
+            List<Vector2Int> cells;
+            bool ok;
+            int arrow = -1;
+            if (pickA.HasValue)
+            {
+                var from = Board.Place(pickA.Value, c.shape, pickRot, pickFlip);
+                if (c.tool == ToolType.Swap)
+                {
+                    cells = Board.Place(p, c.shape, pickRot, pickFlip);
+                    ok = Board.CanUseCard(c, pickA.Value, p, pickRot, pickFlip, 0);
+                }
+                else
+                {
+                    cells = new List<Vector2Int>();
+                    foreach (var q in from)
+                    {
+                        var t = p + Shapes.Turn(q - pickA.Value, aimTurn, false);
+                        cells.Add(t);
+                        if (Board.InBounds(q) && !Board[q].IsEmpty) ghost.Add(new KeyValuePair<Vector2Int, Cell>(t, Shapes.Turn(Board[q], aimTurn, false)));
+                    }
+                    ok = Board.CanUseCard(c, pickA.Value, p, pickRot, pickFlip, aimTurn);
+                }
+            }
+            else
+            {
+                cells = Board.Place(p, c.shape, aimRot, aimFlip);
+                if (c.tool == ToolType.Insert)
+                    for (int i = 0; i < cells.Count; i++) ghost.Add(new KeyValuePair<Vector2Int, Cell>(cells[i], Shapes.Turn(c.piece[i], aimRot, aimFlip)));
+                if (ToolInfo.TwoStep(c.tool))
+                    ok = c.tool == ToolType.Swap ? SwapPickOk(cells) : Board.CanPickArea(c.tool, cells);
+                else ok = Board.CanUseCard(c, p, p, aimRot, aimFlip, c.tool == ToolType.Slide ? aimRot : 0);
+                if (c.tool == ToolType.Slide) arrow = aimRot;
+            }
+            view.ShowCardPreview(cells, ok, col, ghost, ToolSprite(c.tool), arrow);
+        }
+
+        // ------------------------------------------------------------ touch input
+        /// <summary>Where a screen point hits the island's ground plane, as a cell (may be off the board).</summary>
+        Vector2Int? GroundCellAny(Vector2 screen)
+        {
+            if (!cam || !view) return null;
+            var t = view.transform;
+            var plane = new Plane(t.up, t.TransformPoint(Vector3.up * BoardView.HeightUnit));
+            var ray = cam.ScreenPointToRay(screen);
+            if (!plane.Raycast(ray, out float d)) return null;
+            var local = t.InverseTransformPoint(ray.GetPoint(d));
+            return new Vector2Int(Mathf.RoundToInt(local.x), Mathf.RoundToInt(local.z));
+        }
+
+        Vector2Int? BoardCellAt(Vector2 screen)
+        {
+            var c = GroundCellAny(screen);
+            if (!c.HasValue) return null;
+            var p = c.Value;
+            // a little slack past the edge snaps onto the edge row (easy to aim at border cells with a thumb)
+            if (p.x < -1 || p.y < -1 || p.x > Board.W || p.y > Board.H) return null;
+            return new Vector2Int(Mathf.Clamp(p.x, 0, Board.W - 1), Mathf.Clamp(p.y, 0, Board.H - 1));
+        }
+
+        /// <summary>How far above the finger the plate sits while dragging (so the finger doesn't hide it).</summary>
+        static float DragLift => Screen.height * 0.04f;
+
+        Vector2Int? downAim;
+
+        void HandlePointer()
+        {
+            if (Input.GetMouseButtonDown(0))
+            {
+                if (PointerOverUI()) return;
+                tracking = true; aimMoved = false;
+                downPos = Input.mousePosition;
+                downCell = BoardCellAt(downPos);
+                downAim = aimAt;
+                // touching the island with a card: the plate jumps under the finger
+                if (ActiveCard != null && downCell.HasValue)
+                {
+                    if (aimAt != downCell) aimMoved = aimAt.HasValue;
+                    SetAim(downCell);
+                }
+            }
+            if (!tracking) return;
+
+            Vector2 pos = Input.mousePosition;
+            Vector2 delta = pos - downPos;
+            float dragMin = Mathf.Max(16f, Screen.height * 0.012f);
+            float swipeMin = Mathf.Max(40f, Screen.height * 0.05f);
+
+            if (Input.GetMouseButton(0))
+            {
+                if (ActiveCard != null && downCell.HasValue)
+                {
+                    if (delta.magnitude > dragMin)
+                    {
+                        var q = BoardCellAt(pos + Vector2.up * DragLift);
+                        if (q.HasValue && q != aimAt) { aimMoved = true; SetAim(q); }
+                    }
+                    return;
+                }
+                if (delta.magnitude > swipeMin)
+                {
+                    // a drag off the tiles (or without a card) turns the map
+                    tracking = false;
+                    spinning = true;
+                    lastSpinX = pos.x;
+                    return;
+                }
+                return;
+            }
+            if (Input.GetMouseButtonUp(0))
+            {
+                tracking = false;
+                if (ActiveCard == null)
+                {
+                    if (delta.magnitude < swipeMin) { SfxPlayer.Play(Sfx.Invalid); ui.Toast(FirstAvailableCard() >= 0 ? "Pick a card first" : "Out of cards! Undo or Restart"); }
+                    return;
+                }
+                if (!downCell.HasValue)
+                {
+                    // tapped beside the island: put the plate away
+                    if (delta.magnitude < swipeMin && aimAt.HasValue) { aimAt = null; UpdatePreview(); RefreshUI(); }
+                    return;
+                }
+                // a tap on the plate that was already there uses the card
+                if (!aimMoved && downAim.HasValue && downAim == aimAt && delta.magnitude < dragMin) ConfirmAim();
+            }
+        }
+
+        void SetAim(Vector2Int? q)
+        {
+            if (q == aimAt) return;
+            aimAt = q;
+            if (q.HasValue) SfxPlayer.Play(Sfx.UIButton, 1.05f);
+            UpdatePreview();
+            RefreshUI();
+        }
+    }
+}

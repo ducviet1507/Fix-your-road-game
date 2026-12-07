@@ -4,7 +4,7 @@ using UnityEngine;
 namespace RoadPuzzle
 {
     /// <summary>Pure puzzle state + rules. No visuals.</summary>
-    public class Board
+    public partial class Board
     {
         public const int MaxHeight = 3;
         public readonly int W, H;
@@ -39,6 +39,7 @@ namespace RoadPuzzle
         // Token = <height 0-3><road>[flags]
         //   road: '-' none | lowercase hex mask 1-f (N=1 E=2 S=4 W=8) | ramp 'N','E','S','W' = uphill direction
         //   flags: 'A' start (locked), 'B' goal (locked), 'L' locked
+        //   "_" alone = an empty cell (no tile at all: a hole in the island)
         // Examples: "1-" grass, "0-" water, "1a" straight E-W, "2E" ramp rising to the east, "12A" start facing east.
         public static Board Parse(string[] rows)
         {
@@ -57,8 +58,9 @@ namespace RoadPuzzle
 
         static string[] Split(string row) => row.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
 
-        static Cell ParseCell(string t, int seed)
+        public static Cell ParseCell(string t, int seed)
         {
+            if (t == "_" || t == ".") return new Cell { height = -1, decorSeed = seed };   // empty: no tile
             var c = new Cell { height = t[0] - '0', decorSeed = seed };
             char r = t.Length > 1 ? t[1] : '-';
             int ramp = "NESW".IndexOf(r);

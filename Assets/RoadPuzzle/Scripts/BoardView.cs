@@ -203,7 +203,7 @@ namespace RoadPuzzle
         }
 
         // ------------------------------------------------------------ decorative border (forest around the playable area)
-        const int BorderRing = 1;
+        const int BorderRing = 0;   // like the original, the island is just the board (no decorative forest ring)
         readonly Dictionary<Vector2Int, int> borderH = new Dictionary<Vector2Int, int>();
         readonly Dictionary<Vector2Int, GameObject> borderViews = new Dictionary<Vector2Int, GameObject>();
         int levelSeed, borderSeed = int.MinValue;
@@ -324,6 +324,7 @@ namespace RoadPuzzle
             if (!shown.InBounds(p)) return borderH.TryGetValue(p, out var bh) ? bh : -1;
             // a lifted block leaves a see-through hole; an ice floe leaves the frozen pond it sat on
             if (holes.Contains(p)) return shown[p].ice ? 0 : -1;
+            if (shown[p].IsEmpty) return -1;            // no tile: a hole in the island
             if (detached.Contains(p)) return 0;
             return Mathf.Max(0, shown[p].height);
         }
@@ -656,6 +657,7 @@ namespace RoadPuzzle
 
             var rnd = new System.Random(c.decorSeed);
 
+            if (c.IsEmpty) return root;   // a hole: nothing to draw (the island mesh leaves it open)
             if (c.IsWater)
             {
                 if (set.waterDecor != null && set.waterDecor.Length > 0 && rnd.NextDouble() < 0.45)

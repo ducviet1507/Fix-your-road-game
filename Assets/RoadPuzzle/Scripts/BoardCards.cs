@@ -31,7 +31,7 @@ namespace RoadPuzzle
         {
             if (!InBounds(p)) return false;
             var c = this[p];
-            return !c.locked && !c.IsLake && !c.HasRoad && c.house == 0;
+            return !c.locked && !c.IsLake && !c.HasRoad && c.house == 0 && !c.rock;
         }
 
         int seedCounter = 1;
@@ -136,8 +136,14 @@ namespace RoadPuzzle
                 var d = p * 2 - c2;
                 var r = new Vector2Int(d.y, -d.x);       // clockwise
                 var q = new Vector2Int((r.x + c2.x) / 2, (r.y + c2.y) / 2);
-                if ((r.x + c2.x) % 2 != 0 || (r.y + c2.y) % 2 != 0 || !set.Contains(q)) return false;   // pattern doesn't map onto itself
+                if ((r.x + c2.x) % 2 != 0 || (r.y + c2.y) % 2 != 0 || !set.Contains(q)) { map = null; break; }
                 map.Add((p, q));
+            }
+            if (map == null)
+            {
+                // a pattern that doesn't map onto itself (a line): every tile turns on its own spot
+                map = new List<(Vector2Int from, Vector2Int to)>();
+                foreach (var p in cl) map.Add((p, p));
             }
             bool anyRoad = false;
             foreach (var p in cl) if (this[p].HasRoad || cl.Count > 1 && !this[p].IsEmpty) anyRoad = true;

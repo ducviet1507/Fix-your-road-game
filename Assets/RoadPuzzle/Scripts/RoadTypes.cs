@@ -52,6 +52,7 @@ namespace RoadPuzzle
         public bool blocker;    // an animal stands here: no vehicle can pass (it moves with its tile)
         public bool star;       // optional star on the road: a vehicle driving over it collects it
         public int house;       // 0 none, 1 = a house, 2 = a town block (tall), 3 = a barn: scenery on a fixed tile
+        public bool rock;       // a rock on the tile: nothing can be built on it, the bomb clears it
 
         public bool IsWater => height <= 0;      // no ground: lake or empty
         public bool IsEmpty => height < 0;       // a hole: bombed / picked up / never there (Insert, Hand and Copy fill it)

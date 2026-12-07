@@ -39,7 +39,7 @@ namespace RoadPuzzle
         // Token = <height 0-3><road>[flags]
         //   road: '-' none | lowercase hex mask 1-f (N=1 E=2 S=4 W=8) | ramp 'N','E','S','W' = uphill direction
         //   flags: 'A' start (locked), 'B' goal (locked), 'L' locked
-        //   "_" alone = an empty cell (no tile at all: a hole in the island)
+        //   "_" alone = an empty cell (no tile at all: a hole in the island); flag 'O' = a rock (bomb it away)
         // Examples: "1-" grass, "0-" water, "1a" straight E-W, "2E" ramp rising to the east, "12A" start facing east.
         public static Board Parse(string[] rows)
         {
@@ -101,6 +101,7 @@ namespace RoadPuzzle
                 else if (f == 'Z') c.blocker = true;
                 else if (f == 'S') c.star = true;
                 else if (f == 'H') { c.house = 1; c.locked = true; }   // H / H1 / H2: house, town block, barn
+                else if (f == 'O') c.rock = true;                     // a rock: blocks building, the bomb clears it
             }
             if (c.overpass != 0) c.roadMask = 15;
             return c;

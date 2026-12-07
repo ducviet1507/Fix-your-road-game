@@ -706,7 +706,7 @@ namespace RoadPuzzle
                 }
             }
             else if (c.house != 0) HouseDecor(root.transform, c, top);
-            else if (c.locked && !c.isStart && !c.isGoal && set.lockedDecor != null && set.lockedDecor.Length > 0)
+            else if ((c.locked || c.rock) && !c.isStart && !c.isGoal && set.lockedDecor != null && set.lockedDecor.Length > 0)
             {
                 var rock = Spawn(set.lockedDecor[rnd.Next(set.lockedDecor.Length)], root.transform, new Vector3(0f, top, 0f), rnd.Next(4) * 90f);
                 if (rock) rock.transform.localScale = Vector3.one * 1.4f;

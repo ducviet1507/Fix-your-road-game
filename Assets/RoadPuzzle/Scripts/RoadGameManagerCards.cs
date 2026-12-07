@@ -64,19 +64,11 @@ namespace RoadPuzzle
         {
             if (busy || i < 0 || i >= cards.Count) return;
             if (cards[i].uses <= 0) { SfxPlayer.Play(Sfx.Invalid); ui.Toast("This card is used up"); return; }
-            // the picked card again: turn its piece (the original's turn key); cards that can't turn flip instead
-            if (activeCard == i && !cardPicked)
-            {
-                cardPicked = true;
-                SfxPlayer.Play(Sfx.ToolSelect);
-                RefreshUI();
-                return;
-            }
+            // the picked card again: only the push card turns (its arrow picks the direction); pieces and
+            // patterns go down exactly as printed on the card, like the original
             if (activeCard == i)
             {
-                var c = cards[i];
-                if (pickA.HasValue ? (c.tool == ToolType.Copy || c.tool == ToolType.Push) : c.CanTurn) TurnAim(1);
-                else if (!pickA.HasValue && c.CanFlip) FlipAim();
+                if (cards[i].tool == ToolType.Slide && !pickA.HasValue) TurnAim(1);
                 return;
             }
             activeCard = i;
@@ -116,8 +108,7 @@ namespace RoadPuzzle
         public void HoldCard(int i)
         {
             if (busy || i < 0 || i >= cards.Count || cards[i].uses <= 0) return;
-            if (activeCard != i) SelectCard(i);
-            if (cards[i].CanFlip) FlipAim();
+            if (activeCard != i) SelectCard(i);   // (no flipping: cards are used as printed)
         }
 
         public void FlipAim()

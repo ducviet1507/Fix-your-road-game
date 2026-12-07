@@ -72,6 +72,9 @@ namespace RoadPuzzle
 
         static LevelDef[] all;
 
+        /// <summary>How many of the classic levels the game offers (demo: the first 10).</summary>
+        public const int DemoLevelCount = 10;
+
         /// <summary>All levels: the 50 levels laid out after the original game (ClassicLevels.cs).</summary>
         public static LevelDef[] Levels
         {
@@ -81,6 +84,8 @@ namespace RoadPuzzle
                 {
                     // the 50 levels laid out after the original game (ClassicLevels.cs)
                     var list = new System.Collections.Generic.List<LevelDef>(Classic);
+                    // demo build: only the first levels (copied 1:1 from the original's mechanics)
+                    if (list.Count > DemoLevelCount) list.RemoveRange(DemoLevelCount, list.Count - DemoLevelCount);
                     // a tool is introduced (popup) only the first time it appears
                     var seen = new System.Collections.Generic.HashSet<ToolType>();
                     foreach (var d in list)

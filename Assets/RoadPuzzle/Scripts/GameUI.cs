@@ -525,8 +525,8 @@ namespace RoadPuzzle
 
         public void SetStep(ToolType? tool, int step, int steps, string text, bool canCancel, bool canConfirm = false, bool canTurn = false, bool canFlip = false)
         {
-            // like the original: no on-screen turn buttons and no step bubble (tap the card again to turn it,
-            // hold it to flip; tap the same spot again to use it)
+            // like the original: no on-screen turn buttons and no step bubble (cards go down exactly as printed;
+            // tap the same spot again to use it)
             if (aimRow) aimRow.gameObject.SetActive(false);
             if (hintBubble) hintBubble.gameObject.SetActive(false);
         }
@@ -1327,7 +1327,7 @@ namespace RoadPuzzle
 
     /// <summary>Pushes a chunky button's face down while pressed.</summary>
     /// <summary>Lets a tool card be dragged out of the bar and dropped on a tile (a tap still just selects it).</summary>
-    /// <summary>A card in the bar: tap to pick it (tap it again to turn its piece, hold it to flip), or drag it onto
+    /// <summary>A card in the bar: tap to pick it (the push card: tap again to turn its arrow), or drag it onto
     /// the island (its piece follows the finger, letting go uses it).</summary>
     public class CardDrag : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {

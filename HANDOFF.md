@@ -247,3 +247,23 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Level 1 checked in Play mode. Solution: straight card turned once into the gap next to the car's road, then the bend card turned twice into the corner under the flag's road. `won` becomes true.
 - The first tap on a card that was picked automatically (at level start, or after the previous card ran out) now only confirms it; it no longer turns it (`cardPicked`). Before, the first tap already turned the piece, so following Auto Solve's "r1 / r2" gave one turn too many and the user put pieces down wrong.
 - The preview piece now hovers only slightly above its cell (`under + 0.18`, was 1.15). Floating high, it appeared over the cell behind its target and looked turned the wrong way next to the roads around it, though the model rotation was right. Now it visibly lines up with the roads it joins.
+
+### No turning at all; demo = levels 1–10 (2026-12-07)
+- The user decided to drop turning completely: cards go down exactly as printed.
+  - Tapping the selected card does nothing; the push card (Slide) is the exception and still turns its arrow.
+  - Holding a card no longer flips it.
+  - Copy / Hand no longer turn the copy.
+- `AutoSolver` only tries cards as printed (`orients = (0, false)`, carry turn = 0). Slide still tries 4 directions.
+- `cardsim.py`: new flag `FIXED`; when set, a carried copy is not turned.
+- **Levels 1–10:** the card orientations a solution needs are now written into the cards (`Tools/levels2.py`):
+  - L1 `1a`, `13`
+  - L2 three `15` and one `1a`
+  - L3 `1N 1W 25 19 1a`
+  - L4 `2a 2a ×2, 25|25, 2a 2c`
+  - L5 bomb `#|#`
+  - L8 `1a 1a`, `1a`
+  - L10 `16 1c 19`
+  - L6, L7, L9 unchanged
+  - `Tools/check10.py` verifies all 10 without turning: all OK. The C# AutoSolver also solves all 10 (19 ms – 3 s).
+- **Demo build:** `LevelLibrary.DemoLevelCount = 10` keeps only the first 10 levels; the HUD shows "LEVEL x OF 10". Levels 11–50 stay in `ClassicLevels.cs` and still need their orientations written into the cards if they come back. Partial results from the interrupted `Tools/bake.py`-style run: L15 needs its copy pattern vertical (`#|#`); L33 had no solution even with turning in the Python solver.
+- Level 1's note is now just "Drag the road piece onto the gap."

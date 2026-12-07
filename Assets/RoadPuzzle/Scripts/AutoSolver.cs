@@ -159,7 +159,8 @@ namespace RoadPuzzle
                 var card = cards[ci];
                 var tool = card.tool;
                 bool carry = tool == ToolType.Copy || tool == ToolType.Push;
-                var orients = Orientations(card, tool == ToolType.Insert || carry);
+                // cards are used as printed (no turning / flipping); only the push direction is chosen (below)
+                var orients = new List<(int rot, bool flip)> { (0, false) };
                 foreach (var (rot, flip) in orients)
                     for (int x = 0; x < b.W; x++)
                         for (int y = 0; y < b.H; y++)
@@ -194,7 +195,7 @@ namespace RoadPuzzle
                                 {
                                     var q = new Vector2Int(x2, y2);
                                     if (q == a) continue;
-                                    for (int t = 0; t < (carry ? 4 : 1); t++)
+                                    for (int t = 0; t < 1; t++)
                                     {
                                         var cq = new List<Vector2Int>();
                                         foreach (var o in card.shape) cq.Add(q + Shapes.Turn(Shapes.Turn(o, rot, flip), t, false));

@@ -127,6 +127,7 @@ class Card:
     def place(s, a, rot, flip): return [(a[0] + turn(o, rot, flip)[0], a[1] + turn(o, rot, flip)[1]) for o in s.shape]
 
 EMPTY = lambda: C(h=-1)
+FIXED = False   # True: cards are used as printed (no turning or flipping; a copy is not turned)
 
 def use(b, card, a, bb, rot, flip, tt):
     """returns new board or None"""
@@ -265,7 +266,7 @@ def moves(b, cards, uses):
                 if not any(p in b.g and b.g[p].road() for p in pl) and t != "Swap": continue
                 for q in cells:
                     if q == a: continue
-                    for tt in (range(4) if carry else [0]):
+                    for tt in (range(4) if carry and not FIXED else [0]):
                         tgt = [(q[0] + turn(turn(o, rot, flip), tt, False)[0], q[1] + turn(turn(o, rot, flip), tt, False)[1]) for o in card.shape]
                         if not any(p in near for p in tgt) and not any(p in near for p in pl): continue
                         n = use(b, card, a, q, rot, flip, tt)

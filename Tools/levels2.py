@@ -19,7 +19,7 @@ def UP(shape="1", n=1): return ("Raise", n, shape, None)
 def DN(shape="1", n=1): return ("Lower", n, shape, None)
 
 # 1-10 ------------------------------------------------------------------------------------------------
-lv("First Gap", "Meadow", "sedan", [R("15"), R("1c")], [
+lv("First Gap", "Meadow", "sedan", [R("1a"), R("13")], [
     "1- 1- 1- 1- 1- 1-",
     "1- 14B 1- 1- 1- 1-",
     "1- 15 1- 1- 1- 1-",
@@ -27,8 +27,8 @@ lv("First Gap", "Meadow", "sedan", [R("15"), R("1c")], [
     "1- 1- _ 1- 1- 1-",
     "0- 0- 1- 1- 1- 1-",
     "0- 0- 0- 1- 1- 1-",
-], new=["Insert"], note="Drag the road piece onto the gap. Tap the card again to turn it.")
-lv("Around The Lake", "Crimson", "taxi", [R("15"), R("15"), R("15"), R("15")], [
+], new=["Insert"], note="Drag the road piece onto the gap.")
+lv("Around The Lake", "Crimson", "taxi", [R("15"), R("15"), R("15"), R("1a")], [
     "14B 1- 1- 1- 1- 14A",
     "15 0- 0- 0- 0- 15",
     "1- 0- 0- 0- 0- 1-",
@@ -38,7 +38,7 @@ lv("Around The Lake", "Crimson", "taxi", [R("15"), R("15"), R("15"), R("15")], [
     "13 1a 1- 1a 1a 19",
     "1- 1- 1- 1- 1- 1-",
 ])
-lv("Night Climb", "Night", "police", [R("1N"), R("1N"), R("25"), R("13"), R("1a")], [
+lv("Night Climb", "Night", "police", [R("1N"), R("1W"), R("25"), R("19"), R("1a")], [
     "0- 0- 1- 1- 1- 14B",
     "0- 1- 1- 1- 1- 15",
     "1- 1- 26 2a _ 19",
@@ -48,7 +48,7 @@ lv("Night Climb", "Night", "police", [R("1N"), R("1N"), R("25"), R("13"), R("1a"
     "1- 1- 15 1- 1- 0-",
     "12A _ _ 1- 1- 1-",
 ])
-lv("Farm Track", "Autumn", "animal", [R("2a 2a"), R("2a 2a"), R("2a 2a"), R("2a 2c")], [
+lv("Farm Track", "Autumn", "animal", [R("2a 2a"), R("2a 2a"), R("25|25"), R("2a 2c")], [
     "2- 2- 2- 2- 2- 2-",
     "22A 2a _ _ 2a 2c",
     "2- 1- 1- 1- 2- 25",
@@ -58,7 +58,7 @@ lv("Farm Track", "Autumn", "animal", [R("2a 2a"), R("2a 2a"), R("2a 2a"), R("2a 
     "2- 2- 22B _ _ 29",
     "2- 2- 2- 2- 2- 2-",
 ])
-lv("Rock In The Way", "Blossom", "animal", [B("2"), R("15|15")], [
+lv("Rock In The Way", "Blossom", "animal", [B("#|#"), R("15|15")], [
     "1- 1- 1- 1- 1- 1-",
     "12B 1a 1a 1c 1- 1-",
     "1- 1- 1- 15 1- 1-",
@@ -88,7 +88,7 @@ lv("Dune Trail", "Desert", "animal", [B("1"), R("1a 1a")], [
     "0- 0- 0- 1- 1- 1- 1-",
     "0- 0- 1- 1- 1- 1- 1-",
 ])
-lv("City Canal", "Tropical", "boat", [B("2"), R("1a 1a"), R("15")], [
+lv("City Canal", "Tropical", "boat", [B("2"), R("1a 1a"), R("1a")], [
     "1-H1 1-H1 1-H1 1- 1- 14B 1-H1",
     "1- 16 1a 1a 1a 19 1-",
     "1- 15 1- 1- 1- 1- 1-",
@@ -108,7 +108,7 @@ lv("Red Zigzag", "Crimson", "van", [B("x"), R("1c"), R("15")], [
     "0- 1- 1- 1- 12B 19 1-",
     "0- 1- 1- 1- 1- 1- 1-",
 ])
-lv("Snow Line", "Winter", "train", [B("1"), R("13"), R("13"), R("13")], [
+lv("Snow Line", "Winter", "train", [B("1"), R("16"), R("1c"), R("19")], [
     "1- 1- 1- 1- 1- 1- 1-",
     "1- _ 1a 1a 1a _ 1-",
     "1- 15 _ _ _ 15 1-",

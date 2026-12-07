@@ -12,8 +12,8 @@ namespace RoadPuzzle
             {
                 title = "First Gap", theme = "Meadow", difficulty = Difficulty.Easy, vehicle = "sedan",
                 newTools = new[] { ToolType.Insert },
-                note = "Drag the road piece onto the gap. Tap the card again to turn it.",
-                tools = new[] { Road("15"), Road("1c") },
+                note = "Drag the road piece onto the gap.",
+                tools = new[] { Road("1a"), Road("13") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1-",
@@ -29,7 +29,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Around The Lake", theme = "Crimson", difficulty = Difficulty.Easy, vehicle = "taxi",
-                tools = new[] { Road("15"), Road("15"), Road("15"), Road("15") },
+                tools = new[] { Road("15"), Road("15"), Road("15"), Road("1a") },
                 rows = new[]
                 {
                     "14B 1- 1- 1- 1- 14A",
@@ -46,7 +46,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Night Climb", theme = "Night", difficulty = Difficulty.Easy, vehicle = "police",
-                tools = new[] { Road("1N"), Road("1N"), Road("25"), Road("13"), Road("1a") },
+                tools = new[] { Road("1N"), Road("1W"), Road("25"), Road("19"), Road("1a") },
                 rows = new[]
                 {
                     "0- 0- 1- 1- 1- 14B",
@@ -63,7 +63,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Farm Track", theme = "Autumn", difficulty = Difficulty.Easy, vehicle = "animal",
-                tools = new[] { Road("2a 2a"), Road("2a 2a"), Road("2a 2a"), Road("2a 2c") },
+                tools = new[] { Road("2a 2a"), Road("2a 2a"), Road("25|25"), Road("2a 2c") },
                 rows = new[]
                 {
                     "2- 2- 2- 2- 2- 2-",
@@ -82,7 +82,7 @@ namespace RoadPuzzle
                 title = "Rock In The Way", theme = "Blossom", difficulty = Difficulty.Easy, vehicle = "animal",
                 newTools = new[] { ToolType.Destroy },
                 note = "Rocks block the way: bomb them, then lay road in the holes.",
-                tools = new[] { T(ToolType.Destroy, 1, "2"), Road("15|15") },
+                tools = new[] { T(ToolType.Destroy, 1, "#|#"), Road("15|15") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1-",
@@ -134,7 +134,7 @@ namespace RoadPuzzle
             {
                 title = "City Canal", theme = "Tropical", difficulty = Difficulty.Easy, vehicle = "boat",
                 note = "Boats sail the canals: the same rules as roads.",
-                tools = new[] { T(ToolType.Destroy, 1, "2"), Road("1a 1a"), Road("15") },
+                tools = new[] { T(ToolType.Destroy, 1, "2"), Road("1a 1a"), Road("1a") },
                 rows = new[]
                 {
                     "1-H1 1-H1 1-H1 1- 1- 14B 1-H1",
@@ -169,7 +169,7 @@ namespace RoadPuzzle
             {
                 title = "Snow Line", theme = "Winter", difficulty = Difficulty.Easy, vehicle = "train",
                 note = "Trains run on rails: lay the missing track.",
-                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("13"), Road("13"), Road("13") },
+                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("16"), Road("1c"), Road("19") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1- 1-",

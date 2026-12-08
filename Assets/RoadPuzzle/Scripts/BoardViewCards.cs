@@ -112,7 +112,7 @@ namespace RoadPuzzle
             foreach (var p in cells) under = Mathf.Max(under, SurfaceY(p));
             bool lifting = false;
             foreach (var kv in ghostAt) if (!kv.Value.IsEmpty) { lifting = true; break; }
-            float floatY = under + (lifting ? 0.18f : 0.42f);   // low enough that the piece sits visibly over its own cell
+            float floatY = under + (lifting ? 1.2f : 1.0f);   // like the original: the piece floats well above its cells
 
             var root = new GameObject("CardPreview");
             root.transform.SetParent(transform, false);

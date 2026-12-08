@@ -43,8 +43,6 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 7af3511c49eb4e24fadda5cbe7d3a567, type: 3}
   - {fileID: 919132149155446097, guid: 8b03fe626d4f4154695bb3d21770b478, type: 3}
   - {fileID: 919132149155446097, guid: 009acac4389c67545a7465c0f6ea72b2, type: 3}
-  - {fileID: 919132149155446097, guid: ede948f609e5a144fa6d8d0747f4c272, type: 3}
-  - {fileID: 919132149155446097, guid: ae3cc2c2d5a08df46b1f6949077210dc, type: 3}
   smallDecor:
   - {fileID: 919132149155446097, guid: b0690a991c14df146adea680cfe1389d, type: 3}
   - {fileID: 919132149155446097, guid: 0f7d13a377c1be644842103a98ad3c1f, type: 3}

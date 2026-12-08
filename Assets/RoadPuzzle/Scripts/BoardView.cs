@@ -257,9 +257,7 @@ namespace RoadPuzzle
             int roadDist = prof.roadDist;
             if (roadDist >= 2 && set.lockedDecor != null && set.lockedDecor.Length > 0 && rnd.NextDouble() < 0.22)
             {
-                var rock = Spawn(set.lockedDecor[rnd.Next(set.lockedDecor.Length)], root.transform,
-                    new Vector3((float)rnd.NextDouble() * 0.4f - 0.2f, top, (float)rnd.NextDouble() * 0.4f - 0.2f), rnd.Next(360));
-                if (rock) rock.transform.localScale = Vector3.one * (0.9f + (float)rnd.NextDouble() * 0.6f);
+                RockCluster(root.transform, top, rnd);
             }
             if (trees != null && trees.Length > 0)
                 SpawnTrees(root.transform, top, rnd, trees, roadDist, 1f, prof.away, border: true);
@@ -477,6 +475,74 @@ namespace RoadPuzzle
                 StartCoroutine(Pop(views[p.x, p.y].transform, p));
             }
             else RebuildTerrain();
+        }
+
+        // ------------------------------------------------------------ rocks like the original's: a heap of grey, faceted
+        // low-poly boulders (one big one with smaller ones leaning on it). Built here: the Kenney rocks are mossy / sandy.
+        static readonly Dictionary<int, Mesh> rockMeshes = new Dictionary<int, Mesh>();
+
+        static Mesh RockMesh(int variant)
+        {
+            if (rockMeshes.TryGetValue(variant, out var have) && have) return have;
+            var rnd = new System.Random(9173 + variant * 31);
+            // icosahedron, jittered, bottom flattened, flat-shaded with vertex colours (the terrain shader uses them)
+            float t = (1f + Mathf.Sqrt(5f)) / 2f;
+            var v = new List<Vector3>
+            {
+                new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
+                new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
+                new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1),
+            };
+            int[] f = { 0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+                        3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1 };
+            for (int i = 0; i < v.Count; i++)
+            {
+                var p = v[i].normalized * (0.85f + (float)rnd.NextDouble() * 0.3f);
+                p.y = Mathf.Max(p.y * 0.8f, -0.25f) + 0.25f;   // squat, sitting on a flat base
+                v[i] = p;
+            }
+            var verts = new List<Vector3>(); var cols = new List<Color>(); var tris = new List<int>();
+            var dark = new Color(0.27f, 0.28f, 0.32f, 0f); var light = new Color(0.5f, 0.51f, 0.55f, 0f);   // (alpha 0: no ground pattern on rocks)
+            for (int i = 0; i < f.Length; i += 3)
+            {
+                Vector3 a = v[f[i]], b = v[f[i + 1]], c = v[f[i + 2]];
+                var n = Vector3.Cross(b - a, c - a).normalized;
+                var col = Color.Lerp(dark, light, Mathf.Clamp01(n.y * 0.8f + 0.35f + (float)rnd.NextDouble() * 0.12f));
+                int k = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c);
+                cols.Add(col); cols.Add(col); cols.Add(col);
+                tris.Add(k); tris.Add(k + 1); tris.Add(k + 2);
+            }
+            var m = new Mesh { name = "Rock" + variant };
+            m.SetVertices(verts); m.SetColors(cols); m.SetTriangles(tris, 0);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            rockMeshes[variant] = m;
+            return m;
+        }
+
+        GameObject Boulder(Transform parent, Vector3 pos, float size, float height, int variant, float yaw)
+        {
+            var go = new GameObject("Boulder", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = new Vector3(size, height, size);
+            go.GetComponent<MeshFilter>().sharedMesh = RockMesh(variant);
+            go.GetComponent<MeshRenderer>().sharedMaterial = terrainMat;
+            return go;
+        }
+
+        void RockCluster(Transform parent, float top, System.Random rnd)
+        {
+            var heap = new GameObject("Rocks").transform;
+            heap.SetParent(parent, false);
+            heap.localPosition = new Vector3(0f, top, 0f);
+            heap.localRotation = Quaternion.Euler(0f, rnd.Next(360), 0f);
+            Boulder(heap, new Vector3(-0.06f, 0f, 0.04f), 0.3f, 0.42f, rnd.Next(6), rnd.Next(360));
+            Boulder(heap, new Vector3(0.2f, 0f, -0.15f), 0.19f, 0.24f, rnd.Next(6), rnd.Next(360));
+            Boulder(heap, new Vector3(-0.22f, 0f, -0.18f), 0.15f, 0.18f, rnd.Next(6), rnd.Next(360));
+            if (rnd.NextDouble() < 0.6)
+                Boulder(heap, new Vector3(0.02f, 0.33f, 0.02f), 0.14f, 0.15f, rnd.Next(6), rnd.Next(360));   // one sitting on top
         }
 
         GameObject Spawn(GameObject prefab, Transform parent, Vector3 localPos, float yaw)
@@ -710,8 +776,7 @@ namespace RoadPuzzle
             else if (c.house != 0) HouseDecor(root.transform, c, top);
             else if ((c.locked || c.rock) && !c.isStart && !c.isGoal && set.lockedDecor != null && set.lockedDecor.Length > 0)
             {
-                var rock = Spawn(set.lockedDecor[rnd.Next(set.lockedDecor.Length)], root.transform, new Vector3(0f, top, 0f), rnd.Next(4) * 90f);
-                if (rock) rock.transform.localScale = Vector3.one * 1.4f;
+                RockCluster(root.transform, top, rnd);
             }
             else if (!c.isStart && !c.isGoal)
             {

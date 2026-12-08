@@ -272,3 +272,10 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - L2 is 8×8. A big lake fills the west and middle; the road runs south down its east side and jogs east to the car on the south edge; four N-S straight gaps, four straight cards.
   - L3–L10 were already built from the same frames (route shape, terrain, rocks, holes, card set). Tile positions are approximate, because the video's camera hides cells behind trees.
 - Fix: `RoadGameManager.MultiVehicle` crashed (ArgumentOutOfRange in `IndexOf('A', 2)`) on one-character tokens such as the `_` hole; it now skips tokens of two characters or fewer. All 10 levels load in Play mode with no errors.
+
+### Pointy trees, grey boulders, higher preview (2026-12-08)
+- **Trees:** every pine-forest theme now uses only the narrow, pointy Kenney pine models, like the original's spiky forest. The round bushes were removed from the small decor (theme and tile-set lists).
+- **Rocks:** rock / locked tiles and the occasional boulder show a heap of grey, faceted low-poly boulders (`BoardView.RockMesh` / `Boulder` / `RockCluster`, built in code) instead of the mossy / sandy Kenney `rock_large*`.
+- **Preview height:** the preview floats high again, like the original (`under + 1.2` for pieces, `+ 1.0` for pattern slabs). It was lowered to 0.18 while pieces could still be turned; with turning gone there is nothing to misread.
+- Checked in Play mode on L1 (preview) and L5 (boulders on the rock tiles); no console errors.
+- `Temp/` was cleared when Unity restarted, so `Temp/commit.bat` was re-created: `git add` of Assets, Tools, HANDOFF.md, ProjectSettings and Packages, then `git commit -F Temp\commitmsg.txt`. It uses the repo's local `user.name` / `user.email` (ducviet1507).

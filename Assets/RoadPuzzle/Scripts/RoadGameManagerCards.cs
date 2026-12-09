@@ -133,7 +133,9 @@ namespace RoadPuzzle
                 pickA = p; pickRot = aimRot; pickFlip = aimFlip; aimTurn = 0;
                 SfxPlayer.Play(Sfx.TileSelect);
                 view.LiftArea(cells, c.tool == ToolType.Copy);
-                aimAt = null;
+                // like the original: the copy (or the picked-up tiles) floats right there at once and then follows
+                // the finger to where it goes
+                aimAt = p;
                 UpdatePreview(); RefreshUI();
                 return;
             }
@@ -322,7 +324,11 @@ namespace RoadPuzzle
                 else ok = Board.CanUseCard(c, p, p, aimRot, aimFlip, c.tool == ToolType.Slide ? aimRot : 0);
                 if (c.tool == ToolType.Slide) arrow = aimRot;
             }
-            view.ShowCardPreview(cells, ok, col, ghost, ToolSprite(c.tool), arrow);
+            // just picked: the piece hovers over its source, neutral (not red) until it is moved somewhere
+            if (pickA.HasValue && aimAt == pickA) ok = true;
+            // choosing what to copy: only the copy icon in a white outline hovers over the tiles (the original's look)
+            bool outline = c.tool == ToolType.Copy && !pickA.HasValue;
+            view.ShowCardPreview(cells, ok, col, ghost, ToolSprite(c.tool), arrow, outline);
         }
 
         // ------------------------------------------------------------ touch input
@@ -414,6 +420,8 @@ namespace RoadPuzzle
                 }
                 // a tap on the plate that was already there uses the card
                 if (!aimMoved && downAim.HasValue && downAim == aimAt && delta.magnitude < dragMin) ConfirmAim();
+                // dragged across the island and let go on a good spot: used there (the original's click)
+                else if (aimMoved && aimAt.HasValue && !(pickA.HasValue && aimAt == pickA) && PreviewValid()) ConfirmAim();
             }
         }
 

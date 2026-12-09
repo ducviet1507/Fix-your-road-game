@@ -336,3 +336,9 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - **Verified:** `Tools/checkr.py` (Python, no turning, 150 s per level) solves 11–16, 18, 20–24, 26, 27, 29 and 30. 17, 19, 25 and 28 time out there, so their intended moves were replayed both in Python and in C# (`Board.UseCard`). All 20 also load in Play mode with no errors.
 - **AutoSolver:** new `SolveExact` (iterative deepening over cells within two steps of the broken routes, 300 k nodes), used by AUTO SOLVE when the beam search fails. The beam misses levels where the right first move looks bad (bomb, then copy into the hole). Don't run it for many levels in one Editor call: it blocked the Editor for over a minute.
 - A level's note toast is cleared when the next level is set up (`GameUI.HideToast`).
+
+### Copy tool UX like the original (2026-12-09, checked against the video at 3:47–3:55, level 12)
+- Choosing what to copy: only the copy icon in a white outline floats over the tiles, with no dark plate (`ShowCardPreview(..., outline: true)`).
+- Once picked, the copy appears straight away, floating above its source (`aimAt = pickA`, shown neutral, not red), then follows the finger with its guide lines and green or red glow. Letting go on a good spot drops it in from where it floated.
+- General: dragging across the island and letting go on a valid spot now uses the card (the original's click). Tap the same spot twice still works.
+- Checked in Play mode on L12: outline → copy floating over the source → moved to the gap (green) → drops in → road complete.

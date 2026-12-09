@@ -179,7 +179,7 @@ namespace RoadPuzzle
         /// white outline (red where the card can't be used) and the tool icon, dashed lines going down to the cells.
         /// Pieces that would be put down (Insert / Copy / Hand) float there as the real blocks, a glow column under them.
         /// </summary>
-        public void ShowCardPreview(List<Vector2Int> cells, bool ok, Color col, List<KeyValuePair<Vector2Int, Cell>> ghost, Sprite icon, int arrowDir)
+        public void ShowCardPreview(List<Vector2Int> cells, bool ok, Color col, List<KeyValuePair<Vector2Int, Cell>> ghost, Sprite icon, int arrowDir, bool outline = false)
         {
             EnsureSlabMats();
             foreach (var g in previewGos) if (g) Destroy(g);
@@ -195,6 +195,7 @@ namespace RoadPuzzle
             pvTarget = CellPos(anchor) + Vector3.up * (under + (lifting ? PreviewLiftPiece : PreviewLiftSlab));
 
             var sb = new System.Text.StringBuilder(ok ? "ok" : "no");
+            if (outline) sb.Append("outline");
             sb.Append(icon ? icon.name : "-").Append(arrowDir).Append(ColorUtility.ToHtmlStringRGB(col));
             foreach (var p in cells)
             {
@@ -261,8 +262,11 @@ namespace RoadPuzzle
                     Box("Glow", root, ok ? glowOkMat : glowBadMat, at + Vector3.up * -0.1f, new Vector3(1f, 0.2f, 1f));
                     continue;
                 }
-                var slab = FlatQuad("Slab", root, plate, 0.96f);
-                slab.transform.localPosition = at;
+                if (!outline)
+                {
+                    var slab = FlatQuad("Slab", root, plate, 0.96f);
+                    slab.transform.localPosition = at;
+                }
                 var frame = FlatQuad("Frame", root, slabEdgeMat, 1.0f);
                 frame.transform.localPosition = at + Vector3.up * 0.004f;
                 if (icon)   // every cell of the pattern carries the tool icon, like the original

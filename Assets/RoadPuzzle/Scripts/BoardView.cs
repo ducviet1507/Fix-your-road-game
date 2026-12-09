@@ -802,15 +802,15 @@ namespace RoadPuzzle
                 }
             }
             else if (c.house != 0) HouseDecor(root.transform, c, top);
-            else if ((c.locked || c.rock) && !c.isStart && !c.isGoal && set.lockedDecor != null && set.lockedDecor.Length > 0)
-            {
-                RockCluster(root.transform, top, rnd);
-            }
             else if (!c.isStart && !c.isGoal && !c.Bare)
             {
                 // woodland in patches; the road stays the clearest thing on the map because the trees beside it
-                // are small and keep to the far side of their tile
+                // are small and keep to the far side of their tile. Rock / locked tiles look like any other ground
+                // (the tiles a bomb has to clear are not marked); boulders are scenery, scattered away from the road.
                 var prof = CellProfile(p, c.decorSeed);
+                var rockRnd = new System.Random(c.decorSeed * 7 + 5);
+                if (prof.roadDist >= 2 && set.lockedDecor != null && set.lockedDecor.Length > 0 && rockRnd.NextDouble() < 0.12)
+                    RockCluster(root.transform, top, rockRnd);
                 if (trees != null && trees.Length > 0)
                     SpawnTrees(root.transform, top, rnd, trees, prof.roadDist, prof.forest, prof.away,
                         rim: p.x == 0 || p.y == 0 || p.x == board.W - 1 || p.y == board.H - 1);

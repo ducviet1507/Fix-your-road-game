@@ -146,7 +146,7 @@ MonoBehaviour:
     difficulty: 0
     timeLimit: 0
     vehicle: animal
-    note: 'Rocks block the way: bomb them, then lay road in the holes.'
+    note: 'Something is in the way: bomb it, then lay road in the holes.'
     newTools: 04000000
     tools:
     - tool: 4
@@ -873,7 +873,7 @@ MonoBehaviour:
     tools:
     - tool: 1
       count: 1
-      shape: 2
+      shape: '#|#'
       piece: 
     - tool: 1
       count: 1
@@ -898,7 +898,7 @@ MonoBehaviour:
     tools:
     - tool: 2
       count: 1
-      shape: 2
+      shape: '#|#'
       piece: 
     rows:
     - 0- 1- 1- 1- 1- 1- 1-

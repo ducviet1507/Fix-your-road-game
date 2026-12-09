@@ -394,3 +394,7 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Pattern presets now have labels with their direction (menu groups Line / Gap / Diagonal / Block / Other): e.g. "Line/2 — E-W" = `2` (`##`), "Line/2 — N-S" = `#|#`. North is the top of the editor grid (up-left on screen in the game).
 - ⟳ turns a card a quarter turn clockwise (seen from above): patterns (`2` ↔ `#|#`, `d` ↔ `.#|#.`…) and Insert pieces (cells and their roads / ramps: `1a` → `15`, `1a 1c` → `15|19`, `1N` → `1E`).
 - ✎ opens a 5×5 grid to draw a pattern by clicking cells (north up); it is saved as rows code, plain lines get their short names.
+
+## Rocks are scenery, not a bomb marker
+- Rock (`O`) and locked (`L`) tiles now look like any other ground (trees, undergrowth); they still can't be built on, and the bomb still clears them. Grey boulders are scattered as scenery on ~12% of plain tiles at least 2 cells from a road (own RNG from decorSeed, so tree layouts don't change). Card-made (bare) tiles never get any.
+- L5 note changed (LevelSet asset) to "Something is in the way: bomb it, then lay road in the holes." The Level Editor still draws `O` as a grey dot so the designer sees it.

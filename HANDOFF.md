@@ -370,3 +370,15 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 ## Level 20 (Camp Road): bomb is 2 tiles
 - Bomb card changed from `#|#|#` to `#|#` (user's call). Still solvable in 3 moves: bomb the two rocks on the last column (rows 4–5), then the two straight roads.
 - Level config lives in `Tools/levels2.py` (source; `python Tools/levels2.py check 20` verifies, `python Tools/levels2.py ClassicLevels.cs` regenerates) → `Assets/RoadPuzzle/Scripts/ClassicLevels.cs` (generated, both edited here).
+
+## Levels live in a ScriptableObject + Level Editor window
+- **Config:** `Assets/RoadPuzzle/Resources/Levels/LevelSet.asset` (`LevelSet` SO, Scripts/LevelSet.cs): `playableCount` (0 = all) + `levels` (`LevelData`: title, theme, difficulty, timeLimit, vehicle, note, newTools, tools (ToolCount), rows). Seeded from the 50 classic levels, playableCount 30 (checked: the 30 offered levels are identical to the old ones).
+- `LevelLibrary.Levels` loads Resources/Levels/LevelSet; without it (or empty) it falls back to ClassicLevels.cs + DemoLevelCount. `LevelLibrary.Reload()` drops the cache (called by the editor / LevelSet.OnValidate). `ClassicDefs` exposes the built-in list.
+- **Tool:** menu Road Puzzle ▸ Level Editor (Ctrl+Shift+L), Editor/LevelEditorWindow.cs:
+  - list: drag to reorder, ▲/▼, Add / Duplicate / Delete, Find by title, orange line = playable count, ✓/✗ after a check.
+  - level: title, theme popup (MapTheme assets), difficulty, time, vehicle, note, "Introduces" tool toggles, cards (tool, uses, pattern with presets / Insert piece with presets, live preview).
+  - map painter (top = north): modes Select (cell inspector: ground, ramp, road N/E/S/W, flags Start/Goal/Rock/House/Locked/…, raw token), Paint (brush token + quick brushes, right click = eyedropper), Road (drag to join cells, right/shift-drag to cut), Height (left +1 / right −1); add/remove rows and columns on each side; raw rows text; errors (no start/goal, bad rows/cards).
+  - Check solvable / Check all: AutoSolver beams 60/250/800 then SolveExact (20 s cap) on a background thread. All 30 offered levels pass except L14 (the C# solver gives up; Python cardsim solves it — known solver limit).
+  - ▶ Play: saves, enters Play mode straight on that level (`SessionState RoadPuzzle.TestLevel`, read in RoadGameManager.Start, ignores the unlock).
+  - Export / Import JSON (JsonUtility; enums as numbers), Reset from classic.
+- Tools/levels2.py + ClassicLevels.cs are now only the fallback / original source.

@@ -72,30 +72,52 @@ namespace RoadPuzzle
 
         static LevelDef[] all;
 
-        /// <summary>How many of the classic levels the game offers (demo: the first 10).</summary>
+        /// <summary>How many of the built-in classic levels the game offers when there is no LevelSet asset.</summary>
         public const int DemoLevelCount = 30;
 
-        /// <summary>All levels: the 50 levels laid out after the original game (ClassicLevels.cs).</summary>
+        /// <summary>The built-in levels (ClassicLevels.cs), e.g. to seed a LevelSet asset.</summary>
+        public static LevelDef[] ClassicDefs => Classic;
+
+        /// <summary>True when the levels come from the LevelSet asset (Resources/Levels/LevelSet).</summary>
+        public static bool FromAsset { get; private set; }
+
+        /// <summary>Forget the cached table (the LevelSet asset changed).</summary>
+        public static void Reload() => all = null;
+
+        /// <summary>All levels the game offers: the LevelSet asset if there is one, else the classic list.</summary>
         public static LevelDef[] Levels
         {
             get
             {
                 if (all == null)
                 {
-                    // the 50 levels laid out after the original game (ClassicLevels.cs)
-                    var list = new System.Collections.Generic.List<LevelDef>(Classic);
-                    // demo build: only the first levels (copied 1:1 from the original's mechanics)
-                    if (list.Count > DemoLevelCount) list.RemoveRange(DemoLevelCount, list.Count - DemoLevelCount);
+                    var list = new System.Collections.Generic.List<LevelDef>();
+                    var set = UnityEngine.Resources.Load<LevelSet>(LevelSet.ResourcePath);
+                    FromAsset = set && set.levels.Count > 0;
+                    if (FromAsset)
+                    {
+                        for (int i = 0; i < set.PlayableCount; i++) list.Add(set.levels[i].ToDef());
+                    }
+                    else
+                    {
+                        foreach (var d in Classic) list.Add(d);
+                        if (list.Count > DemoLevelCount) list.RemoveRange(DemoLevelCount, list.Count - DemoLevelCount);
+                    }
                     // a tool is introduced (popup) only the first time it appears
                     var seen = new System.Collections.Generic.HashSet<ToolType>();
-                    foreach (var d in list)
+                    var outList = new System.Collections.Generic.List<LevelDef>();
+                    foreach (var src in list)
                     {
-                        if (d.newTools == null) continue;
-                        var keep = new System.Collections.Generic.List<ToolType>();
-                        foreach (var t in d.newTools) if (seen.Add(t)) keep.Add(t);
-                        d.newTools = keep.Count > 0 ? keep.ToArray() : null;
+                        var d = src;
+                        if (d.newTools != null)
+                        {
+                            var keep = new System.Collections.Generic.List<ToolType>();
+                            foreach (var t in d.newTools) if (seen.Add(t)) keep.Add(t);
+                            d.newTools = keep.Count > 0 ? keep.ToArray() : null;
+                        }
+                        outList.Add(d);
                     }
-                    all = list.ToArray();
+                    all = outList.ToArray();
                 }
                 return all;
             }

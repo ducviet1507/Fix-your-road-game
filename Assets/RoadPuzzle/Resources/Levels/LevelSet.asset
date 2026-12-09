@@ -1,0 +1,1378 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e4f35c993a81d541ae3d3e737e43de3, type: 3}
+  m_Name: LevelSet
+  m_EditorClassIdentifier: Assembly-CSharp::RoadPuzzle.LevelSet
+  playableCount: 30
+  levels:
+  - title: First Gap
+    theme: Meadow
+    difficulty: 0
+    timeLimit: 0
+    vehicle: sedan
+    note: Drag the road piece onto the gap.
+    newTools: 07000000
+    tools:
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 13
+    rows:
+    - 1- 1- 14B 1- 1- 1- 1- 1-
+    - 1- 1- 15 1- 1- 1- 1- 1-
+    - 0- 1- _ _ 1a 1a 1a 18A
+    - 0- 1- _ 1- 1- 1- 1- 1-
+    - 0- 0- _ 1- 1- 1- 1- 1-
+    - 0- 0- 0- 0- 1- 1- 1- 1-
+    - 0- 0- 0- 0- 0- 1- 1- 1-
+  - title: Around The Lake
+    theme: Crimson
+    difficulty: 0
+    timeLimit: 0
+    vehicle: taxi
+    note: 
+    newTools: 
+    tools:
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    rows:
+    - 1- 1- 1- 1- 1- 14B 1- 1-
+    - 1- 1- 1- 1- 1- _ 1- 1-
+    - 1- 0- 0- 0- 0- 15 1- 1-
+    - 1- 0- 0- 0- 0- _ 1- 1-
+    - 1- 0- 0- 0- 0- _ 1- 1-
+    - 1- 0- 0- 0- 0- 13 1c 1-
+    - 1- 0- 0- 0- 0- 1- _ 1-
+    - 1- 1- 1- 1- 1- 1- 11A 1-
+  - title: Night Climb
+    theme: Night
+    difficulty: 0
+    timeLimit: 0
+    vehicle: police
+    note: 
+    newTools: 
+    tools:
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1N
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1W
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 25
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 19
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a
+    rows:
+    - 0- 0- 1- 1- 1- 14B
+    - 0- 1- 1- 1- 1- 15
+    - 1- 1- 26 2a _ 19
+    - 1- 1- _ 2- 1- 1-
+    - 1- 1- 25 2- 1- 1-
+    - 1- 1- _ 1- 1- 0-
+    - 1- 1- 15 1- 1- 0-
+    - 12A _ _ 1- 1- 1-
+  - title: Farm Track
+    theme: Autumn
+    difficulty: 0
+    timeLimit: 0
+    vehicle: animal
+    note: 
+    newTools: 
+    tools:
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 2a 2a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 2a 2a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 25|25
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 2a 2c
+    rows:
+    - 2- 2- 2- 2- 2- 2-
+    - 22A 2a _ _ 2a 2c
+    - 2- 1- 1- 1- 2- 25
+    - 2- 1- 1- 1- 2- _
+    - 2- 1- 1- 1- 2- _
+    - 2- 1- 1- 1- 2- 25
+    - 2- 2- 22B _ _ 29
+    - 2- 2- 2- 2- 2- 2-
+  - title: Rock In The Way
+    theme: Blossom
+    difficulty: 0
+    timeLimit: 0
+    vehicle: animal
+    note: 'Rocks block the way: bomb them, then lay road in the holes.'
+    newTools: 04000000
+    tools:
+    - tool: 4
+      count: 1
+      shape: '#|#'
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15|15
+    rows:
+    - 1- 1- 1- 1- 1- 1-
+    - 12B 1a 1a 1c 1- 1-
+    - 1- 1- 1- 15 1- 1-
+    - 0- 0- 1- 2-O 1- 1-
+    - 0- 0- 1- 2-O 1- 1-
+    - 0- 0- 1- 13 1a 18A
+    - 0- 0- 1- 1- 1- 1-
+    - 0- 0- 1- 1- 1- 1-
+  - title: Uptown
+    theme: Autumn
+    difficulty: 0
+    timeLimit: 0
+    vehicle: sedan
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 3x3
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1N
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 25
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 25
+    rows:
+    - 2-H 2-H1 2-H 2-H1 2-H 2- 2-
+    - 2-H 2- 24B 2-H1 2- 2- 2-
+    - 2- 2-O 2-O 2-O 2-H 2- 2-
+    - 2- 2-O 2-O 2-O 2- 2- 2-
+    - 1- 1-O 1-O 1-O 1- 1- 1-
+    - 1- 1- 15 1- 1- 1- 1-
+    - 1- 1- 13 1a 1a 1c 1-
+    - 1- 1- 1- 1- 1- 11A 1-
+  - title: Dune Trail
+    theme: Desert
+    difficulty: 0
+    timeLimit: 0
+    vehicle: animal
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a 1a
+    rows:
+    - 1- 1- 1- 1- 1- 14B 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 12A 1a 1a 1-O _ 19 1-
+    - 0- 0- 1- 1- 1- 1- 1-
+    - 0- 0- 0- 1- 1- 1- 1-
+    - 0- 0- 0- 1- 1- 1- 1-
+    - 0- 0- 1- 1- 1- 1- 1-
+  - title: City Canal
+    theme: Tropical
+    difficulty: 0
+    timeLimit: 0
+    vehicle: boat
+    note: 'Boats sail the canals: the same rules as roads.'
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a 1a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a
+    rows:
+    - 1-H1 1-H1 1-H1 1- 1- 14B 1-H1
+    - 1- 16 1a 1a 1a 19 1-
+    - 1- 15 1- 1- 1- 1- 1-
+    - 1- 13 1a 1-O 1-O 1c 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 16 1a _ 1a 19 1-
+    - 1- 15 1- 1- 1- 1- 1-
+    - 12A 19 1- 1- 1- 1- 1-
+  - title: Red Zigzag
+    theme: Crimson
+    difficulty: 0
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: x
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1c
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    rows:
+    - 0- 1- 1- 1- 1- 1- 1-
+    - 0- 12A 1a 1c 1- 1- 1-
+    - 0- 1- 1- 13 1a _ 1-
+    - 0- 1- 1- 1- 1-O 15 1-
+    - 0- 1- 1- 1-O 1-O 1-O 1-
+    - 0- 1- 1- 1- 1-O 15 1-
+    - 0- 1- 1- 1- 12B 19 1-
+    - 0- 1- 1- 1- 1- 1- 1-
+  - title: Snow Line
+    theme: Winter
+    difficulty: 0
+    timeLimit: 0
+    vehicle: train
+    note: 'Trains run on rails: lay the missing track.'
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 16
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1c
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 19
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- _ 1a 1a 1a _ 1-
+    - 1- 15 _ _ _ 15 1-
+    - 12A 19 _ _ _ 15 1-
+    - 1- 1- 1- 1- 12B 1-O 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+  - title: Deer Walk
+    theme: Meadow
+    difficulty: 1
+    timeLimit: 0
+    vehicle: animal
+    note: 
+    newTools: 
+    tools:
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a 1a
+    rows:
+    - 0- 1- 1- 1- 1- 1-
+    - 0- 12A 1a _ _ 18B
+    - 0- 0- 1- 1- 1- 1-
+    - 0- 0- 1- 1- 1- 1-
+    - 0- 0- 0- 1- 1- 1-
+  - title: Copy The Bridge
+    theme: Meadow
+    difficulty: 1
+    timeLimit: 0
+    vehicle: sedan
+    note: 'Copy: tap a piece, then tap where the copy goes.'
+    newTools: 03000000
+    tools:
+    - tool: 3
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 12A 1a 1c 1- 1- 1- 1-
+    - 1-H 1- 15 1- 1- 1- 1-
+    - 0- 0- 13 1a _ 1a 1c
+    - 0- 0- 0- 1- 0- 1- 15
+    - 0- 0- 0- 1- 0- 1- 11B
+    - 0- 0- 0- 0- 0- 1- 1-
+  - title: River Crossing
+    theme: Desert
+    difficulty: 1
+    timeLimit: 0
+    vehicle: animal
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    rows:
+    - 1- 1- 1- 0- 1- 1- 1-
+    - 12A 1a 1a _ 1a 1c 1-
+    - 1- 1- 1- 0- 1- 15 1-
+    - 1- 1- 1- 0- 1-O 1-O 1-
+    - 1- 1- 1- 0- 0- 15 1-
+    - 1- 1- 1- 1- 0- 11B 1-
+    - 1- 1- 1- 1- 0- 0- 1-
+  - title: Desert Express
+    theme: Desert
+    difficulty: 1
+    timeLimit: 0
+    vehicle: train
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a 1a|1- 1-
+    rows:
+    - 1-H1 1-H1 1- 1- 1- 1- 1-
+    - 1-H1 14B 1- 1- 1- 1- 1-
+    - 1- 15 1- 1- 1- 1- 1-
+    - 1- 13 1a 1-O 1-O 1a 1c
+    - 1- 1- 1- 1-O 1-O 1- 15
+    - 1- 1- 1- 1- 1- 1- 15
+    - 0- 0- 1- 1- 1- 1- 15
+    - 0- 0- 0- 1- 1- 1- 11A
+  - title: Ring Road
+    theme: Crimson
+    difficulty: 1
+    timeLimit: 0
+    vehicle: sedan
+    note: 
+    newTools: 
+    tools:
+    - tool: 3
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 3
+      count: 1
+      shape: '#|#'
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 12A 1a _ 1a 1c 1-
+    - 1- 1- 0- 0- 0- 15 1-
+    - 1- 1- 0- 0- 0- 15 1-
+    - 1- 1- 0- 0- 0- _ 1-
+    - 1- 1- 1- 1- 1- _ 1-
+    - 1- 1- 1- 1- 1- 11B 1-
+  - title: Up To The House
+    theme: Blossom
+    difficulty: 1
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 3
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 0- 1- 1-H 14B 1- 1- 0-
+    - 0- 1- 1- 15 1- 1- 0-
+    - 1- 1- 1- 13 1a 1a 1c
+    - 1- 1- 1- 1- 1- 1- 15
+    - 0- 1- 1- 1- 1- 1- 15
+    - 0- 1- 1- 1- 1- 1- 15
+    - 0- 16 1a 1a 1-O _ 19
+    - 0- 15 1- 1- 1- 1- 0-
+    - 0- 11A 1- 1- 1- 1- 0-
+  - title: Village Canal
+    theme: Blossom
+    difficulty: 1
+    timeLimit: 0
+    vehicle: boat
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: sq
+      piece: 
+    - tool: 3
+      count: 3
+      shape: 1
+      piece: 
+    rows:
+    - 1-H 1-H 14B 1- 1- 1-H 1-
+    - 1-H 1- 15 1- 1- 1- 1-
+    - 1- 1- 13 1a 1a 1c 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 1- 1-O 1-O 15 1-
+    - 1- 16 1a 1-O 1-O 19 1-
+    - 1- _ 1- 1- 1- 1- 1-
+    - 1- 15 1- 1- 1- 1- 1-
+    - 1- 11A 1- 1- 1- 1- 1-
+  - title: Frozen Trail
+    theme: Winter
+    difficulty: 1
+    timeLimit: 0
+    vehicle: animal
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    - tool: 4
+      count: 1
+      shape: '#|#|#'
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15|15|15
+    rows:
+    - 1- 1- 1- 1- 1- 14B 1-
+    - 1- 1- 1- 1- 1- 1-O 1-
+    - 1-H 1- 1- 1- 1- 1-O 1-
+    - 1- 1- 1- 1- 1- 1-O 1-
+    - 1- 1- 16 1a 1a 19 1-
+    - 0- 1- 1-O 1- 1- 1- 1-
+    - 0- 1- 15 1- 1- 1- 1-
+    - 0- 1- 15 1- 1- 1- 1-
+    - 0- 0- 11A 1- 1- 1- 1-
+  - title: Ice Lake Line
+    theme: Winter
+    difficulty: 1
+    timeLimit: 0
+    vehicle: train
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    - tool: 3
+      count: 2
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 12A 1a 1a 1a 1a 1c 1-
+    - 1- 1- 1- 0- 0- 15 1-
+    - 1- 0- 0- 0- 0- 1-O 1-
+    - 1- 0- 0- 0- 0- 15 1-
+    - 1- 16 _ 1a 1a 19 1-
+    - 1- _ 1- 1- 1- 1- 1-
+    - 1- 11B 1- 1- 1- 1- 1-
+  - title: Camp Road
+    theme: Meadow
+    difficulty: 1
+    timeLimit: 0
+    vehicle: taxi
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: '#|#'
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    rows:
+    - 0- 0- 1- 1- 1- 1- 1-
+    - 0- 0- 1-H 1-H 1- 1- 1-
+    - 0- 0- 12A 1a 1a 1a 1c
+    - 0- 0- 1- 1- 1- 1- 15
+    - 0- 1- 1- 1-O 1-O 1-O 1-O
+    - 0- 1- 1- 1- 1- 1- 1-O
+    - 0- 1- 1- 1- 1- 1- 11B
+  - title: Fire Call
+    theme: Night
+    difficulty: 1
+    timeLimit: 0
+    vehicle: ambulance
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 16
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 19
+    rows:
+    - 1- 1- 1- 1-H1 1- 1- 1-
+    - 1- _ 1a 1a 1-O 1a 18B
+    - 1- 15 0- 0- 0- 1- 1-
+    - 1- 15 0- 0- 0- 1- 1-
+    - 1- 15 0- 16 1a 1c 1-
+    - 1- 15 1- 15 1- 15 1-
+    - 12A _ 1- 13 1a 19 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+  - title: Long Way Round
+    theme: Tropical
+    difficulty: 1
+    timeLimit: 0
+    vehicle: sedan
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15|15
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a 1a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15|15
+    rows:
+    - 16 1a 1a _ _ 1a 1c
+    - 15 1- 1- 1- 1- 1- 15
+    - 15 12 0- 1- 1- 18 15
+    - _ 0- 0- 1- 1- 1- 15
+    - _ 0- 0- 1- 1- 1- 15
+    - 15 1- 1- 1- 1- 1- 1-O
+    - 15 1- 0- 0- 1- 1- _
+    - 15 12 0- 0- 1- 18 15
+    - 11A 1- 1- 1- 1- 1- 11B
+  - title: Hand Over
+    theme: Tropical
+    difficulty: 1
+    timeLimit: 0
+    vehicle: animal
+    note: The hand picks tiles up and puts them down somewhere else.
+    newTools: 00000000
+    tools:
+    - tool: 0
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1-
+    - 12A 1a 1a 1c 1- 1-
+    - 1- 1- 1- 15 1- 1-
+    - 0- 0- 0- _ 1- 1-
+    - 0- 0- 0- 13 1a 18B
+    - 0- 0- 0- 1- 1- 15
+    - 0- 0- 0- 1- 1- 1-
+  - title: Oasis Town
+    theme: Desert
+    difficulty: 1
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 
+    tools:
+    - tool: 0
+      count: 1
+      shape: sq
+      piece: 
+    - tool: 0
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1-H1 1-H1 1-H1 1- 1- 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 16 1a _ _ 1c 1-
+    - 1- 15 1- _ _ 15 1-
+    - 1- 15 1- 1- 1- 15 1-
+    - 1- _ 1- 1- 1- 13 18A
+    - 1- 15 1- 1a 1a 1- 1-
+    - 1- 11B 1- 1- 1- 1- 15
+  - title: Rush Hour
+    theme: Autumn
+    difficulty: 1
+    timeLimit: 0
+    vehicle: sedan
+    note: 'Three cars this time: every car needs its own road.'
+    newTools: 
+    tools:
+    - tool: 0
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1E
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 16
+    - tool: 0
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 1-H1 1-H1 1- 1-H 1- 1-H1 1-H1
+    - 1- 1- 1- 2- 2- 1- 1-
+    - 12A2 1a _ _ 2a 1W 18B2
+    - 1- 1- 1- 2- 2- 1- 1-
+    - 12A1 1a 1a 1-O _ 1a 18B1
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- _ 1a 1a 1a 1a 18B
+    - 0- 11A 1- 1a 1a 1- 0-
+  - title: Twist And Turn
+    theme: Crimson
+    difficulty: 2
+    timeLimit: 0
+    vehicle: taxi
+    note: 
+    newTools: 01000000
+    tools:
+    - tool: 1
+      count: 4
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 12A 1a 1a 16 1- 1- 1-
+    - 1- 1- 1- 15 1- 1- 1-
+    - 1- 13 1a 1c 1- 1- 1-
+    - 1- 15 1- 1- 1- 1- 1-
+    - 1- 19 1a 1a 1a 1c 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 0- 0- 1- 1- 1- 11B 1-
+  - title: Race Track
+    theme: Autumn
+    difficulty: 2
+    timeLimit: 0
+    vehicle: police
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 15
+    - tool: 3
+      count: 1
+      shape: sq
+      piece: 
+    rows:
+    - 1- 16 1a 1a 1a 1c 1-
+    - 1- 15 1- 1- 1- 15 1-
+    - 1- 15 1- 0- 0- 15 1-
+    - 1- 15 1- 0- 0- 1-O 1-
+    - 1- 15 1- 0- 0- 15 1-
+    - 1- 15 1- 1- 1- 15 1-
+    - 1- 11A 1- 1- 1- 15 1-
+    - 1- 12B _ _ 1a 19 1-
+    - 1- 1- _ _ 1- 1- 1-
+  - title: Meadow Canal
+    theme: Meadow
+    difficulty: 2
+    timeLimit: 0
+    vehicle: boat
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 1
+      count: 1
+      shape: '#|#'
+      piece: 
+    - tool: 3
+      count: 2
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 14B 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 13 19 1-
+    - 1- 1- 1- 1- 1a 1- 1-
+    - 1- 16 1a _ 19 1- 1-
+    - 1- 15 1- 1- 1- 1- 1-
+    - 1- 1-O 1- 1- 1- 1- 1-
+    - 1- 15 1- 1- 1- 1- 1-
+    - 1- 11A 1- 1- 1- 1- 1-
+  - title: Sand U-Turn
+    theme: Desert
+    difficulty: 2
+    timeLimit: 0
+    vehicle: sedan
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 3
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 1
+      count: 1
+      shape: '#|#'
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 16 1a 1a 1a 16 1-
+    - 1- 15 1- 1- 1- 1a 1-
+    - 1- 15 1- 1- 1- 15 1-
+    - 1- 15 1- 1- 1- 1-O 1-
+    - 1- 11A 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 1- 11B 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+  - title: Swap Shop
+    theme: Winter
+    difficulty: 2
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 02000000
+    tools:
+    - tool: 2
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 14B 1- 1- 1- 1-
+    - 1- 1- 15 1- 1- 1- 1-
+    - 0- 1- 13 1a 1c 1- 1-
+    - 0- 0- 1- 1- _ 1- 1-
+    - 0- 0- 1- 1- 15 1- 1-
+    - 0- 1- 1- 1- 15 1- 1-
+    - 1- 1- 1- 1- 11A 1- 15
+    - 1- 1- 1- 1- 1- 1- 1-
+  - title: Harvest Line
+    theme: Autumn
+    difficulty: 2
+    timeLimit: 0
+    vehicle: train
+    note: 
+    newTools: 
+    tools:
+    - tool: 1
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 1
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 2- 2- 2- 2-
+    - 1- 14B 1- 2- 2- 2- 2-
+    - 1- 15 1- 1- 2- 2- 2-
+    - 1- 13 1a 16 1- 1- 1-
+    - 1- 1- 1- 15 1- 1- 1-
+    - 1- 13 1a 19 1- 1- 1-
+    - 1- 1a 1- 1- 1- 1- 1-
+    - 1- 13 1a 1a 1a 1a 18A
+  - title: Junction
+    theme: Desert
+    difficulty: 2
+    timeLimit: 0
+    vehicle: train
+    note: 
+    newTools: 
+    tools:
+    - tool: 2
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 0- 1- 1- 1- 1- 1- 1-
+    - 0- 1- 16 1a 1a 18B 1-
+    - 0- 1- 1- 1- 1- 1- 1-
+    - 0- 1- 1- 1- 1- 1- 1-
+    - 1- 1- 15 1- 1- 1- 1-
+    - 12A 1a 19 1- 15 1- 1-
+    - 1- 1- 1- 1- 15 1- 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+  - title: Big Hand
+    theme: Desert
+    difficulty: 2
+    timeLimit: 0
+    vehicle: taxi
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 0
+      count: 1
+      shape: 3x3
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 1- 1- 1- 1- 14B 1-
+    - 1- 1- 1- 1-O _ _ 1-
+    - 12A 1a 1a _ _ _ 1-
+    - 0- 1- 1- _ _ _ 1-
+    - 0- 0- 1- 1- 1- 1- 1-
+    - 0- 0- 1- 1- 1- 15 1-
+    - 0- 0- 1- 1a 1a 19 1-
+    - 0- 0- 1- 1- 1- 1- 1-
+  - title: Loop Lines
+    theme: Autumn
+    difficulty: 2
+    timeLimit: 0
+    vehicle: train
+    note: 
+    newTools: 
+    tools:
+    - tool: 2
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 1- 1- 1- 1-H1 1- 1- 1-
+    - 1- 14B 1- 15 1- 16 1c
+    - 1- 15 1- 15 1- 13 19
+    - 1- 1a 1- 1- 1- 1- 1-
+    - 1- 1a 1- 1- 1- 1- 1-
+    - 1- 13 1a 1a 1a 1c 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 1- 11A 1-
+  - title: Over The River
+    theme: Night
+    difficulty: 2
+    timeLimit: 0
+    vehicle: police
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 1
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1E
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 2a
+    rows:
+    - 1- 1- 1- 0- 1- 1- 1-
+    - 12A 1a 1-O _ 1W 1a 16
+    - 1- 1- 1- 0- 1- 1- 1a
+    - 1- 1- 1- 0- 1- 1- 15
+    - 1- 1- 1- 0- 1- 1- 11B
+    - 1- 1- 1- 0- 1- 1- 1-
+    - 1- 1- 1- 0- 1- 1- 1-
+    - 1- 1- 1- 0- 0- 1- 1-
+  - title: Fern Path
+    theme: Tropical
+    difficulty: 2
+    timeLimit: 0
+    vehicle: animal
+    note: 
+    newTools: 
+    tools:
+    - tool: 1
+      count: 1
+      shape: sq
+      piece: 
+    rows:
+    - 0- 0- 1- 1- 1- 1-
+    - 1- 1- 1- 1- 1- 1-
+    - 12A 1a 16 1a 1- 1-
+    - 1- 1- 15 1- 1- 1-
+    - 1- 1- 1- 15 1- 1-
+    - 1- 1- 1- 11B 1- 0-
+  - title: Moonlit Loop
+    theme: Night
+    difficulty: 2
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 
+    tools:
+    - tool: 0
+      count: 2
+      shape: 1
+      piece: 
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 3
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 16 1a _ _ 1c 1-
+    - 1- 15 1- 1- 1- 15 1-
+    - 1- 15 1- 0- 1- 1-O 0-
+    - 15 15 0- 0- 1- 15 0-
+    - 1- _ 1- 1- 1- 15 0-
+    - 15 15 1- 1- 1- 15 0-
+    - 1- 11B 1- 1a 1a 11A 1-
+  - title: Station Swap
+    theme: Winter
+    difficulty: 2
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 
+    tools:
+    - tool: 2
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 2
+      count: 1
+      shape: 4
+      piece: 
+    rows:
+    - 1-H1 1-H1 1- 1- 1-H1 1-H1 1-
+    - 1- 1- 16 1a 1a 18B 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 12A 15 19 1- 1- 1- 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 1- 1- 1- 1- 1- 1a
+  - title: Blossom Ice
+    theme: Blossom
+    difficulty: 2
+    timeLimit: 0
+    vehicle: sedan
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 3
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 4
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 3
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 1- 1- 0- 0- 0- 1- 1-
+    - 1- 1- 0- 0- 0- 16 18B
+    - 1- 1- 1- 0- 0- 1-O 1-
+    - 1- 1- 1- 16 1a 19 1-
+    - 1- 1- 1- 15 1- 1- 1-
+    - 12A 1-O 1-O 19 1- 1- 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 1- 1- 1- 1a 1a 1-
+  - title: Green Waterway
+    theme: Tropical
+    difficulty: 2
+    timeLimit: 0
+    vehicle: boat
+    note: 
+    newTools: 
+    tools:
+    - tool: 2
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 12A 1a 1c 1- 1- 1- 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 1- 1- 1- 1a 1c 1- 1-
+    - 1- 1- 1- 1- 15 1- 1-
+    - 1- 1- 1- 1- 13 1a 18B
+    - 1- 1- 15 1- 1- 1- 1-
+    - 1- 1- 13 1- 1- 1- 1-
+  - title: Lantern Bay
+    theme: Night
+    difficulty: 3
+    timeLimit: 0
+    vehicle: taxi
+    note: 
+    newTools: 
+    tools:
+    - tool: 2
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 1
+      count: 1
+      shape: sq
+      piece: 
+    rows:
+    - 0- 1- 1- 1- 1- 1- 1-
+    - 0- 14B 1- 1- 1- 1- 1-
+    - 0- 15 1- 1- 1-H 15 1-
+    - 0- 1- 15 1- 1- 13 1-
+    - 0- 1a 19 1c 1- 1- 1-
+    - 0- 1- 1- 1- 1- 1- 1-
+    - 0- 1- 1- 1- 1a 18A 1-
+    - 0- 0- 0- 0- 0- 0- 0-
+  - title: Two Cars
+    theme: Meadow
+    difficulty: 3
+    timeLimit: 0
+    vehicle: sedan
+    note: Push slides a row of tiles one step, up to the first hole.
+    newTools: 08000000
+    tools:
+    - tool: 8
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 1a
+    rows:
+    - 1- 1- 1- 1- 14B1 1- 1-
+    - 1- 1- 1- 1- 15 1- 1-
+    - 1- 1- 1- 1- 15 1- 0-
+    - 1- 1- 1- 15 1- _ 0-
+    - 1- 1- 1- 1- 15 1- 1-
+    - 12A 1a _ 18B 15 1- 1-
+    - 1-H1 1- 1- 1- 15 1- 1-
+    - 1-H1 1- 1- 1- 11A1 1- 1-
+  - title: Riverside
+    theme: Meadow
+    difficulty: 3
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 
+    tools:
+    - tool: 2
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 2
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 0- 1-
+    - 1- 1- 1- 1- 1- 0- 1-
+    - 12A 1a 15 1a 1c 0- 1-
+    - 1- 1- 1- 1- 1a 0- 1-
+    - 1- 1- 1- 1- 11B 0- 1-
+    - 1- 1- 1- 14B1 1- 0- 1-
+    - 1- 1- 1- 13 1a 1- 18A1
+    - 1a 1- 1- 1- 1- 1- 1-
+  - title: Pink Steps
+    theme: Blossom
+    difficulty: 3
+    timeLimit: 0
+    vehicle: animal
+    note: 
+    newTools: 05000000
+    tools:
+    - tool: 8
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 5
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 8
+      count: 1
+      shape: 1
+      piece: 
+    rows:
+    - 2- 2- 2- 2- 2- 2- 2-
+    - 2- 2- 2- 2a 2- 2a 2-
+    - 22A 1a 2a 2- 2a 2- 28B
+    - 0- 0- 0- _ 0- _ 0-
+    - 0- 0- 0- 0- 0- 0- 0-
+    - 2- 2- 2- 2- 2- 2- 2-
+  - title: Maze
+    theme: Crimson
+    difficulty: 3
+    timeLimit: 0
+    vehicle: sedan
+    note: 
+    newTools: 
+    tools:
+    - tool: 8
+      count: 3
+      shape: 1
+      piece: 
+    rows:
+    - 1- 1- 1- 14B 1- 1- 1-
+    - 16 1a 1c 15 16 1a 1c
+    - 15 1- 15 1- 15 1- _
+    - 13 1a 19 15 13 1a 19
+    - 1- 1- 15 1- 1- 1- _
+    - 16 1c 1- 15 1- 16 1c
+    - 15 1- 15 1- 1- 15 _
+    - 13 19 1- 15 1- 13 19
+    - 1- 1- 1- 11A 1- 1- 1-
+  - title: Castle Ring
+    theme: Crimson
+    difficulty: 3
+    timeLimit: 0
+    vehicle: police
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 1
+      piece: 
+    - tool: 1
+      count: 1
+      shape: sq
+      piece: 
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 13
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 13
+    - tool: 7
+      count: 1
+      shape: 
+      piece: 23
+    rows:
+    - 1- 1- 1- 1-H1 1- 1- 1-
+    - _ 1a 1a 1a 1a _ 1-
+    - 15 1-H 1-H 1-H1 1-H 15 1-O
+    - 15 1-H 1-H1 1-H1 1-H 15 1-
+    - 15 1- 1- 1- 1- 1- 1-
+    - 15 1- 1- 1- 1- 1a 1a
+    - 11A 1- 1- 1- 12B 19 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+  - title: Up And Down
+    theme: Autumn
+    difficulty: 3
+    timeLimit: 0
+    vehicle: sedan
+    note: 
+    newTools: 06000000
+    tools:
+    - tool: 5
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 6
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 2- 2- 2- 2- 2- 2- 2-
+    - 2- 2- 2- 2- 2- 2- 2-
+    - 22A 2a 3a 3a 2c 2- 2-
+    - 2- 2- 2- 2- 15 2- 2-
+    - 2- 2- 2- 2- 15 2- 2-
+    - 1- 1- 1- 2- 21B 2- 2-
+    - 1- 1- 1- 2- 2- 2- 2-
+    - 1- 1- 1- 2- 2- 2- 2-
+  - title: Around The Pool
+    theme: Desert
+    difficulty: 3
+    timeLimit: 0
+    vehicle: taxi
+    note: 
+    newTools: 
+    tools:
+    - tool: 4
+      count: 1
+      shape: 2x4
+      piece: 
+    - tool: 8
+      count: 1
+      shape: 4
+      piece: 
+    rows:
+    - 1- 1- 1- 14B 1- 1- 1-
+    - 1- 1- 1- 15 1- 1- 1-
+    - 1- 1- 15 1- 1- 1-O 1-O
+    - 1- 1- 15 1- 1- 1-O 1-O
+    - 0- 0- 15 0- 0- 1-O 1-O
+    - 1- 1- 15 1- 1- 1-O 1-O
+    - 1- 1- 1- 15 1- 1- 1-
+    - 1- 1- 1- 15 1- 1- 1-
+    - 1- 1- 1- 11A 1- 1- 1-
+  - title: Bamboo Bends
+    theme: Tropical
+    difficulty: 3
+    timeLimit: 0
+    vehicle: van
+    note: 
+    newTools: 
+    tools:
+    - tool: 1
+      count: 2
+      shape: sq
+      piece: 
+    rows:
+    - 1- 1- 1- 1- 1- 1- 14B
+    - 1- 1- 1- 1- 1- 1- 15
+    - 1- 1- 1- 15 1- 1a 19
+    - 1- 1- 1- 13 1a 1- 1-
+    - 1- 1- 1- 15 1- 1- 1-
+    - 15 1- 1a 19 1- 1- 1-
+    - 13 1a 1- 1- 1- 1- 1-
+    - 15 1- 1- 1- 1- 1- 1-
+    - 11A 1- 1- 1- 1- 1- 1-
+  - title: Night Harbour
+    theme: Night
+    difficulty: 3
+    timeLimit: 0
+    vehicle: boat
+    note: 
+    newTools: 
+    tools:
+    - tool: 2
+      count: 1
+      shape: 2
+      piece: 
+    - tool: 6
+      count: 1
+      shape: 2
+      piece: 
+    rows:
+    - 1- 0- 0- 0- 0- 1- 1-
+    - 1- 0- 0- 0- 0- 1- 1-
+    - 1- 0- 0- 0- 0- 14B 1-
+    - 1- 1- 1- 1- 1- 15 1-
+    - 1- 1- 16 2a 2a 19 1-
+    - 1- 1- 1- 1- 1- 1- 1-
+    - 12A 1a 1- 1- 1- 15 1-
+    - 1- 1- 1- 1- 1- 19 1-

@@ -126,7 +126,13 @@ namespace RoadPuzzle
             ui.ShowLoading();
             var levels = LevelLibrary.Levels;          // builds the level table
             int lvl = startLevel >= 0 ? startLevel : PlayerPrefs.GetInt(KeyCurrent, 0);
-            LoadLevel(Mathf.Clamp(lvl, 0, Mathf.Min(UnlockedCount, levels.Length) - 1));
+            int maxLvl = Mathf.Min(UnlockedCount, levels.Length) - 1;
+#if UNITY_EDITOR
+            // Level Editor ▸ Play: start straight on that level (locked or not)
+            int test = UnityEditor.SessionState.GetInt("RoadPuzzle.TestLevel", -1);
+            if (test >= 0) { UnityEditor.SessionState.EraseInt("RoadPuzzle.TestLevel"); lvl = test; maxLvl = levels.Length - 1; }
+#endif
+            LoadLevel(Mathf.Clamp(lvl, 0, maxLvl));
             StartCoroutine(LoadingSplash());
         }
 

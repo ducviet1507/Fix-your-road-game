@@ -573,6 +573,54 @@ namespace RoadPuzzle
         }
 
         /// <summary>Breaks a tile into chunks (top surface + dirt layers) that burst outwards and tumble down.</summary>
+        const int ShardVariants = 8;
+        static readonly Dictionary<int, Mesh> shardMeshes = new Dictionary<int, Mesh>();
+
+        /// <summary>A flat-shaded fragment about one unit across: tetrahedra, wedges and small pyramids, jittered.</summary>
+        static Mesh ShardMesh(int variant)
+        {
+            if (shardMeshes.TryGetValue(variant, out var have) && have) return have;
+            var rnd = new System.Random(4211 + variant * 97);
+            System.Func<float, float> j = r => ((float)rnd.NextDouble() - 0.5f) * r;
+            var v = new List<Vector3>(); var f = new List<int>();
+            switch (variant % 3)
+            {
+                case 0:   // tetrahedron
+                    v.Add(new Vector3(-0.5f + j(0.2f), -0.4f, -0.45f + j(0.2f)));
+                    v.Add(new Vector3(0.5f + j(0.2f), -0.4f, -0.3f + j(0.2f)));
+                    v.Add(new Vector3(j(0.3f), -0.4f, 0.55f + j(0.2f)));
+                    v.Add(new Vector3(j(0.5f), 0.5f + j(0.2f), j(0.5f)));
+                    f.AddRange(new[] { 0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3 });
+                    break;
+                case 1:   // wedge (triangular prism)
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float y = k == 0 ? -0.4f : 0.4f + j(0.2f);
+                        v.Add(new Vector3(-0.5f + j(0.2f), y, -0.4f + j(0.2f)));
+                        v.Add(new Vector3(0.5f + j(0.2f), y, -0.35f + j(0.2f)));
+                        v.Add(new Vector3(j(0.4f), y, 0.5f + j(0.2f)));
+                    }
+                    f.AddRange(new[] { 0, 2, 1, 3, 4, 5, 0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4, 2, 0, 3, 2, 3, 5 });
+                    break;
+                default:   // square pyramid, leaning
+                    v.Add(new Vector3(-0.5f + j(0.2f), -0.4f, -0.5f + j(0.2f)));
+                    v.Add(new Vector3(0.5f + j(0.2f), -0.4f, -0.5f + j(0.2f)));
+                    v.Add(new Vector3(0.5f + j(0.2f), -0.4f, 0.5f + j(0.2f)));
+                    v.Add(new Vector3(-0.5f + j(0.2f), -0.4f, 0.5f + j(0.2f)));
+                    v.Add(new Vector3(j(0.6f), 0.5f + j(0.25f), j(0.6f)));
+                    f.AddRange(new[] { 0, 2, 1, 0, 3, 2, 0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4 });
+                    break;
+            }
+            // flat shading: every triangle gets its own vertices
+            var verts = new List<Vector3>(); var tris = new List<int>();
+            for (int i = 0; i < f.Count; i++) { verts.Add(v[f[i]]); tris.Add(i); }
+            var m = new Mesh { name = "Shard" + variant };
+            m.SetVertices(verts); m.SetTriangles(tris, 0);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            shardMeshes[variant] = m;
+            return m;
+        }
+
         void SpawnShards(Vector3 center, Cell c)
         {
             var pal = palette;
@@ -591,7 +639,7 @@ namespace RoadPuzzle
             bool topLayer = true;
             foreach (var layer in layers)
             {
-                int n = topLayer ? 2 : 3;
+                int n = 3;   // (more, smaller fragments)
                 float cell = 1f / n;
                 topLayer = false;
                 for (int ix = 0; ix < n; ix++)
@@ -599,14 +647,18 @@ namespace RoadPuzzle
                     {
                         float h = layer.y1 - layer.y0;
                         var local = new Vector3(-0.5f + cell * (ix + 0.5f), (layer.y0 + layer.y1) * 0.5f, -0.5f + cell * (iz + 0.5f));
-                        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        go.name = "Shard";
+                        // a faceted fragment (tetrahedron / wedge / pyramid), not a cube: the block cracks apart
+                        var go = new GameObject("Shard", typeof(MeshFilter), typeof(MeshRenderer));
+                        var shardMesh = ShardMesh(rnd.Next(ShardVariants));
+                        go.GetComponent<MeshFilter>().sharedMesh = shardMesh;
                         go.transform.SetParent(transform, false);
                         go.transform.localPosition = center + local;
-                        go.transform.localRotation = Quaternion.Euler((float)rnd.NextDouble() * 10f, (float)rnd.NextDouble() * 360f, 0f);
-                        float jitter = 0.85f + (float)rnd.NextDouble() * 0.25f;
-                        go.transform.localScale = new Vector3(cell * jitter, h * (0.8f + (float)rnd.NextDouble() * 0.3f), cell * jitter);
+                        go.transform.localRotation = Quaternion.Euler((float)rnd.NextDouble() * 360f, (float)rnd.NextDouble() * 360f, (float)rnd.NextDouble() * 360f);
+                        float jitter = 0.9f + (float)rnd.NextDouble() * 0.35f;
+                        go.transform.localScale = new Vector3(cell * jitter * 1.15f, Mathf.Max(h, cell * 0.6f) * (0.8f + (float)rnd.NextDouble() * 0.3f), cell * jitter * 1.15f);
                         go.GetComponent<Renderer>().sharedMaterial = ShardMat(layer.col);
+                        var mc = go.AddComponent<MeshCollider>();
+                        mc.sharedMesh = shardMesh; mc.convex = true;
                         var rb = go.AddComponent<Rigidbody>();
                         rb.mass = 0.2f;
                         var outward = new Vector3(local.x, 0f, local.z).normalized;

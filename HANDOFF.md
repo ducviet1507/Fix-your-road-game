@@ -296,3 +296,7 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - **Aim above the finger:** `DragLift = 8 %` of the screen height. It applies to the first touch on the island, to dragging on the island and to dragging a card from the bar, so the piece doesn't jump when the finger starts to move and the hand doesn't cover it.
 - Checked in Play mode on L5 by dragging the bomb card across the island. Screenshots mid-drag show the plates gliding with their guide lines.
 - Every cell of a pattern plate now shows the tool icon; before, only the pivot cell did, so the second bomb plate had none.
+- **Bomb slam + faceted shards** (2026-12-09):
+  - `RoadGameManager.UseCard` calls `view.KeepPreviewForSlam()` for the bomb. The floating plate isn't removed; `Blast` first drops it onto the tiles (`SlamPlate`: 0.16 s, accelerating, squash), then the tiles blow up.
+  - `SpawnShards` now throws flat-shaded fragments (tetrahedra, wedges, leaning pyramids; `ShardMesh`, 8 cached variants) with convex mesh colliders instead of cubes, 3×3 per layer.
+  - Checked in Play mode on L5: the plate slams onto the rock tiles, then they burst into shards.

@@ -52,6 +52,35 @@ namespace RoadPuzzle
         float pvCornerDrop;
         const float PreviewLiftPiece = 1.75f, PreviewLiftSlab = 1.55f;   // high above the finger's tile, like the original
 
+        GameObject slamPlate;
+
+        /// <summary>Hands the floating plate over to the next card animation (the bomb slams it down) instead of
+        /// letting ClearCardPreview remove it.</summary>
+        public void KeepPreviewForSlam()
+        {
+            if (slamPlate) Destroy(slamPlate);
+            slamPlate = pvRoot;
+            pvRoot = null;
+        }
+
+        /// <summary>The kept plate drops onto the tiles (speeding up), squashes, and is gone.</summary>
+        IEnumerator SlamPlate(Vector3 anchorPos, float surface)
+        {
+            var g = slamPlate; slamPlate = null;
+            if (!g) yield break;
+            var t = g.transform;
+            Vector3 a = t.localPosition, b = new Vector3(anchorPos.x, surface + 0.03f, anchorPos.z);
+            for (float k = 0f; k < 1f && t;)
+            {
+                k = Mathf.Min(1f, k + Time.deltaTime / 0.16f);
+                t.localPosition = Vector3.LerpUnclamped(a, b, k * k);   // falls faster and faster
+                yield return null;
+            }
+            if (t) t.localScale = new Vector3(1.12f, 0.4f, 1.12f);
+            yield return null;
+            if (g) Destroy(g);
+        }
+
         void TickCardPreview()
         {
             if (!pvRoot) return;
@@ -476,6 +505,12 @@ namespace RoadPuzzle
             var center = Vector3.zero;
             foreach (var p in cells) center += CellPos(p);
             center /= Mathf.Max(1, cells.Count);
+            if (slamPlate && cells.Count > 0)
+            {
+                float surf = 0f;
+                foreach (var p in cells) surf = Mathf.Max(surf, TopY(shown[p]));
+                yield return SlamPlate(CellPos(cells[0]), surf);
+            }
             SpawnPoof(center + Vector3.up * 0.6f, new Color(1f, 0.98f, 0.92f), 1.1f + 0.25f * cells.Count);
             StartCoroutine(ShakeIsland(0.22f, 0.06f));
             foreach (var p in cells)

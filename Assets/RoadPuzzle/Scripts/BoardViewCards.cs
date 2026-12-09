@@ -540,7 +540,7 @@ namespace RoadPuzzle
                 case ToolType.Destroy: yield return Blast(res.cells); break;
                 case ToolType.Push:
                 case ToolType.Swap: yield return Carry(res.cells, res.targets, tool == ToolType.Swap); break;
-                case ToolType.Rotate: yield return TurnArea(res.cells); break;
+                case ToolType.Rotate: yield return TurnArea(res.cells, res.targets); break;
                 case ToolType.Slide: yield return SlideRows(res.moves, dir); break;
                 case ToolType.Raise:
                 case ToolType.Lower: yield return ShiftHeights(res.cells); break;
@@ -677,45 +677,65 @@ namespace RoadPuzzle
         }
 
         /// <summary>Rotate: the area lifts a little, turns a quarter turn around its middle as one piece, and settles.</summary>
-        IEnumerator TurnArea(List<Vector2Int> cells)
+        /// <summary>
+        /// Rotate: the area lifts, turns a quarter turn and drops back. A pattern that maps onto itself (a square)
+        /// turns as one block around its middle; any other pattern (a line, 2 tiles...) turns every tile on its own
+        /// spot, like the original and like Board.RotateArea.
+        /// </summary>
+        IEnumerator TurnArea(List<Vector2Int> cells, List<Vector2Int> targets)
         {
-            var pivot = new GameObject("TurnPivot").transform;
-            pivot.SetParent(transform, false);
-            var c = Vector3.zero;
-            foreach (var p in cells) c += CellPos(p);
-            c /= Mathf.Max(1, cells.Count);
-            pivot.localPosition = c;
+            bool inPlace = targets != null && targets.Count == cells.Count;
+            for (int i = 0; inPlace && i < cells.Count; i++) if (cells[i] != targets[i]) inPlace = false;
+            inPlace &= cells.Count > 1;
+
+            // one pivot for the whole area, or one per tile (each turns where it is)
+            var pivots = new List<(Transform t, Vector3 c)>();
             var moved = new List<Transform>();
+            Transform MakePivot(Vector3 at)
+            {
+                var pv = new GameObject("TurnPivot").transform;
+                pv.SetParent(transform, false);
+                pv.localPosition = at;
+                pivots.Add((pv, at));
+                return pv;
+            }
+            Transform shared = null;
+            if (!inPlace)
+            {
+                var c = Vector3.zero;
+                foreach (var p in cells) c += CellPos(p);
+                shared = MakePivot(c / Mathf.Max(1, cells.Count));
+            }
             foreach (var p in cells)
             {
                 var v = views[p.x, p.y];
                 if (!v || shown[p].IsEmpty) { holes.Add(p); continue; }
                 Detach(p); holes.Add(p);
-                v.transform.SetParent(pivot, true);
+                v.transform.SetParent(shared ? shared : MakePivot(CellPos(p)), true);
                 moved.Add(v.transform);
             }
             RebuildTerrain();
             for (float k = 0f; k < 1f;)
             {
                 k = Mathf.Min(1f, k + Time.deltaTime / 0.18f);
-                pivot.localPosition = c + Vector3.up * 0.8f * (1f - (1f - k) * (1f - k));
+                foreach (var pv in pivots) pv.t.localPosition = pv.c + Vector3.up * 0.8f * (1f - (1f - k) * (1f - k));
                 yield return null;
             }
             for (float k = 0f; k < 1f;)
             {
                 k = Mathf.Min(1f, k + Time.deltaTime / 0.34f);
                 float kk = k * k * (3f - 2f * k);
-                pivot.localRotation = Quaternion.Euler(0f, 90f * EaseOutBack(kk), 0f);
+                foreach (var pv in pivots) pv.t.localRotation = Quaternion.Euler(0f, 90f * EaseOutBack(kk), 0f);
                 yield return null;
             }
             for (float k = 0f; k < 1f;)
             {
                 k = Mathf.Min(1f, k + Time.deltaTime / 0.16f);
-                pivot.localPosition = c + Vector3.up * 0.8f * (1f - k * k);
+                foreach (var pv in pivots) pv.t.localPosition = pv.c + Vector3.up * 0.8f * (1f - k * k);
                 yield return null;
             }
             foreach (var t in moved) if (t) t.SetParent(transform, true);
-            Destroy(pivot.gameObject);
+            foreach (var pv in pivots) Destroy(pv.t.gameObject);
             RebuildAll();
             foreach (var p in cells) if (!board[p].IsEmpty) { LandDust(p); SquashCell(p); }
             yield return new WaitForSeconds(0.15f);

@@ -385,3 +385,7 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 
 ## Undo / Redo buttons hidden (logic kept)
 - `GameUI.ShowUndoRedo = false`: Btn_Undo / Btn_Redo and the left separator are built but inactive, and the card row starts at the left edge (`BarLeft` = 0 when hidden, `BarLeftFull` = 236 otherwise). `RoadGameManager.Undo/Redo` are untouched. Set it to true to bring them back.
+
+## Rotate animation matches the rule (L28)
+- Bug: `TurnArea` always turned the whole area around its middle, so a 2-tile (`#|#`) rotate swung the pair around the gap between them and then snapped back, though `Board.RotateArea` turns each tile on its own spot for patterns that don't map onto themselves.
+- Now `TurnArea(cells, targets)`: when every target equals its source (line / 2-tile patterns), each tile gets its own pivot and lifts/turns/drops in place; squares (2×2, 3×3) still turn as one block. Checked in Play mode on L28 at 30 fps.

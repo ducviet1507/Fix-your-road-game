@@ -48,6 +48,8 @@ namespace RoadPuzzle
                         moves = AutoSolver.Solve(board, cardsCopy, beam, () => level != LevelIndex);
                         if (moves != null) break;
                     }
+                    // the narrow search only touches cells near the broken route: try everywhere before giving up
+                    if (moves == null) moves = AutoSolver.SolveExact(board, cardsCopy, () => level != LevelIndex);
                 }
                 catch (System.Exception e) { Debug.LogException(e); }
                 done = true;

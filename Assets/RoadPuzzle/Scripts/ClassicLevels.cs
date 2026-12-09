@@ -249,7 +249,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Ring Road", theme = "Crimson", difficulty = Difficulty.Normal, vehicle = "sedan",
-                tools = new[] { T(ToolType.Copy, 1, "1"), T(ToolType.Copy, 1, "2") },
+                tools = new[] { T(ToolType.Copy, 1, "1"), T(ToolType.Copy, 1, "#|#") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1- 1-",
@@ -301,7 +301,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Frozen Trail", theme = "Winter", difficulty = Difficulty.Normal, vehicle = "animal",
-                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("15"), T(ToolType.Destroy, 1, "3"), Road("15|15|15") },
+                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("15"), T(ToolType.Destroy, 1, "#|#|#"), Road("15|15|15") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 14B 1-",
@@ -319,7 +319,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Ice Lake Line", theme = "Winter", difficulty = Difficulty.Normal, vehicle = "train",
-                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("15"), T(ToolType.Copy, 1, "sq") },
+                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("15"), T(ToolType.Copy, 2, "1") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1- 1-",
@@ -327,8 +327,8 @@ namespace RoadPuzzle
                     "1- 1- 1- 0- 0- 15 1-",
                     "1- 0- 0- 0- 0- 1-O 1-",
                     "1- 0- 0- 0- 0- 15 1-",
-                    "1- _ _ 1a 1a 19 1-",
-                    "1- _ _ 1- 1- 1- 1-",
+                    "1- 16 _ 1a 1a 19 1-",
+                    "1- _ 1- 1- 1- 1- 1-",
                     "1- 11B 1- 1- 1- 1- 1-",
                 },
             },
@@ -336,7 +336,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Camp Road", theme = "Meadow", difficulty = Difficulty.Normal, vehicle = "taxi",
-                tools = new[] { T(ToolType.Destroy, 1, "3"), Road("15"), Road("15") },
+                tools = new[] { T(ToolType.Destroy, 1, "#|#|#"), Road("15"), Road("15") },
                 rows = new[]
                 {
                     "0- 0- 1- 1- 1- 1- 1-",
@@ -352,7 +352,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Fire Call", theme = "Night", difficulty = Difficulty.Normal, vehicle = "ambulance",
-                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("1a"), Road("13"), Road("13") },
+                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("1a"), Road("16"), Road("19") },
                 rows = new[]
                 {
                     "1- 1- 1- 1-H1 1- 1- 1-",
@@ -369,7 +369,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Long Way Round", theme = "Tropical", difficulty = Difficulty.Normal, vehicle = "sedan",
-                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("1a 1a"), Road("1a 1a"), Road("1a 1a") },
+                tools = new[] { T(ToolType.Destroy, 1, "1"), Road("15|15"), Road("1a 1a"), Road("15|15") },
                 rows = new[]
                 {
                     "16 1a 1a _ _ 1a 1c",
@@ -423,7 +423,7 @@ namespace RoadPuzzle
             {
                 title = "Rush Hour", theme = "Autumn", difficulty = Difficulty.Normal, vehicle = "sedan",
                 note = "Three cars this time: every car needs its own road.",
-                tools = new[] { T(ToolType.Push, 1, "1"), T(ToolType.Destroy, 1, "1"), Road("1E"), Road("1a"), Road("13"), T(ToolType.Push, 1, "1") },
+                tools = new[] { T(ToolType.Push, 1, "1"), T(ToolType.Destroy, 1, "1"), Road("1E"), Road("1a"), Road("16"), T(ToolType.Push, 1, "1") },
                 rows = new[]
                 {
                     "1-H1 1-H1 1- 1-H 1- 1-H1 1-H1",
@@ -476,7 +476,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Meadow Canal", theme = "Meadow", difficulty = Difficulty.Hard, vehicle = "boat",
-                tools = new[] { T(ToolType.Destroy, 1, "1"), T(ToolType.Rotate, 1, "2"), T(ToolType.Copy, 2, "1") },
+                tools = new[] { T(ToolType.Destroy, 1, "1"), T(ToolType.Rotate, 1, "#|#"), T(ToolType.Copy, 2, "1") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 14B 1-",
@@ -494,7 +494,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Sand U-Turn", theme = "Desert", difficulty = Difficulty.Hard, vehicle = "sedan",
-                tools = new[] { T(ToolType.Destroy, 1, "1"), T(ToolType.Copy, 1, "1"), T(ToolType.Rotate, 1, "2") },
+                tools = new[] { T(ToolType.Destroy, 1, "1"), T(ToolType.Copy, 1, "1"), T(ToolType.Rotate, 1, "#|#") },
                 rows = new[]
                 {
                     "1- 1- 1- 1- 1- 1- 1-",

@@ -22,6 +22,58 @@ namespace RoadPuzzle
     /// </summary>
     public static class AutoSolver
     {
+        [System.ThreadStatic] static bool wideSearch;
+
+        /// <summary>
+        /// Exact search for levels the beam misses (few card uses, but the right first move looks bad to the scorer, e.g.
+        /// bombing a tile that a copy then fills): iterative deepening over every card use on every cell.
+        /// </summary>
+        public static List<SolveMove> SolveExact(Board start, List<Card> cards, System.Func<bool> cancelled, int maxNodes = 300000)
+        {
+            var uses = new int[cards.Count];
+            int total = 0;
+            for (int i = 0; i < cards.Count; i++) { uses[i] = cards[i].uses; total += uses[i]; }
+            if (start.FindPath() != null) return new List<SolveMove>();
+            wideSearch = true;
+            try
+            {
+                int nodes = 0;
+                var root = new Node { board = start, tools = uses, moves = new List<SolveMove>() };
+                for (int depth = 1; depth <= total; depth++)
+                {
+                    var seen = new HashSet<long>();
+                    var found = Dfs(root, cards, depth, seen, ref nodes, maxNodes, cancelled);
+                    if (found != null) return found;
+                    if (nodes >= maxNodes || (cancelled != null && cancelled())) return null;
+                }
+                return null;
+            }
+            finally { wideSearch = false; }
+        }
+
+        static List<SolveMove> Dfs(Node n, List<Card> cards, int depth, HashSet<long> seen, ref int nodes, int maxNodes, System.Func<bool> cancelled)
+        {
+            if (depth == 0) return null;
+            foreach (var ch in Expand(n, cards))
+            {
+                if (++nodes >= maxNodes || ((nodes & 255) == 0 && cancelled != null && cancelled())) return null;
+                if (ch.board.FindPath() != null) return ch.moves;
+                if (!seen.Add(Hash(ch.board, ch.tools) ^ ((long)depth << 58))) continue;
+                var r = Dfs(ch, cards, depth - 1, seen, ref nodes, maxNodes, cancelled);
+                if (r != null) return r;
+                if (nodes >= maxNodes) return null;
+            }
+            return null;
+        }
+
+        /// <param name="wide">Try every cell, not only those near a broken route (slower; for levels the narrow search misses).</param>
+        public static List<SolveMove> Solve(Board start, List<Card> cards, int beamWidth, System.Func<bool> cancelled, bool wide)
+        {
+            wideSearch = wide;
+            try { return Solve(start, cards, beamWidth, cancelled); }
+            finally { wideSearch = false; }
+        }
+
         public static List<SolveMove> Solve(Board start, List<Card> cards, int beamWidth, System.Func<bool> cancelled)
         {
             var uses = new int[cards.Count];
@@ -87,6 +139,20 @@ namespace RoadPuzzle
                             var n = new Vector2Int(x, y) + DirUtil.Delta[d];
                             if (b.InBounds(n)) t2[n.x, n.y] = true;
                         }
+            if (wideSearch)
+            {
+                // exact search: two cells around the broken routes (a bomb / copy one step further out can matter)
+                var t3 = (bool[,])t2.Clone();
+                for (int x = 0; x < b.W; x++)
+                    for (int y = 0; y < b.H; y++)
+                        if (t2[x, y])
+                            for (int d = 0; d < 4; d++)
+                            {
+                                var n = new Vector2Int(x, y) + DirUtil.Delta[d];
+                                if (b.InBounds(n)) t3[n.x, n.y] = true;
+                            }
+                return t3;
+            }
             return t2;
         }
 

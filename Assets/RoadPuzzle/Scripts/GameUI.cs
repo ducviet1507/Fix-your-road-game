@@ -565,6 +565,13 @@ namespace RoadPuzzle
         }
 
         /// <param name="info">A hint / note (calm colour) rather than a problem (red).</param>
+        /// <summary>Removes a toast that is still showing (a new level must not carry the last level's note).</summary>
+        public void HideToast()
+        {
+            if (toast) toast.gameObject.SetActive(false);
+            toastTime = 0f;
+        }
+
         public void Toast(string text, float seconds = 1.6f, bool info = false)
         {
             toastText.text = text;

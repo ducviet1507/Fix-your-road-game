@@ -399,6 +399,7 @@ namespace RoadPuzzle
             var def = LevelLibrary.Levels[index];
 
             Board = Board.Parse(def.rows);
+            ui.HideToast();
             cards.Clear();
             foreach (var tc in def.tools) cards.Add(Card.From(tc));
             undo.Clear(); redo.Clear();

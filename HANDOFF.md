@@ -321,3 +321,18 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - A whole cell's block is built exactly like its part of the island mesh, so neighbours fit edge to edge and the hand-over is invisible. A leaving island still breaks into small blocks.
   - The Wave arrival no longer overshoots (ease-out cubic instead of back).
 - Road cards: a one-tile piece shows only its block, full size; multi-tile pieces show a block plus the pattern.
+
+### Levels 11–30 enabled (2026-12-09)
+- `LevelLibrary.DemoLevelCount = 30`. Levels 11–30 are the earlier transcriptions after the original (same order, worlds, vehicles and card sets as the table in the project doc `original-levels-1-50.md`). They were NOT re-read tile by tile from the video this time.
+- Card orientations written into the cards so every level is solvable with no turning (`Tools/levels2.py`):
+  - L15 copy `#|#`
+  - L18 bomb `#|#|#`
+  - L19 copy ×2 (map tweaked: the corner `16` is on the map, the gaps need `1a` / `15`)
+  - L20 bomb `#|#|#`
+  - L21 `16` / `19`
+  - L22 `15|15`, `1a 1a`, `15|15`
+  - L25 `16`
+  - L28 and L29 rotate `#|#`
+- **Verified:** `Tools/checkr.py` (Python, no turning, 150 s per level) solves 11–16, 18, 20–24, 26, 27, 29 and 30. 17, 19, 25 and 28 time out there, so their intended moves were replayed both in Python and in C# (`Board.UseCard`). All 20 also load in Play mode with no errors.
+- **AutoSolver:** new `SolveExact` (iterative deepening over cells within two steps of the broken routes, 300 k nodes), used by AUTO SOLVE when the beam search fails. The beam misses levels where the right first move looks bad (bomb, then copy into the hole). Don't run it for many levels in one Editor call: it blocked the Editor for over a minute.
+- A level's note toast is cleared when the next level is set up (`GameUI.HideToast`).

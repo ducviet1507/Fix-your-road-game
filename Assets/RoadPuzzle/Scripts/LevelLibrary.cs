@@ -73,7 +73,7 @@ namespace RoadPuzzle
         static LevelDef[] all;
 
         /// <summary>How many of the classic levels the game offers (demo: the first 10).</summary>
-        public const int DemoLevelCount = 10;
+        public const int DemoLevelCount = 30;
 
         /// <summary>All levels: the 50 levels laid out after the original game (ClassicLevels.cs).</summary>
         public static LevelDef[] Levels

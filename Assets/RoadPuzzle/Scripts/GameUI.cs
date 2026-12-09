@@ -692,14 +692,24 @@ namespace RoadPuzzle
                 turned.piece = new Cell[card.piece.Length];
                 for (int i = 0; i < card.piece.Length; i++) turned.piece[i] = Shapes.Turn(card.piece[i], rot, flip);
             }
-            Texture thumb = t == ToolType.Insert ? gm.CardThumb(turned) : null;
+            // like the original's road cards: one road block (the piece's first tile) with the piece's footprint
+            // pattern beside it, laid out like the bomb card (icon left, pattern right)
+            Texture thumb = null;
+            if (t == ToolType.Insert && turned.piece != null && turned.piece.Length > 0)
+            {
+                var one = turned.Clone();
+                one.shape = new[] { Vector2Int.zero };
+                one.piece = new[] { turned.piece[0] };
+                thumb = gm.CardThumb(one);
+            }
             if (thumb)
             {
                 s.icon = null;
                 var raw = new GameObject("Piece", typeof(RectTransform)).AddComponent<RawImage>();
                 raw.transform.SetParent(s.art, false);
                 raw.texture = thumb; raw.raycastTarget = false;
-                Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * tileSize * 0.86f);
+                Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-tileSize * 0.17f, 0f), Vector2.one * tileSize * 0.6f);
+                DrawPattern(s.art, turned.shape, new Vector2(tileSize * 0.24f, 0f), tileSize * 0.34f, Color.white);
             }
             else if (t == ToolType.Insert)
             {

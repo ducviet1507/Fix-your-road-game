@@ -138,6 +138,7 @@ namespace RoadPuzzle
             palette = TerrainBuilder.Colors;
             foreach (var m in recolor.Values) Destroy(m);
             recolor.Clear();
+            recolorShade.Clear();
             foreach (var m in bladeCache.Values) Destroy(m);
             bladeCache.Clear();
             if (!t) return;
@@ -568,7 +569,13 @@ namespace RoadPuzzle
             }
         }
 
-        void Recolor(GameObject go)
+        const int LeafShades = 4;
+        readonly Dictionary<(Material, int), Material> recolorShade = new Dictionary<(Material, int), Material>();
+
+        void Recolor(GameObject go) => Recolor(go, 0);
+
+        /// <summary>Theme leaf colour; shade 1..3 are lighter / warmer / darker takes on it (a mixed forest).</summary>
+        void Recolor(GameObject go, int shade)
         {
             if (!go || !theme) return;
             foreach (var r in go.GetComponentsInChildren<Renderer>())
@@ -581,12 +588,20 @@ namespace RoadPuzzle
                     if (!m) continue;
                     string n = m.name.ToLowerInvariant();
                     if (!n.Contains("leaf")) continue;
-                    if (!recolor.TryGetValue(m, out var rm))
+                    if (!recolorShade.TryGetValue((m, shade), out var rm) || !rm)
                     {
-                        rm = new Material(m) { name = m.name + "_theme" };
+                        rm = new Material(m) { name = m.name + "_theme" + shade };
                         rm.enableInstancing = true;   // many identical trees: draw them instanced
-                        rm.color = n.Contains("dark") ? theme.leafColor2 : theme.leafColor;
-                        recolor[m] = rm;
+                        var baseCol = n.Contains("dark") ? theme.leafColor2 : theme.leafColor;
+                        switch (shade)
+                        {
+                            case 1: baseCol = Color.Lerp(baseCol, Color.white, 0.16f); break;
+                            case 2: baseCol = Color.Lerp(baseCol, new Color(1f, 0.85f, 0.25f), 0.22f); break;
+                            case 3: baseCol = Color.Lerp(baseCol, Color.black, 0.18f); break;
+                        }
+                        rm.color = baseCol;
+                        recolorShade[(m, shade)] = rm;
+                        recolor[rm] = rm;   // (destroyed with the others on a theme change)
                     }
                     mats[i] = rm; changed = true;
                 }
@@ -685,26 +700,35 @@ namespace RoadPuzzle
         /// Many small trees like the original's forests (instead of a few big ones): it reads as woodland and the
         /// trees stay below the road's line of sight. Next to a road they are smaller still and keep to the far side.
         /// </summary>
-        void SpawnTrees(Transform parent, float top, System.Random rnd, GameObject[] trees, int roadDist, float forest, Vector3 away, bool border = false)
+        /// <summary>
+        /// Woodland like the original's: a packed wall of tall, narrow pines over every tile away from the road, set on a
+        /// jittered grid so the cones don't sink into each other; the tile beside a road keeps an open verge with a few
+        /// small trees on its far half, the next one is half-filled. Tiles at the island's rim grow the tallest trees.
+        /// Each tree gets one of a few leaf shades so the forest isn't a single flat colour.
+        /// </summary>
+        void SpawnTrees(Transform parent, float top, System.Random rnd, GameObject[] trees, int roadDist, float forest, Vector3 away, bool border = false, bool rim = false)
         {
-            int count; float s0, s1, spread;
-            // dense like the original: forest right up to the road (small trees on the far half of road-side tiles),
-            // packed woodland everywhere else
-            // like the original: the road runs through open ground – the tiles along it stay (almost) clear, the
-            // woods start a tile further out and only get dense away from the road
-            if (roadDist <= 1) { count = rnd.NextDouble() < 0.3 ? 1 : 0; s0 = 0.3f; s1 = 0.4f; spread = 0.22f; }
-            else if (roadDist == 2) { count = 3 + rnd.Next(3); s0 = 0.36f; s1 = 0.56f; spread = 0.8f; }
-            else if (forest > 0.2f || border) { count = 10 + rnd.Next(4) + (border ? 1 : 0); s0 = 0.42f; s1 = 0.7f; spread = 0.94f; }
-            else { count = 7 + rnd.Next(3); s0 = 0.4f; s1 = 0.64f; spread = 0.9f; }
-            var shift = roadDist <= 1 ? away * 0.32f : roadDist == 2 ? away * 0.12f : Vector3.zero;
-            for (int i = 0; i < count; i++)
-            {
-                var pos = shift + new Vector3((float)rnd.NextDouble() * spread - spread * 0.5f, top, (float)rnd.NextDouble() * spread - spread * 0.5f);
-                var t = Spawn(trees[rnd.Next(trees.Length)], parent, pos, rnd.Next(360));
-                if (!t) continue;
-                t.transform.localScale = Vector3.one * Mathf.Lerp(s0, s1, (float)rnd.NextDouble());
-                Recolor(t);
-            }
+            int grid; float keep, s0, s1, area;
+            Vector3 shift = Vector3.zero;
+            if (roadDist <= 1) { grid = 2; keep = 0.45f; s0 = 0.32f; s1 = 0.45f; area = 0.42f; shift = away * 0.27f; }
+            else if (roadDist == 2) { grid = 3; keep = 0.75f; s0 = 0.4f; s1 = 0.62f; area = 0.84f; shift = away * 0.08f; }
+            else { grid = 4; keep = forest > 0.25f || border ? 1f : 0.9f; s0 = 0.5f; s1 = 0.82f; area = 0.96f; }
+            if (rim && roadDist > 1) { s0 *= 1.12f; s1 *= 1.18f; }
+            float cell = area / grid;
+            for (int gx = 0; gx < grid; gx++)
+                for (int gz = 0; gz < grid; gz++)
+                {
+                    if (rnd.NextDouble() > keep) continue;
+                    var pos = shift + new Vector3(
+                        -area * 0.5f + cell * (gx + 0.5f) + ((float)rnd.NextDouble() - 0.5f) * cell * 0.7f, top,
+                        -area * 0.5f + cell * (gz + 0.5f) + ((float)rnd.NextDouble() - 0.5f) * cell * 0.7f);
+                    var t = Spawn(trees[rnd.Next(trees.Length)], parent, pos, rnd.Next(360));
+                    if (!t) continue;
+                    float k = Mathf.Lerp(s0, s1, (float)rnd.NextDouble());
+                    // a touch taller than wide: the original's spruces are slim
+                    t.transform.localScale = new Vector3(k * 0.92f, k * 1.12f, k * 0.92f);
+                    Recolor(t, rnd.Next(LeafShades));
+                }
         }
 
         GameObject CreateCell(Vector2Int p) => CreateCellView(p, board[p]);
@@ -784,7 +808,8 @@ namespace RoadPuzzle
                 // are small and keep to the far side of their tile
                 var prof = CellProfile(p, c.decorSeed);
                 if (trees != null && trees.Length > 0)
-                    SpawnTrees(root.transform, top, rnd, trees, prof.roadDist, prof.forest, prof.away);
+                    SpawnTrees(root.transform, top, rnd, trees, prof.roadDist, prof.forest, prof.away,
+                        rim: p.x == 0 || p.y == 0 || p.x == board.W - 1 || p.y == board.H - 1);
                 // undergrowth: reeds, flowers, mushrooms, logs between the trees (never trees: the desert lists palms there)
                 small = Undergrowth(small, trees);
                 int nSmall = small != null && small.Length > 0 ? (prof.roadDist <= 1 ? rnd.Next(2) : 1 + rnd.Next(3)) : 0;

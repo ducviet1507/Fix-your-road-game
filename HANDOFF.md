@@ -279,3 +279,9 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - **Preview height:** the preview floats high again, like the original (`under + 1.2` for pieces, `+ 1.0` for pattern slabs). It was lowered to 0.18 while pieces could still be turned; with turning gone there is nothing to misread.
 - Checked in Play mode on L1 (preview) and L5 (boulders on the rock tiles); no console errors.
 - `Temp/` was cleared when Unity restarted, so `Temp/commit.bat` was re-created: `git add` of Assets, Tools, HANDOFF.md, ProjectSettings and Packages, then `git commit -F Temp\commitmsg.txt`. It uses the repo's local `user.name` / `user.email` (ducviet1507).
+- **Dense forest like the original** (`BoardView.SpawnTrees`, 2026-12-09):
+  - **Placement:** tiles away from the road get a 4×4 jittered grid of pines (about 14–16), so the forest is packed without the cones sinking into each other.
+  - **Near the road:** the tile beside a road keeps an open verge with a few small trees on its far half; the second tile out is half-filled on a 3×3 grid.
+  - **Shape:** trees are slim (scaled a little taller than wide), and rim tiles grow the tallest.
+  - **Colour:** `Recolor(go, shade)` gives each tree one of 4 leaf shades (theme colour, lighter, warmer, darker), all instanced, so the forest isn't one flat colour.
+  - **Check:** L2 has about 290 trees and the Editor ran at about 60 fps.

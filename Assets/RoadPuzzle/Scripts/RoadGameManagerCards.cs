@@ -69,6 +69,7 @@ namespace RoadPuzzle
             if (activeCard == i)
             {
                 if (cards[i].tool == ToolType.Slide && !pickA.HasValue) TurnAim(1);
+                else if (!aimAt.HasValue) SetAim(DefaultAimCell());
                 return;
             }
             activeCard = i;
@@ -76,6 +77,8 @@ namespace RoadPuzzle
             SfxPlayer.Play(Sfx.ToolSelect);
             ClearAim();
             RefreshUI();
+            // like the original: the card's piece / plate appears floating over the map straight away
+            SetAim(DefaultAimCell());
         }
 
         void ClearAim()
@@ -132,9 +135,16 @@ namespace RoadPuzzle
                 if (!ok) { Reject(c, p); return; }
                 pickA = p; pickRot = aimRot; pickFlip = aimFlip; aimTurn = 0;
                 SfxPlayer.Play(Sfx.TileSelect);
-                view.LiftArea(cells, c.tool == ToolType.Copy);
-                // like the original: the copy (or the picked-up tiles) floats right there at once and then follows
-                // the finger to where it goes
+                if (c.tool == ToolType.Copy)
+                {
+                    // like the original: the copy plate slams onto the tiles, then the copy materialises above them
+                    // and follows the finger
+                    view.KeepPreviewForSlam();
+                    view.ClearCardPreview();
+                    StartCoroutine(CopyPicked(cells, p));
+                    return;
+                }
+                view.LiftArea(cells, false);
                 aimAt = p;
                 UpdatePreview(); RefreshUI();
                 return;
@@ -326,9 +336,8 @@ namespace RoadPuzzle
             }
             // just picked: the piece hovers over its source, neutral (not red) until it is moved somewhere
             if (pickA.HasValue && aimAt == pickA) ok = true;
-            // choosing what to copy: only the copy icon in a white outline hovers over the tiles (the original's look)
-            bool outline = c.tool == ToolType.Copy && !pickA.HasValue;
-            view.ShowCardPreview(cells, ok, col, ghost, ToolSprite(c.tool), arrow, outline);
+            // choosing what to copy: a see-through cyan plate with the copy icon (the original's look)
+            view.ShowCardPreview(cells, ok, col, ghost, ToolSprite(c.tool), arrow);
         }
 
         // ------------------------------------------------------------ touch input
@@ -385,7 +394,7 @@ namespace RoadPuzzle
 
             if (Input.GetMouseButton(0))
             {
-                if (ActiveCard != null && downCell.HasValue)
+                if (ActiveCard != null && (downCell.HasValue || aimAt.HasValue))
                 {
                     if (delta.magnitude > dragMin)
                     {
@@ -412,7 +421,7 @@ namespace RoadPuzzle
                     if (delta.magnitude < swipeMin) { SfxPlayer.Play(Sfx.Invalid); ui.Toast(FirstAvailableCard() >= 0 ? "Pick a card first" : "Out of cards! Undo or Restart"); }
                     return;
                 }
-                if (!downCell.HasValue)
+                if (!downCell.HasValue && !aimMoved)
                 {
                     // tapped beside the island: put the plate away
                     if (delta.magnitude < swipeMin && aimAt.HasValue) { aimAt = null; UpdatePreview(); RefreshUI(); }
@@ -462,6 +471,38 @@ namespace RoadPuzzle
         }
 
         public Texture CardThumb(Card c) => view ? view.PieceThumb(c) : null;
+
+        IEnumerator CopyPicked(List<Vector2Int> cells, Vector2Int p)
+        {
+            busy = true;
+            yield return view.SlamKept(cells);
+            busy = false;
+            if (!pickA.HasValue || ActiveCard == null) yield break;
+            view.LiftArea(cells, true);
+            aimAt = p;
+            UpdatePreview(); RefreshUI();
+        }
+
+        /// <summary>Where a picked card's piece first appears: the nearest cell to the island's middle where it can
+        /// be used (so it shows up floating over the map at once), else the middle.</summary>
+        Vector2Int DefaultAimCell()
+        {
+            var mid = new Vector2((Board.W - 1) * 0.5f, (Board.H - 1) * 0.5f);
+            Vector2Int best = new Vector2Int(Board.W / 2, Board.H / 2);
+            float bestD = float.MaxValue;
+            var keep = aimAt;
+            for (int x = 0; x < Board.W; x++)
+                for (int y = 0; y < Board.H; y++)
+                {
+                    var q = new Vector2Int(x, y);
+                    float d = Vector2.Distance(q, mid);
+                    if (d >= bestD) continue;
+                    aimAt = q;
+                    if (PreviewValid()) { best = q; bestD = d; }
+                }
+            aimAt = keep;
+            return best;
+        }
 
         bool PreviewValid()
         {

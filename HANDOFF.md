@@ -342,3 +342,11 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Once picked, the copy appears straight away, floating above its source (`aimAt = pickA`, shown neutral, not red), then follows the finger with its guide lines and green or red glow. Letting go on a good spot drops it in from where it floated.
 - General: dragging across the island and letting go on a valid spot now uses the card (the original's click). Tap the same spot twice still works.
 - Checked in Play mode on L12: outline → copy floating over the source → moved to the gap (green) → drops in → road complete.
+
+## Copy UX + block appear effect (like the original)
+- Copy, step 1: a see-through cyan plate with the copy icon (no more white outline). Non-bomb plates use the tool colour at alpha 0.72; the bomb plate stays dark purple (`darkPlate = col.g < 0.35`).
+- Copy pick: `ConfirmAim` keeps the plate (`KeepPreviewForSlam`) and runs `CopyPicked` → `view.SlamKept(cells)` (plate drops onto the source tiles, cyan burst), then the copy appears floating over its source and follows the finger.
+- Appear effect `BoardViewCards.Materialize`: 12 white flat shards fly in and snap into the piece (0.14 s), a white shell over the piece fades out while it scales 0.88 → 1. Played whenever a floating piece appears (`pvHadPiece` tracks it).
+- Tapping a card shows its piece/plate floating over the map at once: `SetAim(DefaultAimCell())` (nearest valid cell to the middle; else the middle). Re-tapping the card with no aim does the same.
+- Copy "follows sometimes" fix: drags keep moving the piece when the touch began just off the island (`downCell` null but `aimAt` set), and a drag released on a valid cell uses the card even if it started off the island.
+- Tested in Play mode: L12 (copy: plate → slam → flash → floating copy → moved to the gap) and L1 (card tap → shards + flash → floating road block).

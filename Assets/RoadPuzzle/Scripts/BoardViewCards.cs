@@ -32,7 +32,7 @@ namespace RoadPuzzle
             previewGos.Clear();
             if (pvRoot) Destroy(pvRoot);
             if (pvGround) Destroy(pvGround);
-            pvRoot = pvGround = null; pvKey = null;
+            pvRoot = pvGround = null; pvKey = null; pvHadPiece = false;
             pvDashes.Clear(); pvPatches.Clear();
         }
 
@@ -41,6 +41,7 @@ namespace RoadPuzzle
         // glides to the aimed cell; the guide lines and ground patches under it are re-laid every frame, so nothing
         // pops out and back in while dragging.
         GameObject pvRoot, pvGround;
+        bool pvHadPiece;
         readonly Dictionary<string, Material> plateMats = new Dictionary<string, Material>();
         string pvKey;
         Vector3 pvTarget;
@@ -64,6 +65,17 @@ namespace RoadPuzzle
         }
 
         /// <summary>The kept plate drops onto the tiles (speeding up), squashes, and is gone.</summary>
+        /// <summary>Copy: the plate slams onto the tiles being copied (a little burst), before the copy appears.</summary>
+        public IEnumerator SlamKept(List<Vector2Int> cells)
+        {
+            if (cells == null || cells.Count == 0) yield break;
+            float surf = 0f;
+            foreach (var p in cells) if (board.InBounds(p)) surf = Mathf.Max(surf, TopY(shown[p]));
+            yield return SlamPlate(CellPos(cells[0]), surf);
+            foreach (var p in cells)
+                if (board.InBounds(p)) EmitFx(CellPos(p) + Vector3.up * (TopY(shown[p]) + 0.08f), Vector3.zero, new Color(0.75f, 1f, 1f), 8, 0.14f, 1.1f, 0.35f, 0.5f, 0.25f);
+        }
+
         IEnumerator SlamPlate(Vector3 anchorPos, float surface)
         {
             var g = slamPlate; slamPlate = null;
@@ -208,6 +220,8 @@ namespace RoadPuzzle
 
             // rebuild the floating part, starting where the old one was (no jump)
             Vector3 start = pvRoot ? pvRoot.transform.localPosition : pvTarget;
+            bool appear = lifting && !pvHadPiece;
+            pvHadPiece = lifting;
             if (pvRoot) Destroy(pvRoot);
             if (pvGround) Destroy(pvGround);
             pvDashes.Clear(); pvPatches.Clear(); pvOffsets.Clear(); pvCorners.Clear();
@@ -226,6 +240,7 @@ namespace RoadPuzzle
                 var g = PieceGhost(rel, 0f);
                 g.transform.SetParent(root, false);
                 g.transform.localPosition = Vector3.zero;
+                if (appear) StartCoroutine(Materialize(g.transform));
                 if (!ok)
                     foreach (var r in g.GetComponentsInChildren<Renderer>())
                     {
@@ -235,8 +250,11 @@ namespace RoadPuzzle
                     }
             }
 
-            // the tool's plate: the original's bomb plate is a solid dark purple, the others take the tool colour
-            var plateCol = ok ? new Color(col.r * 0.55f, col.g * 0.55f, col.b * 0.55f, 0.92f) : new Color(0.8f, 0.14f, 0.2f, 0.9f);
+            // the bomb's plate is a dark purple, the other tools' plates are see-through in the tool colour (copy: cyan)
+            bool darkPlate = col.g < 0.35f;   // the bomb's purple
+            var plateCol = !ok ? new Color(0.8f, 0.14f, 0.2f, 0.9f)
+                : darkPlate ? new Color(col.r * 0.55f, col.g * 0.55f, col.b * 0.55f, 0.92f)
+                : new Color(col.r, col.g, col.b, 0.72f);
             string pk = ColorUtility.ToHtmlStringRGBA(plateCol);
             if (!plateMats.TryGetValue(pk, out var plate) || !plate) plateMats[pk] = plate = new Material(slabOkMat) { color = plateCol };
             pvGuideMat = lifting ? (ok ? guideOkMat : guideBadMat) : (ok ? guideMat : guideBadMat);
@@ -286,6 +304,79 @@ namespace RoadPuzzle
                 }
             }
             TickCardPreview();
+        }
+
+        static Material flashMat;
+
+        /// <summary>
+        /// The original's "appear": white, glowing shards fly in and snap together into the piece, which glows white
+        /// for a moment and then shows its own colours.
+        /// </summary>
+        IEnumerator Materialize(Transform piece)
+        {
+            if (!piece) yield break;
+            if (!flashMat) flashMat = new Material(Shader.Find("Sprites/Default")) { color = Color.white };
+            var bounds = new Bounds(piece.position, Vector3.zero);
+            var rends = new List<Renderer>(piece.GetComponentsInChildren<Renderer>());
+            foreach (var r in rends) bounds.Encapsulate(r.bounds);
+            var centre = piece.InverseTransformPoint(bounds.center);
+            // white silhouette: a copy of every mesh in plain white, fading out
+            var shells = new List<(GameObject g, Material m)>();
+            foreach (var r in rends)
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (!mf || !mf.sharedMesh) continue;
+                var sh = new GameObject("Flash", typeof(MeshFilter), typeof(MeshRenderer));
+                sh.transform.SetParent(r.transform, false);
+                sh.transform.localScale = Vector3.one * 1.015f;
+                sh.GetComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var m = new Material(flashMat);
+                var mr = sh.GetComponent<MeshRenderer>();
+                var mats = new Material[mf.sharedMesh.subMeshCount];
+                for (int i = 0; i < mats.Length; i++) mats[i] = m;
+                mr.sharedMaterials = mats;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                shells.Add((sh, m));
+            }
+            // shards that fly in from around it
+            var rnd = new System.Random(piece.GetInstanceID());
+            var shards = new List<(Transform t, Vector3 from, Quaternion r0)>();
+            for (int i = 0; i < 12; i++)
+            {
+                var go = new GameObject("InShard", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(piece, false);
+                go.GetComponent<MeshFilter>().sharedMesh = ShardMesh(rnd.Next(ShardVariants));
+                go.GetComponent<MeshRenderer>().sharedMaterial = flashMat;
+                float ang = (float)rnd.NextDouble() * Mathf.PI * 2f;
+                var from = centre + new Vector3(Mathf.Cos(ang), (float)rnd.NextDouble() * 0.8f - 0.2f, Mathf.Sin(ang)) * (0.9f + (float)rnd.NextDouble() * 0.5f);
+                go.transform.localPosition = from;
+                go.transform.localScale = new Vector3(0.32f, 0.06f, 0.32f);
+                var r0 = Quaternion.Euler((float)rnd.NextDouble() * 360f, (float)rnd.NextDouble() * 360f, 0f);
+                go.transform.localRotation = r0;
+                shards.Add((go.transform, from, r0));
+            }
+            var baseScale = piece.localScale;
+            const float fly = 0.14f, glow = 0.26f;
+            for (float t = 0f; t < fly + glow && piece;)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / fly);
+                float e = k * k;
+                foreach (var s in shards)
+                    if (s.t)
+                    {
+                        s.t.localPosition = Vector3.Lerp(s.from, centre, e);
+                        s.t.localRotation = Quaternion.Slerp(s.r0, Quaternion.identity, e);
+                        if (k >= 1f) s.t.gameObject.SetActive(false);
+                    }
+                float g01 = Mathf.Clamp01((t - fly * 0.6f) / glow);   // the white shell fades as the piece settles
+                piece.localScale = baseScale * Mathf.Lerp(0.88f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / (fly + 0.08f))));
+                foreach (var sh in shells) if (sh.m) { var c = sh.m.color; c.a = 1f - g01; sh.m.color = c; }
+                yield return null;
+            }
+            if (piece) piece.localScale = baseScale;
+            foreach (var s in shards) if (s.t) Destroy(s.t.gameObject);
+            foreach (var sh in shells) { if (sh.g) Destroy(sh.g); if (sh.m) Destroy(sh.m); }
         }
 
         /// <summary>Real blocks for a set of tiles (cell → tile), floating rise above the board's base: the island's ground

@@ -389,3 +389,8 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 ## Rotate animation matches the rule (L28)
 - Bug: `TurnArea` always turned the whole area around its middle, so a 2-tile (`#|#`) rotate swung the pair around the gap between them and then snapped back, though `Board.RotateArea` turns each tile on its own spot for patterns that don't map onto themselves.
 - Now `TurnArea(cells, targets)`: when every target equals its source (line / 2-tile patterns), each tile gets its own pivot and lifts/turns/drops in place; squares (2×2, 3×3) still turn as one block. Checked in Play mode on L28 at 30 fps.
+
+## Level Editor: pattern direction
+- Pattern presets now have labels with their direction (menu groups Line / Gap / Diagonal / Block / Other): e.g. "Line/2 — E-W" = `2` (`##`), "Line/2 — N-S" = `#|#`. North is the top of the editor grid (up-left on screen in the game).
+- ⟳ turns a card a quarter turn clockwise (seen from above): patterns (`2` ↔ `#|#`, `d` ↔ `.#|#.`…) and Insert pieces (cells and their roads / ramps: `1a` → `15`, `1a 1c` → `15|19`, `1N` → `1E`).
+- ✎ opens a 5×5 grid to draw a pattern by clicking cells (north up); it is saved as rows code, plain lines get their short names.

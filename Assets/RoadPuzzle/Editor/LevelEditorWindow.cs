@@ -17,7 +17,23 @@ namespace RoadPuzzle.EditorTools
         const string JsonPath = "Assets/RoadPuzzle/Levels.json";
 
         static readonly string[] Vehicles = { "", "sedan", "taxi", "police", "van", "ambulance", "boat", "train", "animal" };
-        static readonly string[] ShapePresets = { "1", "2", "3", "4", "#|#", "#|#|#", "#|#|#|#", "sq", "d", "x", "L", "T", "3x3", "2x3", "2x4", "o", "dd", "xd", "d3" };
+        // pattern presets: (menu label, code). Rows are north first; on screen in the game north is up-left.
+        static readonly (string label, string code)[] ShapePresets =
+        {
+            ("1 tile", "1"),
+            ("Line/2 — E-W (across)", "2"), ("Line/2 — N-S (along)", "#|#"),
+            ("Line/3 — E-W", "3"), ("Line/3 — N-S", "#|#|#"),
+            ("Line/4 — E-W", "4"), ("Line/4 — N-S", "#|#|#|#"),
+            ("Line/5 — E-W", "5"), ("Line/5 — N-S", "#|#|#|#|#"),
+            ("Gap/2 with a gap — E-W", "#.#"), ("Gap/2 with a gap — N-S", "#|.|#"),
+            ("Diagonal/2 — NW-SE", "d"), ("Diagonal/2 — NE-SW", ".#|#."),
+            ("Diagonal/3 — NW-SE", "d3"), ("Diagonal/3 — NE-SW", "..#|.#.|#.."),
+            ("Block/Square 2x2", "sq"), ("Block/2x3 (2 wide)", "2x3"), ("Block/3x2 (3 wide)", "###|###"),
+            ("Block/2x4", "2x4"), ("Block/3x3", "3x3"),
+            ("Other/Cross (x)", "x"), ("Other/X corners + middle", "xd"), ("Other/4 corners (o)", "o"),
+            ("Other/L", "L"), ("Other/T", "T"), ("Other/Zigzag (dd)", "dd"),
+        };
+        readonly HashSet<int> patternOpen = new HashSet<int>();   // cards whose pattern grid is open
         static readonly string[] PiecePresets = { "1a", "15", "13", "16", "1c", "19", "1b", "1e", "1d", "17", "1f", "1a 1a", "15|15", "15|15|15", "1N", "1E", "1S", "1W", "2a", "25" };
 
         enum Mode { Select, Paint, Road, Height }
@@ -283,19 +299,55 @@ namespace RoadPuzzle.EditorTools
                     tc.piece = EditorGUILayout.TextField(tc.piece ?? "1a", GUILayout.MinWidth(90));
                     int p = EditorGUILayout.Popup(-1, PiecePresets, GUILayout.Width(18));
                     if (p >= 0) tc.piece = PiecePresets[p];
+                    if (GUILayout.Button(new GUIContent("⟳", "Turn the piece a quarter turn clockwise (its roads turn too)"), GUILayout.Width(24)))
+                        tc.piece = TurnPiece(tc.piece ?? "1a");
                 }
                 else
                 {
                     EditorGUILayout.LabelField(new GUIContent("pattern", "Footprint: a name (1, 2, sq, x, 3x3...) or rows like #.|## (north first)"), GUILayout.Width(46));
                     tc.shape = EditorGUILayout.TextField(string.IsNullOrEmpty(tc.shape) ? "1" : tc.shape, GUILayout.MinWidth(70));
-                    int p = EditorGUILayout.Popup(-1, ShapePresets, GUILayout.Width(18));
-                    if (p >= 0) tc.shape = ShapePresets[p];
+                    int p = EditorGUILayout.Popup(-1, ShapePresets.Select(x => x.label + "   " + x.code).ToArray(), GUILayout.Width(18));
+                    if (p >= 0) tc.shape = ShapePresets[p].code;
+                    if (GUILayout.Button(new GUIContent("⟳", "Turn the pattern a quarter turn clockwise (seen from above, north up)"), GUILayout.Width(24)))
+                        tc.shape = PatternCode(TurnCells(PatternCells(tc.shape)));
+                    if (GUILayout.Toggle(patternOpen.Contains(i), new GUIContent("✎", "Draw the pattern on a grid"), "Button", GUILayout.Width(24)) != patternOpen.Contains(i))
+                    { if (!patternOpen.Remove(i)) patternOpen.Add(i); }
                 }
                 bool changed = EditorGUI.EndChangeCheck();
                 DrawCardPreview(tc);
                 bool up = GUILayout.Button("▲", GUILayout.Width(22)) && i > 0;
                 bool del = GUILayout.Button("✕", GUILayout.Width(22));
                 EditorGUILayout.EndHorizontal();
+                if (tc.tool != ToolType.Insert && patternOpen.Contains(i))
+                {
+                    // draw the pattern: click cells to add / remove them (north up)
+                    var cells = PatternCells(tc.shape);
+                    const int N = 5; const float cs = 18f;
+                    EditorGUILayout.BeginHorizontal();
+                    GUILayout.Space(120);
+                    var gr = GUILayoutUtility.GetRect(N * cs, N * cs, GUILayout.ExpandWidth(false));
+                    EditorGUILayout.LabelField("N ↑ (top)  — click to toggle", EditorStyles.miniLabel);
+                    EditorGUILayout.EndHorizontal();
+                    // centre the drawn pattern in the 5x5 grid
+                    int minX = cells.Count > 0 ? cells.Min(c => c.x) : 0, minY = cells.Count > 0 ? cells.Min(c => c.y) : 0;
+                    int wdt = cells.Count > 0 ? cells.Max(c => c.x) - minX + 1 : 1, hgt = cells.Count > 0 ? cells.Max(c => c.y) - minY + 1 : 1;
+                    var off = new Vector2Int((N - wdt) / 2 - minX, (N - hgt) / 2 - minY);
+                    for (int gx = 0; gx < N; gx++)
+                        for (int gy = 0; gy < N; gy++)
+                        {
+                            var rr = new Rect(gr.x + gx * cs, gr.y + gy * cs, cs - 2, cs - 2);
+                            bool on = cells.Contains(new Vector2Int(gx, gy) - off);
+                            EditorGUI.DrawRect(rr, on ? ToolInfo.Color(tc.tool) : new Color(0.25f, 0.25f, 0.25f));
+                            if (Event.current.type == EventType.MouseDown && rr.Contains(Event.current.mousePosition))
+                            {
+                                var q = new Vector2Int(gx, gy) - off;
+                                if (on) { if (cells.Count > 1) cells.Remove(q); } else cells.Add(q);
+                                tc.shape = PatternCode(cells);
+                                changed = true;
+                                Event.current.Use();
+                            }
+                        }
+                }
                 if (changed) { Undo.RecordObject(set, "Edit card"); l.tools[i] = tc; Dirty(); }
                 if (up) { Undo.RecordObject(set, "Move card"); l.tools.RemoveAt(i); l.tools.Insert(i - 1, tc); Dirty(); break; }
                 if (del) { Undo.RecordObject(set, "Delete card"); l.tools.RemoveAt(i); Dirty(); break; }
@@ -306,6 +358,66 @@ namespace RoadPuzzle.EditorTools
             if (GUILayout.Button("+ Copy")) { Undo.RecordObject(set, "Add card"); l.tools.Add(new ToolCount(ToolType.Copy, 1, "1")); Dirty(); }
             if (GUILayout.Button("+ Other")) { Undo.RecordObject(set, "Add card"); l.tools.Add(new ToolCount(ToolType.Rotate, 1, "1")); Dirty(); }
             EditorGUILayout.EndHorizontal();
+        }
+
+        /// <summary>A pattern's cells as (column, row) with row growing to the south.</summary>
+        static HashSet<Vector2Int> PatternCells(string code)
+        {
+            var set = new HashSet<Vector2Int>();
+            try { foreach (var o in Shapes.Parse(string.IsNullOrEmpty(code) ? "1" : code)) set.Add(new Vector2Int(o.x, -o.y)); }
+            catch { set.Add(Vector2Int.zero); }
+            return set;
+        }
+
+        /// <summary>Rows code ("#.|##", north first) for a set of (column, row) cells; plain lines get their short names.</summary>
+        static string PatternCode(HashSet<Vector2Int> cells)
+        {
+            if (cells.Count == 0) return "1";
+            int minX = cells.Min(c => c.x), maxX = cells.Max(c => c.x), minY = cells.Min(c => c.y), maxY = cells.Max(c => c.y);
+            var rows = new List<string>();
+            for (int y = minY; y <= maxY; y++)
+            {
+                var sb = new System.Text.StringBuilder();
+                for (int x = minX; x <= maxX; x++) sb.Append(cells.Contains(new Vector2Int(x, y)) ? '#' : '.');
+                rows.Add(sb.ToString());
+            }
+            string code = string.Join("|", rows);
+            switch (code) { case "#": return "1"; case "##": return "2"; case "###": return "3"; case "####": return "4"; case "#####": return "5"; case "##|##": return "sq"; }
+            return code;
+        }
+
+        /// <summary>A quarter turn clockwise seen from above (north → east).</summary>
+        static HashSet<Vector2Int> TurnCells(HashSet<Vector2Int> cells) => new HashSet<Vector2Int>(cells.Select(c => new Vector2Int(-c.y, c.x)));
+
+        /// <summary>Turns an Insert piece a quarter turn clockwise: cell positions and each cell's road / ramp.</summary>
+        static string TurnPiece(string piece)
+        {
+            var lines = piece.Split('|');
+            var cells = new Dictionary<Vector2Int, string>();
+            for (int r = 0; r < lines.Length; r++)
+            {
+                var toks = lines[r].Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+                for (int x = 0; x < toks.Length; x++) if (toks[x] != ".") cells[new Vector2Int(-r, x)] = TurnToken(toks[x]);   // (x, r) → (-r, x)
+            }
+            if (cells.Count == 0) return piece;
+            int minX = cells.Keys.Min(c => c.x), maxX = cells.Keys.Max(c => c.x), minY = cells.Keys.Min(c => c.y), maxY = cells.Keys.Max(c => c.y);
+            var rows = new List<string>();
+            for (int y = minY; y <= maxY; y++)
+            {
+                var toks = new List<string>();
+                for (int x = minX; x <= maxX; x++) toks.Add(cells.TryGetValue(new Vector2Int(x, y), out var t) ? t : ".");
+                rows.Add(string.Join(" ", toks));
+            }
+            return string.Join("|", rows);
+        }
+
+        static string TurnToken(string tok)
+        {
+            var t = Tok.Parse(tok);
+            if (t.h < 0) return tok;
+            if (t.IsRamp) t.road = "NESW"[("NESW".IndexOf(t.road) + 1) % 4];
+            else { int m = t.Mask; t.Mask = ((m << 1) | (m >> 3)) & 15; }   // N→E, E→S, S→W, W→N
+            return t.Build();
         }
 
         /// <summary>The card's footprint (or road piece) as a little grid, north up.</summary>

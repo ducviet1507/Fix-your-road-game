@@ -35,7 +35,7 @@ namespace RoadPuzzle
         }
 
         int seedCounter = 1;
-        int NewSeed(Vector2Int p) => (p.x * 7919 + p.y * 104729 + 17) * 31 + (seedCounter++) * 977;
+        int NewSeed(Vector2Int p) => (((p.x * 7919 + p.y * 104729 + 17) * 31 + (seedCounter++) * 977) & ~Cell.BareBit) | Cell.BareBit;   // card tiles come bare
 
         // ------------------------------------------------------------ Insert
         public bool Insert(Card card, Vector2Int anchor, int rot, bool flip, CardResult res = null)

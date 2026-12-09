@@ -338,6 +338,13 @@ namespace RoadPuzzle
                 else ok = Board.CanUseCard(c, p, p, aimRot, aimFlip, c.tool == ToolType.Slide ? aimRot : 0);
                 if (c.tool == ToolType.Slide) arrow = aimRot;
             }
+            // Insert / Copy make new, bare tiles: the floating piece shows them without trees too
+            if (c.tool == ToolType.Insert || c.tool == ToolType.Copy)
+                for (int i = 0; i < ghost.Count; i++)
+                {
+                    var g = ghost[i].Value; g.decorSeed |= Cell.BareBit;
+                    ghost[i] = new KeyValuePair<Vector2Int, Cell>(ghost[i].Key, g);
+                }
             // just picked: the piece hovers over its source, neutral (not red) until it is moved somewhere
             if (pickA.HasValue && aimAt == pickA) ok = true;
             // choosing what to copy: a see-through cyan plate with the copy icon (the original's look)

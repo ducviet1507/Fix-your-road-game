@@ -435,7 +435,7 @@ namespace RoadPuzzle
                 var mr = block.GetComponent<MeshRenderer>();
                 mr.sharedMaterials = new[] { terrainMat, waterMat };
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y));
+                block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y), softDip: OwnDip(p, c));
             }
             if (holes.Add(p)) { RebuildTerrain(); RefreshDirtAround(p); }
         }

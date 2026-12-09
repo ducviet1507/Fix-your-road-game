@@ -361,3 +361,8 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - After a card is used: if it still has uses, it stays picked and its next piece/plate appears floating at once (`SetAim(DefaultAimCell())`, same as tapping it). If it is used up, nothing is picked (`activeCard = -1`) — the game no longer jumps to another card on its own.
 - Level start and undo/redo of a used-up card also leave nothing picked until a card is tapped.
 - Checked in Play mode: L2 (1-use card → nothing picked after use), L3 with a 2-use Insert card (next block appears at once after the drop).
+
+## Dropped blocks keep their road; card tiles come bare (no trees)
+- Bug: a detached/falling block was built with a flat top (`RoadDipAt` returns 0 for detached cells), so the sunken dirt road sat under the grass until the block merged back. Now `BuildTerrain(..., softDip:)` takes an override; `Detach`, the aim block (BoardViewAim) and `PieceGhost` give the block its own road dip (`OwnDip(p, cell)` / per-tile `RoadDip`). PieceGhost used to look up the island's cell at the piece's relative coordinates (random result).
+- `Cell.BareBit` (bit 30 of `decorSeed`) / `Cell.Bare`: tiles made by Insert / Copy (`Board.NewSeed`) are bare: no trees, undergrowth or road-side plants (grass blades stay). The floating Insert/Copy ghost and the Insert card thumbnail are drawn bare too. Pushed/swapped tiles keep their own decor.
+- Checked in Play mode on L1 at 30 fps: the road stays on the block through the whole fall and landing.

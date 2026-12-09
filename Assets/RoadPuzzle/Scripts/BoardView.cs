@@ -157,11 +157,12 @@ namespace RoadPuzzle
         TerrainBuilder.Palette palette = TerrainBuilder.Colors;
 
         Mesh BuildTerrain(System.Func<Vector2Int, int> heightAt, IEnumerable<Vector2Int> cells, Vector3 offset, Mesh mesh = null,
-            System.Func<Vector2Int, float> dipAt = null, System.Func<Vector2Int, int> trueHeightAt = null)
+            System.Func<Vector2Int, float> dipAt = null, System.Func<Vector2Int, int> trueHeightAt = null,
+            System.Func<Vector2Int, float> softDip = null)
         {
             var shared = TerrainBuilder.Colors;
             TerrainBuilder.Colors = palette;
-            TerrainBuilder.SoftDip = dirtRoad ? (System.Func<Vector2Int, float>)RoadDipAt : null;
+            TerrainBuilder.SoftDip = dirtRoad ? (softDip ?? (System.Func<Vector2Int, float>)RoadDipAt) : null;
             try { return TerrainBuilder.Build(heightAt, cells, offset, mesh, dipAt, trueHeightAt); }
             finally { TerrainBuilder.Colors = shared; TerrainBuilder.SoftDip = null; }
         }
@@ -178,6 +179,9 @@ namespace RoadPuzzle
         public float SurfaceTop(Cell c) => TopY(c) - RoadDip(c);
 
         /// <summary>Terrain sink under a dirt-road tile whose road view is in place (not lifted / cut out).</summary>
+        /// <summary>Sunken road for a block that is drawn on its own (a falling / lifted tile carries its road with it).</summary>
+        System.Func<Vector2Int, float> OwnDip(Vector2Int p, Cell c) => q => q == p ? RoadDip(c) : 0f;
+
         float RoadDipAt(Vector2Int p)
         {
             if (!dirtRoad || shown == null || !shown.InBounds(p) || sockets.Contains(p) || (detached.Contains(p) && !keepDip.Contains(p))) return 0f;
@@ -413,7 +417,7 @@ namespace RoadPuzzle
             block.transform.SetParent(v.transform, false);
             block.GetComponent<MeshRenderer>().sharedMaterials = new[] { terrainMat, waterMat };
             block.GetComponent<MeshFilter>().sharedMesh =
-                BuildTerrain(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y));
+                BuildTerrain(q => q == p ? h : -1, new[] { p }, new Vector3(-p.x, 0f, -p.y), softDip: OwnDip(p, shown[p]));
         }
 
         /// <summary>
@@ -785,7 +789,7 @@ namespace RoadPuzzle
                             else if (dirtRoad)
                             {
                                 DirtRoadPiece(root.transform, p, c, top);
-                                DirtRoadPlants(root.transform, p, c, top, new System.Random(c.decorSeed * 3 + 1));
+                                if (!c.Bare) DirtRoadPlants(root.transform, p, c, top, new System.Random(c.decorSeed * 3 + 1));
                                 if (routeStyle == RouteStyle.Canal) CanalPiece(root.transform, GroundMask(c), top);
                             }
                             else if (routeStyle == RouteStyle.Rail) RailPiece(root.transform, GroundMask(c), top);
@@ -802,7 +806,7 @@ namespace RoadPuzzle
             {
                 RockCluster(root.transform, top, rnd);
             }
-            else if (!c.isStart && !c.isGoal)
+            else if (!c.isStart && !c.isGoal && !c.Bare)
             {
                 // woodland in patches; the road stays the clearest thing on the map because the trees beside it
                 // are small and keep to the far side of their tile

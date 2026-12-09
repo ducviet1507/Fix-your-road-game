@@ -377,17 +377,20 @@ namespace RoadPuzzle
             var root = new GameObject("CardGhost");
             root.transform.SetParent(transform, false);
             var hs = new Dictionary<Vector2Int, int>();
+            var dips = new Dictionary<Vector2Int, float>();
             foreach (var kv in tiles)
             {
                 if (kv.Value.IsEmpty) continue;
                 hs[kv.Key] = Mathf.Max(0, kv.Value.height);
+                dips[kv.Key] = RoadDip(kv.Value);
             }
             // the block's foot (TerrainBuilder.Bottom = 0) sits at rise
             root.transform.localPosition = Vector3.up * rise;
             var block = new GameObject("Block", typeof(MeshFilter), typeof(MeshRenderer));
             block.transform.SetParent(root.transform, false);
             block.GetComponent<MeshRenderer>().sharedMaterials = new[] { terrainMat, waterMat };
-            block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => hs.TryGetValue(q, out var h) ? h : -1, new List<Vector2Int>(hs.Keys), Vector3.zero);
+            block.GetComponent<MeshFilter>().sharedMesh = BuildTerrain(q => hs.TryGetValue(q, out var h) ? h : -1, new List<Vector2Int>(hs.Keys), Vector3.zero,
+                softDip: q => dips.TryGetValue(q, out var d) ? d : 0f);   // its own sunken road (not the island's cell there)
             foreach (var kv in tiles)
             {
                 if (kv.Value.IsEmpty || kv.Value.IsWater) continue;
@@ -424,6 +427,7 @@ namespace RoadPuzzle
             {
                 var c = card.piece[i];
                 if (c.height <= 0) c.height = 1;
+                c.decorSeed |= Cell.BareBit;
                 tiles.Add(new KeyValuePair<Vector2Int, Cell>(card.shape[i], c));
             }
             var g = PieceGhost(tiles, 0f);

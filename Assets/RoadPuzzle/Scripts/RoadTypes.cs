@@ -54,6 +54,10 @@ namespace RoadPuzzle
         public int house;       // 0 none, 1 = a house, 2 = a town block (tall), 3 = a barn: scenery on a fixed tile
         public bool rock;       // a rock on the tile: nothing can be built on it, the bomb clears it
 
+        /// <summary>Marks a tile made by a card (Insert / Copy): it comes bare, no trees or undergrowth on it.</summary>
+        public const int BareBit = 1 << 30;
+        public bool Bare => (decorSeed & BareBit) != 0;
+
         public bool IsWater => height <= 0;      // no ground: lake or empty
         public bool IsEmpty => height < 0;       // a hole: bombed / picked up / never there (Insert, Hand and Copy fill it)
         public bool IsLake => height == 0;

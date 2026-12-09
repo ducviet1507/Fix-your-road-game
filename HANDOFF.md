@@ -295,3 +295,4 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - **Height:** pieces float at `under + 1.75`, plates at `+ 1.55`.
 - **Aim above the finger:** `DragLift = 8 %` of the screen height. It applies to the first touch on the island, to dragging on the island and to dragging a card from the bar, so the piece doesn't jump when the finger starts to move and the hand doesn't cover it.
 - Checked in Play mode on L5 by dragging the bomb card across the island. Screenshots mid-drag show the plates gliding with their guide lines.
+- Every cell of a pattern plate now shows the tool icon; before, only the pivot cell did, so the second bomb plate had none.

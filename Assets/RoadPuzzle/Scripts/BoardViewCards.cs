@@ -236,7 +236,7 @@ namespace RoadPuzzle
                 slab.transform.localPosition = at;
                 var frame = FlatQuad("Frame", root, slabEdgeMat, 1.0f);
                 frame.transform.localPosition = at + Vector3.up * 0.004f;
-                if (icon && (i == 0 || arrowDir >= 0))
+                if (icon)   // every cell of the pattern carries the tool icon, like the original
                 {
                     var iconGo = new GameObject("Icon");
                     iconGo.transform.SetParent(root, false);

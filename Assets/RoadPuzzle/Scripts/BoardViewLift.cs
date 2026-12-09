@@ -522,6 +522,7 @@ namespace RoadPuzzle
         void LateUpdate()
         {
             UpdateRoutes();
+            TickCardPreview();
             float t = Time.time;
             UpdateCarry();
             foreach (var kv in lifted)

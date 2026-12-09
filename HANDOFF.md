@@ -285,3 +285,13 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - **Shape:** trees are slim (scaled a little taller than wide), and rim tiles grow the tallest.
   - **Colour:** `Recolor(go, shade)` gives each tree one of 4 leaf shades (theme colour, lighter, warmer, darker), all instanced, so the forest isn't one flat colour.
   - **Check:** L2 has about 290 trees and the Editor ran at about 60 fps.
+
+### Preview glides, bomb plate back, aim above the finger (2026-12-09)
+- **Smooth preview:** `ShowCardPreview` no longer rebuilds everything on every cell change.
+  - The floating part (piece / plates, glow, icon) is built once for each card + footprint + validity, then glides to the aimed cell (`TickCardPreview`, called from `BoardView.LateUpdate`).
+  - Guide-line dashes and ground patches are re-laid every frame under the moving piece, from a reusable pool, so nothing blinks out and back in.
+  - When the key changes (for example valid → invalid), the new preview starts where the old one was.
+- **Bomb / pattern plates:** solid plates in a darker tool colour; the bomb plate is dark purple, like the original. White frame, a bigger tool icon on the pivot.
+- **Height:** pieces float at `under + 1.75`, plates at `+ 1.55`.
+- **Aim above the finger:** `DragLift = 8 %` of the screen height. It applies to the first touch on the island, to dragging on the island and to dragging a card from the bar, so the piece doesn't jump when the finger starts to move and the hand doesn't cover it.
+- Checked in Play mode on L5 by dragging the bomb card across the island. Screenshots mid-drag show the plates gliding with their guide lines.

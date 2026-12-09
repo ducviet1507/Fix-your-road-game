@@ -347,7 +347,7 @@ namespace RoadPuzzle
         }
 
         /// <summary>How far above the finger the plate sits while dragging (so the finger doesn't hide it).</summary>
-        static float DragLift => Screen.height * 0.04f;
+        static float DragLift => Screen.height * 0.08f;   // the aimed cell sits well above the finger, so the hand never hides it
 
         Vector2Int? downAim;
 
@@ -358,9 +358,10 @@ namespace RoadPuzzle
                 if (PointerOverUI()) return;
                 tracking = true; aimMoved = false;
                 downPos = Input.mousePosition;
-                downCell = BoardCellAt(downPos);
+                downCell = BoardCellAt(downPos + Vector2.up * DragLift);
                 downAim = aimAt;
-                // touching the island with a card: the plate jumps under the finger
+                // touching the island with a card: the piece goes to the cell just above the finger (the same offset
+                // as while dragging, so it doesn't jump when the finger starts to move)
                 if (ActiveCard != null && downCell.HasValue)
                 {
                     if (aimAt != downCell) aimMoved = aimAt.HasValue;
@@ -432,7 +433,7 @@ namespace RoadPuzzle
         public bool CardDragMove(Vector2 screen)
         {
             if (!cardDragging) return false;
-            var q = ui.IsOverToolbar(screen) ? null : BoardCellAt(screen + Vector2.up * DragLift * 1.6f);
+            var q = ui.IsOverToolbar(screen) ? null : BoardCellAt(screen + Vector2.up * DragLift);
             if (q != aimAt) { aimAt = q; UpdatePreview(); RefreshUI(); }
             return q.HasValue;
         }

@@ -30,6 +30,56 @@ namespace RoadPuzzle
         {
             foreach (var g in previewGos) if (g) Destroy(g);
             previewGos.Clear();
+            if (pvRoot) Destroy(pvRoot);
+            if (pvGround) Destroy(pvGround);
+            pvRoot = pvGround = null; pvKey = null;
+            pvDashes.Clear(); pvPatches.Clear();
+        }
+
+        // ------------------------------------------------------------ the preview that follows the finger
+        // The floating part (piece / pattern slabs, glow, icon) is built once per card + footprint + validity and then
+        // glides to the aimed cell; the guide lines and ground patches under it are re-laid every frame, so nothing
+        // pops out and back in while dragging.
+        GameObject pvRoot, pvGround;
+        readonly Dictionary<string, Material> plateMats = new Dictionary<string, Material>();
+        string pvKey;
+        Vector3 pvTarget;
+        readonly List<Vector2Int> pvOffsets = new List<Vector2Int>();
+        readonly List<Vector2> pvCorners = new List<Vector2>();
+        readonly List<List<GameObject>> pvDashes = new List<List<GameObject>>();
+        readonly List<GameObject> pvPatches = new List<GameObject>();
+        Material pvGuideMat;
+        float pvCornerDrop;
+        const float PreviewLiftPiece = 1.75f, PreviewLiftSlab = 1.55f;   // high above the finger's tile, like the original
+
+        void TickCardPreview()
+        {
+            if (!pvRoot) return;
+            var t = pvRoot.transform;
+            t.localPosition = Vector3.Lerp(t.localPosition, pvTarget, 1f - Mathf.Exp(-20f * Time.deltaTime));
+            var at = t.localPosition;
+            for (int i = 0; i < pvPatches.Count && i < pvOffsets.Count; i++)
+            {
+                var o = pvOffsets[i];
+                var cell = new Vector2Int(Mathf.RoundToInt(at.x) + o.x, Mathf.RoundToInt(at.z) + o.y);
+                pvPatches[i].transform.localPosition = new Vector3(at.x + o.x, SurfaceY(cell) + 0.01f, at.z + o.y);
+            }
+            const float dash = 0.07f, gap = 0.06f;
+            for (int i = 0; i < pvCorners.Count; i++)
+            {
+                var c = pvCorners[i];
+                var cell = new Vector2Int(Mathf.RoundToInt(at.x + c.x * 0.98f - Mathf.Sign(c.x) * 0.02f), Mathf.RoundToInt(at.z + c.y * 0.98f - Mathf.Sign(c.y) * 0.02f));
+                float topY = at.y - pvCornerDrop, ground = SurfaceY(cell);
+                var list = pvDashes[i];
+                int n = 0;
+                for (float y = topY - dash * 0.5f; y > ground + dash * 0.3f; y -= dash + gap, n++)
+                {
+                    if (n >= list.Count) list.Add(Box("Dash", pvGround.transform, pvGuideMat, Vector3.zero, new Vector3(0.025f, dash, 0.025f)));
+                    list[n].SetActive(true);
+                    list[n].transform.localPosition = new Vector3(at.x + c.x, y, at.z + c.y);
+                }
+                for (int k = n; k < list.Count; k++) list[k].SetActive(false);
+            }
         }
 
         Material slabOkMat, slabBadMat, slabEdgeMat, guideMat, glowOkMat, glowBadMat, guideOkMat, guideBadMat, patchOkMat, patchBadMat;
@@ -102,29 +152,50 @@ namespace RoadPuzzle
         /// </summary>
         public void ShowCardPreview(List<Vector2Int> cells, bool ok, Color col, List<KeyValuePair<Vector2Int, Cell>> ghost, Sprite icon, int arrowDir)
         {
-            ClearCardPreview();
             EnsureSlabMats();
+            foreach (var g in previewGos) if (g) Destroy(g);
+            previewGos.Clear();
+            if (cells == null || cells.Count == 0) { ClearCardPreview(); return; }
+            var anchor = cells[0];
             var ghostAt = new Dictionary<Vector2Int, Cell>();
-            if (ghost != null) foreach (var kv in ghost) ghostAt[kv.Key] = kv.Value;
+            if (ghost != null) foreach (var kv in ghost) if (!kv.Value.IsEmpty) ghostAt[kv.Key - anchor] = kv.Value;
+            bool lifting = ghostAt.Count > 0;
 
-            // one height for the whole footprint, a little above the highest thing under it
             float under = HeightUnit;
             foreach (var p in cells) under = Mathf.Max(under, SurfaceY(p));
-            bool lifting = false;
-            foreach (var kv in ghostAt) if (!kv.Value.IsEmpty) { lifting = true; break; }
-            float floatY = under + (lifting ? 1.2f : 1.0f);   // like the original: the piece floats well above its cells
+            pvTarget = CellPos(anchor) + Vector3.up * (under + (lifting ? PreviewLiftPiece : PreviewLiftSlab));
 
-            var root = new GameObject("CardPreview");
-            root.transform.SetParent(transform, false);
-            previewGos.Add(root);
-
-            var ghostCorners = new HashSet<Vector2Int>();
-            bool anyGhost = false;
-            foreach (var kv in ghostAt) if (!kv.Value.IsEmpty) { anyGhost = true; break; }
-            if (anyGhost)
+            var sb = new System.Text.StringBuilder(ok ? "ok" : "no");
+            sb.Append(icon ? icon.name : "-").Append(arrowDir).Append(ColorUtility.ToHtmlStringRGB(col));
+            foreach (var p in cells)
             {
-                var g = PieceGhost(ghost, floatY);
-                g.transform.SetParent(root.transform, false);
+                var o = p - anchor;
+                sb.Append('|').Append(o.x).Append(',').Append(o.y);
+                if (ghostAt.TryGetValue(o, out var gc)) sb.Append(':').Append(gc.Mask).Append('/').Append(gc.height).Append(gc.isRamp ? (int)gc.rampUp : 9);
+            }
+            string key = sb.ToString();
+            if (key == pvKey && pvRoot) return;   // same piece: it just glides to the new cell
+
+            // rebuild the floating part, starting where the old one was (no jump)
+            Vector3 start = pvRoot ? pvRoot.transform.localPosition : pvTarget;
+            if (pvRoot) Destroy(pvRoot);
+            if (pvGround) Destroy(pvGround);
+            pvDashes.Clear(); pvPatches.Clear(); pvOffsets.Clear(); pvCorners.Clear();
+            pvKey = key;
+            pvRoot = new GameObject("CardPreview");
+            pvRoot.transform.SetParent(transform, false);
+            pvRoot.transform.localPosition = start;
+            pvGround = new GameObject("CardPreviewGround");
+            pvGround.transform.SetParent(transform, false);
+            var root = pvRoot.transform;
+
+            if (lifting)
+            {
+                var rel = new List<KeyValuePair<Vector2Int, Cell>>();
+                foreach (var kv in ghostAt) rel.Add(kv);
+                var g = PieceGhost(rel, 0f);
+                g.transform.SetParent(root, false);
+                g.transform.localPosition = Vector3.zero;
                 if (!ok)
                     foreach (var r in g.GetComponentsInChildren<Renderer>())
                     {
@@ -134,52 +205,54 @@ namespace RoadPuzzle
                     }
             }
 
+            // the tool's plate: the original's bomb plate is a solid dark purple, the others take the tool colour
+            var plateCol = ok ? new Color(col.r * 0.55f, col.g * 0.55f, col.b * 0.55f, 0.92f) : new Color(0.8f, 0.14f, 0.2f, 0.9f);
+            string pk = ColorUtility.ToHtmlStringRGBA(plateCol);
+            if (!plateMats.TryGetValue(pk, out var plate) || !plate) plateMats[pk] = plate = new Material(slabOkMat) { color = plateCol };
+            pvGuideMat = lifting ? (ok ? guideOkMat : guideBadMat) : (ok ? guideMat : guideBadMat);
+            pvCornerDrop = lifting ? 0.2f : 0.01f;
+            var corners = new HashSet<Vector2Int>();
             for (int i = 0; i < cells.Count; i++)
             {
-                var p = cells[i];
-                var at = CellPos(p);
-                float ground = SurfaceY(p);
-                bool hasGhost = ghostAt.TryGetValue(p, out var gc) && !gc.IsEmpty;
-                if (hasGhost)
-                {
-                    // like the original: a see-through green (red) layer right under the floating block, dashed lines
-                    // from its corners down to the island and a tinted patch on the cells it would land on
-                    Box("Glow", root.transform, ok ? glowOkMat : glowBadMat, at + Vector3.up * (floatY - 0.1f), new Vector3(1f, 0.2f, 1f));
-                    var patch = FlatQuad("Patch", root.transform, ok ? patchOkMat : patchBadMat, 0.94f);
-                    patch.transform.localPosition = at + Vector3.up * (ground + 0.01f);
-                    foreach (var cx in new[] { -0.47f, 0.47f })
-                        foreach (var cz in new[] { -0.47f, 0.47f })
+                var o = cells[i] - anchor;
+                pvOffsets.Add(o);
+                var at = new Vector3(o.x, 0f, o.y);
+                var patch = FlatQuad("Patch", pvGround.transform, ok ? patchOkMat : patchBadMat, 0.94f);
+                pvPatches.Add(patch);
+                float cr = lifting ? 0.47f : 0.4f;
+                foreach (var cx in new[] { -1, 1 })
+                    foreach (var cz in new[] { -1, 1 })
+                        if (!lifting || corners.Add(o * 2 + new Vector2Int(cx, cz)))
                         {
-                            var corner = p + new Vector2Int(cx > 0 ? 1 : 0, cz > 0 ? 1 : 0);
-                            if (!ghostCorners.Add(corner)) continue;
-                            DashLine(root.transform, at + new Vector3(cx, floatY - 0.2f, cz), ground, ok ? guideOkMat : guideBadMat);
+                            pvCorners.Add(new Vector2(o.x + cx * cr, o.y + cz * cr));
+                            pvDashes.Add(new List<GameObject>());
                         }
+                if (lifting && ghostAt.ContainsKey(o))
+                {
+                    Box("Glow", root, ok ? glowOkMat : glowBadMat, at + Vector3.up * -0.1f, new Vector3(1f, 0.2f, 1f));
                     continue;
                 }
-                var slab = FlatQuad("Slab", root.transform, ok ? slabOkMat : slabBadMat, 0.96f);
-                slab.transform.localPosition = at + Vector3.up * floatY;
-                var frame = FlatQuad("Frame", root.transform, slabEdgeMat, 1.0f);
-                frame.transform.localPosition = at + Vector3.up * (floatY + 0.004f);
-                foreach (var cx in new[] { -0.4f, 0.4f })
-                    foreach (var cz in new[] { -0.4f, 0.4f })
-                        DashLine(root.transform, at + new Vector3(cx, floatY - 0.01f, cz), ground);
-                bool pivot = i == 0;
-                if (icon && (pivot || arrowDir >= 0))
+                var slab = FlatQuad("Slab", root, plate, 0.96f);
+                slab.transform.localPosition = at;
+                var frame = FlatQuad("Frame", root, slabEdgeMat, 1.0f);
+                frame.transform.localPosition = at + Vector3.up * 0.004f;
+                if (icon && (i == 0 || arrowDir >= 0))
                 {
                     var iconGo = new GameObject("Icon");
-                    iconGo.transform.SetParent(root.transform, false);
-                    iconGo.transform.localPosition = at + Vector3.up * (floatY + 0.01f);
+                    iconGo.transform.SetParent(root, false);
+                    iconGo.transform.localPosition = at + Vector3.up * 0.01f;
                     float yaw = arrowDir >= 0 ? arrowDir * 90f : CameraYaw;
                     if (arrowDir < 0) billboards.Add(iconGo.transform);
                     iconGo.transform.localRotation = Quaternion.Euler(90f, yaw, 0f);
                     var sr = iconGo.AddComponent<SpriteRenderer>();
                     sr.sharedMaterial = iconMat;
                     sr.sprite = icon;
-                    sr.color = ok ? Color.white : new Color(1f, 0.85f, 0.85f, 1f);
+                    sr.color = Color.white;
                     float units = icon.rect.width / icon.pixelsPerUnit;
-                    iconGo.transform.localScale = Vector3.one * (0.5f / Mathf.Max(0.01f, units));
+                    iconGo.transform.localScale = Vector3.one * (0.62f / Mathf.Max(0.01f, units));
                 }
             }
+            TickCardPreview();
         }
 
         /// <summary>Real blocks for a set of tiles (cell → tile), floating rise above the board's base: the island's ground

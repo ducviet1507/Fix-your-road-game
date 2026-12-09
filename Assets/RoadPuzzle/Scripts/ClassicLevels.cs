@@ -336,7 +336,7 @@ namespace RoadPuzzle
             new LevelDef
             {
                 title = "Camp Road", theme = "Meadow", difficulty = Difficulty.Normal, vehicle = "taxi",
-                tools = new[] { T(ToolType.Destroy, 1, "#|#|#"), Road("15"), Road("15") },
+                tools = new[] { T(ToolType.Destroy, 1, "#|#"), Road("15"), Road("15") },
                 rows = new[]
                 {
                     "0- 0- 1- 1- 1- 1- 1-",

@@ -366,3 +366,7 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Bug: a detached/falling block was built with a flat top (`RoadDipAt` returns 0 for detached cells), so the sunken dirt road sat under the grass until the block merged back. Now `BuildTerrain(..., softDip:)` takes an override; `Detach`, the aim block (BoardViewAim) and `PieceGhost` give the block its own road dip (`OwnDip(p, cell)` / per-tile `RoadDip`). PieceGhost used to look up the island's cell at the piece's relative coordinates (random result).
 - `Cell.BareBit` (bit 30 of `decorSeed`) / `Cell.Bare`: tiles made by Insert / Copy (`Board.NewSeed`) are bare: no trees, undergrowth or road-side plants (grass blades stay). The floating Insert/Copy ghost and the Insert card thumbnail are drawn bare too. Pushed/swapped tiles keep their own decor.
 - Checked in Play mode on L1 at 30 fps: the road stays on the block through the whole fall and landing.
+
+## Level 20 (Camp Road): bomb is 2 tiles
+- Bomb card changed from `#|#|#` to `#|#` (user's call). Still solvable in 3 moves: bomb the two rocks on the last column (rows 4–5), then the two straight roads.
+- Level config lives in `Tools/levels2.py` (source; `python Tools/levels2.py check 20` verifies, `python Tools/levels2.py ClassicLevels.cs` regenerates) → `Assets/RoadPuzzle/Scripts/ClassicLevels.cs` (generated, both edited here).

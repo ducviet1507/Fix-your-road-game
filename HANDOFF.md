@@ -300,3 +300,16 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - `RoadGameManager.UseCard` calls `view.KeepPreviewForSlam()` for the bomb. The floating plate isn't removed; `Blast` first drops it onto the tiles (`SlamPlate`: 0.16 s, accelerating, squash), then the tiles blow up.
   - `SpawnShards` now throws flat-shaded fragments (tetrahedra, wedges, leaning pyramids; `ShardMesh`, 8 cached variants) with convex mesh colliders instead of cubes, 3×3 per layer.
   - Checked in Play mode on L5: the plate slams onto the rock tiles, then they burst into shards.
+
+### Flying car on top, smoother transitions, corner transition (2026-12-09)
+- **Car never hidden by trees in flight:** `RoadGameManager.SetOnTop` puts the launched car on layer 31. A child camera `OnTopCamera` draws only that layer over the finished frame: `clearFlags = Depth`, synced from the main camera every frame by `SyncOnTopCamera`. The main camera no longer draws layer 31. The UI is Screen Space Overlay, so it stays on top.
+- **Smoother per-tile transitions:**
+  - The island mesh used to be rebuilt every frame while tiles took off or landed. It is now rebuilt at most every 0.09 s (`RestRebuildEvery`), with a final flush after each loop. Each tile keeps showing its own block until the rebuild, so there are no gaps.
+  - Less random jitter between the small blocks (Rain 0.12→0.05 per cell and 0.06→0.02 per small block; Shuffle 0.12→0.05).
+  - Arrivals are longer (0.6→0.72 s by default, Checker 0.75 s).
+- **New `TransitionStyle.Corner`, like the original:**
+  - Leaving: the island's front 2×2 corner breaks off, lifts and turns half a turn, while the rest sinks from the far side towards it.
+  - Arriving: the turned piece lands as the new island's corner, turning back into place, and the new island grows out from that corner.
+  - The corner is shared through a static world point (`cornerWorld`); `CornerDelay` gives the timing and `Pose` the motion.
+- **Style order:** `RoadGameManager.StyleOrder` replaces the enum-index cycle: Rows, Corner, Ripple, Wave, Scroll, Corner, Tilt, Rain, Fold, Vortex, Shuffle, Checker, Spin. The Corner style shows up early (level 1→2) and again at 5→6.
+- Checked in Play mode: the L1→L2 corner transition (frame strip) and L2 auto-solve with the car flying over the forest on the left, drawn on top. No console errors.

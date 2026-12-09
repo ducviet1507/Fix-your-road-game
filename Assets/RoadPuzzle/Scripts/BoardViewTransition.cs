@@ -18,6 +18,8 @@ namespace RoadPuzzle
         Shuffle, // every tile bobs to its own random height like equalizer bars, then sinks; the next pops up the same way
         Checker, // tiles part into a checkerboard, alternate ones hop up / down and shrink away; the next closes back up
         Spin,    // the island spins away and shrinks to nothing; the next spins in and pops to full size
+        Corner,  // like the original: the island falls away except one corner, which lifts and turns; the next island grows
+                 // out from that corner as the turned piece settles into it
     }
 
     /// <summary>
@@ -150,13 +152,15 @@ namespace RoadPuzzle
                     var cellMesh = BuildTerrain(q => q == p ? h : -1, new[] { p }, -CellPos(p), trueHeightAt: ShownHeight);   // rim only where the island really steps down
                     float d01 = Vector3.Distance(CellPos(p), center) / maxDist;
                     float delay;
+                    bool cornerChunk = false;
                     switch (style)
                     {
                         case TransitionStyle.Vortex: delay = (1f - d01) * 0.4f + (float)rnd.NextDouble() * 0.04f; break;
                         case TransitionStyle.Wave: delay = diag * WaveRate + Hash01(wp, 1) * 0.03f; break;
                         case TransitionStyle.Shuffle: delay = Hash01(wp, 2) * 0.45f; break;
                         case TransitionStyle.Checker: delay = (wpar == 0 ? 0f : 0.16f) + diag * 0.009f; break;
-                        default: delay = diag * RainRate + Hash01(wp, 3) * 0.12f; break;   // rain falls in a loose diagonal sweep
+                        case TransitionStyle.Corner: delay = CornerDelay(p, startAtRest, out cornerChunk); break;
+                        default: delay = diag * RainRate + Hash01(wp, 3) * 0.05f; break;   // rain falls in a loose diagonal sweep
                     }
                     var spin = new Vector3(Hash01(wp, 4) * 2f - 1f, Hash01(wp, 5) * 2f - 1f, Hash01(wp, 6) * 2f - 1f);
                     if (!CanSubdivide(p))
@@ -166,7 +170,7 @@ namespace RoadPuzzle
                         block.GetComponent<MeshFilter>().sharedMesh = cellMesh;
                         var mr = block.GetComponent<MeshRenderer>();
                         mr.sharedMaterials = new[] { terrainMat, waterMat };
-                        var pc = new Piece { t = v.transform, block = mr, home = CellPos(p), delay = delay, spin = spin };
+                        var pc = new Piece { t = v.transform, block = mr, home = CellPos(p), delay = delay, spin = spin, s = cornerChunk ? 1f : 0f };
                         pc.cells.Add(p);
                         pieces.Add(pc);
                         continue;
@@ -198,12 +202,13 @@ namespace RoadPuzzle
                             {
                                 case TransitionStyle.Vortex: lag = -Vector3.Dot(off, outward) * 0.4f / Mathf.Max(1f, maxDist) + (float)rnd.NextDouble() * 0.03f; break;
                                 case TransitionStyle.Wave: lag = (off.x + off.z) * stepPerCell + Hash01(wp + off, 7) * 0.015f; break;
-                                case TransitionStyle.Shuffle: lag = Hash01(wp + off, 8) * 0.12f; break;
+                                case TransitionStyle.Shuffle: lag = Hash01(wp + off, 8) * 0.05f; break;
                                 case TransitionStyle.Checker: lag = 0f; break;
-                                default: lag = (off.x + off.z) * stepPerCell + Hash01(wp + off, 9) * 0.06f; break;
+                                case TransitionStyle.Corner: lag = 0f; break;   // the small blocks of a cell move together
+                                default: lag = (off.x + off.z) * stepPerCell + Hash01(wp + off, 9) * 0.02f; break;
                             }
                             var sspin = new Vector3(Hash01(wp + off, 10) * 2f - 1f, Hash01(wp + off, 11) * 2f - 1f, Hash01(wp + off, 12) * 2f - 1f);
-                            var sp = new Piece { t = root, block = gmr, home = root.localPosition, delay = Mathf.Max(0f, delay + lag), spin = sspin, isSub = true, subOff = off };
+                            var sp = new Piece { t = root, block = gmr, home = root.localPosition, delay = Mathf.Max(0f, delay + lag), spin = sspin, isSub = true, subOff = off, s = cornerChunk ? 1f : 0f };
                             sp.cells.Add(p);
                             pieces.Add(sp);
                         }
@@ -219,7 +224,7 @@ namespace RoadPuzzle
                         movedDecor.Add(new MovedDecor { t = ch, parent = v.transform, pos = lp, rot = ch.localRotation, scale = ch.localScale });
                         ch.SetParent(quads[qi * Sub + qj], true);
                     }
-                    var cpc = new Piece { t = v.transform, block = null, home = CellPos(p), delay = delay, spin = spin };
+                    var cpc = new Piece { t = v.transform, block = null, home = CellPos(p), delay = delay, spin = spin, s = cornerChunk ? 1f : 0f };
                     cpc.cells.Add(p);
                     pieces.Add(cpc);
                 }
@@ -249,6 +254,28 @@ namespace RoadPuzzle
             RebuildRest();
         }
 
+        // ------------------------------------------------------------ corner style
+        // Both islands use the same world corner (the one nearest the camera), so the turned-off piece of the old
+        // island is where the new island grows from.
+        static Vector3 cornerWorld = new Vector3(float.NaN, 0f, 0f);
+        Vector3 cornerMid;
+        const float CornerRate = 0.055f;
+
+        float CornerDelay(Vector2Int p, bool leaving, out bool chunk)
+        {
+            if (leaving || float.IsNaN(cornerWorld.x)) cornerWorld = transform.TransformPoint(CellPos(Vector2Int.zero));
+            var lc = transform.InverseTransformPoint(cornerWorld);
+            var cc = new Vector2Int(Mathf.Clamp(Mathf.RoundToInt(lc.x), 0, shown.W - 1), Mathf.Clamp(Mathf.RoundToInt(lc.z), 0, shown.H - 1));
+            cornerMid = CellPos(cc) + new Vector3(0.5f, 0f, 0.5f);   // middle of the 2x2 corner piece
+            chunk = p.x >= cc.x && p.x <= cc.x + 1 && p.y >= cc.y && p.y <= cc.y + 1;
+            float d = Vector2.Distance(p, cc);
+            float far = Vector2.Distance(Vector2.zero, new Vector2(shown.W, shown.H));
+            // leaving: the corner breaks off and lifts first while the rest sinks from the far side towards it;
+            // arriving: the turned piece lands back as the new corner, then the new island grows out of it
+            if (leaving) return chunk ? 0f : 0.15f + (far - d) * CornerRate * 0.6f;
+            return chunk ? 0.55f : 0.8f + d * CornerRate;
+        }
+
         void SetAtRest(Piece pc, bool rest)
         {
             if (pc.atRest == rest) return;
@@ -265,6 +292,12 @@ namespace RoadPuzzle
         }
 
         /// <summary>Island mesh = every resting cell, with proper walls where a neighbour is still in the air.</summary>
+        // the island mesh is rebuilt at most this often while tiles take off / land (it was every frame: a whole-island
+        // mesh rebuild per frame made the per-tile transitions hitch, worst on phones). Between rebuilds a tile keeps
+        // showing its own block, so nothing has a gap.
+        const float RestRebuildEvery = 0.09f;
+        float lastRestBuild = -1f;
+
         void RebuildRest()
         {
             restDirty = false;
@@ -423,6 +456,30 @@ namespace RoadPuzzle
                     t.localScale = new Vector3(sc, Mathf.Max(0.01f, sc), sc);
                     break;
                 }
+                case TransitionStyle.Corner:
+                {
+                    float kk = Mathf.Max(0f, k);
+                    if (pc.s > 0.5f)
+                    {
+                        // the corner piece: lifts, turns a half turn about its own middle (leaving) / comes down turning
+                        // back into place (arriving)
+                        float lift = 1.6f * Mathf.Sin(Mathf.Clamp01(kk) * Mathf.PI * 0.5f);
+                        float yaw = (leaving ? 1f : -1f) * 180f * kk;
+                        var rot = Quaternion.Euler(0f, yaw, 0f);
+                        t.localPosition = cornerMid + rot * (pc.home - cornerMid) + Vector3.up * lift;
+                        t.localRotation = rot;
+                        float sc = leaving ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((kk - 0.65f) / 0.35f)) : 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((kk - 0.75f) / 0.25f));
+                        t.localScale = Vector3.one * Mathf.Max(0.001f, sc);
+                    }
+                    else
+                    {
+                        // the rest sinks away from the far side (leaving) / rises out from the corner (arriving)
+                        t.localPosition = pc.home + Vector3.up * (-2.6f * kk * (leaving ? kk : 1f));
+                        t.localRotation = leaving ? Quaternion.Euler(pc.spin.x * 20f * kk, 0f, pc.spin.z * 20f * kk) : Quaternion.identity;
+                        t.localScale = Vector3.one * Mathf.Max(0.001f, 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((kk - 0.35f) / 0.65f)));
+                    }
+                    break;
+                }
                 case TransitionStyle.Rain:
                 {
                     float kk = Mathf.Max(0f, k);
@@ -447,8 +504,9 @@ namespace RoadPuzzle
                 case TransitionStyle.Vortex: return leaving ? 0.55f : 0.72f;
                 case TransitionStyle.Wave: return leaving ? 0.45f : 0.62f;
                 case TransitionStyle.Shuffle: return leaving ? 0.55f : 0.65f;
-                case TransitionStyle.Checker: return leaving ? 0.5f : 0.65f;
-                default: return leaving ? 0.45f : 0.6f;
+                case TransitionStyle.Checker: return leaving ? 0.5f : 0.75f;
+                case TransitionStyle.Corner: return leaving ? 0.7f : 0.8f;
+                default: return leaving ? 0.45f : 0.72f;
             }
         }
 
@@ -501,9 +559,10 @@ namespace RoadPuzzle
                         SpawnRing(pc.home + Vector3.up * (ShownHeight(cell) * HeightUnit + 0.04f), new Color(1f, 1f, 1f, 0.55f), 1.8f, 0.35f);
                     }
                 }
-                if (restDirty) RebuildRest();
+                if (restDirty && Time.unscaledTime - lastRestBuild > RestRebuildEvery) { RebuildRest(); lastRestBuild = Time.unscaledTime; }
                 yield return null;
             }
+            if (restDirty) RebuildRest();
         }
 
         // ------------------------------------------------------------ ripple (card-flip wave)
@@ -576,9 +635,10 @@ namespace RoadPuzzle
                     if (rest) { pc.t.localPosition = pc.home; pc.t.localRotation = Quaternion.identity; }
                     else PoseRipple(pc, u, leaving);
                 }
-                if (restDirty) RebuildRest();
+                if (restDirty && Time.unscaledTime - lastRestBuild > RestRebuildEvery) { RebuildRest(); lastRestBuild = Time.unscaledTime; }
                 yield return null;
             }
+            if (restDirty) RebuildRest();
             rippleStart = float.NaN;
         }
 
@@ -840,7 +900,7 @@ namespace RoadPuzzle
                     SetAtRest(pc, rest);
                     if (pc.t.gameObject.activeSelf == hidden) pc.t.gameObject.SetActive(!hidden);
                 }
-                if (restDirty) RebuildRest();
+                if (restDirty && Time.unscaledTime - lastRestBuild > RestRebuildEvery) { RebuildRest(); lastRestBuild = Time.unscaledTime; }
                 // the whole island moves at once: fade its shadow with the motion instead of popping it
                 if (!scroll && islandShadowMat)
                 {
@@ -851,6 +911,7 @@ namespace RoadPuzzle
                 if (done) break;
                 yield return null;
             }
+            if (restDirty) RebuildRest();
             rippleStart = float.NaN;
         }
 

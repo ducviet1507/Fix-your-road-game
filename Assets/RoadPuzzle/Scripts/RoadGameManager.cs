@@ -186,7 +186,15 @@ namespace RoadPuzzle
         }
 
         /// <summary>Each level arrives in one of the original's transition styles, cycling so consecutive levels differ.</summary>
-        static TransitionStyle StyleFor(int levelIndex) => (TransitionStyle)(levelIndex % System.Enum.GetValues(typeof(TransitionStyle)).Length);
+        static readonly TransitionStyle[] StyleOrder =
+        {
+            TransitionStyle.Rows, TransitionStyle.Corner, TransitionStyle.Ripple, TransitionStyle.Wave, TransitionStyle.Scroll,
+            TransitionStyle.Corner, TransitionStyle.Tilt, TransitionStyle.Rain, TransitionStyle.Fold, TransitionStyle.Vortex,
+            TransitionStyle.Shuffle, TransitionStyle.Checker, TransitionStyle.Spin,
+        };
+
+        // (with only a few demo levels, the original's corner hand-over comes up early and twice)
+        static TransitionStyle StyleFor(int levelIndex) => StyleOrder[((levelIndex % StyleOrder.Length) + StyleOrder.Length) % StyleOrder.Length];
 
         /// <summary>Animated level change (next level, level select): old island leaves, theme fades, new island arrives.</summary>
         public void GoToLevel(int index)
@@ -942,9 +950,12 @@ namespace RoadPuzzle
                 var twist = Random.Range(-160f, 160f);
                 float nextTrail = 0f;
                 var launchPos = start + Vector3.down * sink;
+                // in the air the car is drawn on top of the forest (its own camera pass), so tall trees never hide it
+                SetOnTop(car);
                 for (float tt = 0f; ; )
                 {
                     tt += Time.deltaTime;
+                    SyncOnTopCamera();
                     float tc = Mathf.Min(tt, tLand);
                     var pos = launchPos + throwDir * (hSpeed * tc) + Vector3.up * (v0 * tc - 0.5f * grav * tc * tc);
                     car.transform.localPosition = pos;
@@ -971,6 +982,35 @@ namespace RoadPuzzle
                 Explode(car.transform.position, lead);
                 Destroy(car);
             }
+        }
+
+        // ------------------------------------------------------------ a flying car is never hidden behind trees
+        const int OnTopLayer = 31;
+        Camera onTopCam;
+
+        void SetOnTop(GameObject go)
+        {
+            if (!cam || !go) return;
+            if (!onTopCam)
+            {
+                var g = new GameObject("OnTopCamera");
+                g.transform.SetParent(cam.transform, false);
+                onTopCam = g.AddComponent<Camera>();
+                cam.cullingMask &= ~(1 << OnTopLayer);
+            }
+            SyncOnTopCamera();
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = OnTopLayer;
+        }
+
+        void SyncOnTopCamera()
+        {
+            if (!onTopCam || !cam) return;
+            onTopCam.CopyFrom(cam);
+            onTopCam.transform.localPosition = Vector3.zero;
+            onTopCam.transform.localRotation = Quaternion.identity;
+            onTopCam.clearFlags = CameraClearFlags.Depth;   // drawn over the finished frame (the UI is a screen overlay)
+            onTopCam.cullingMask = 1 << OnTopLayer;
+            onTopCam.depth = cam.depth + 1;
         }
 
         void Explode(Vector3 worldPos, bool sound = true)

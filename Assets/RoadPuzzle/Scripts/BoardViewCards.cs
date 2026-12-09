@@ -461,30 +461,45 @@ namespace RoadPuzzle
         /// <summary>New tiles fall in from above, one after the other, and land with a thump.</summary>
         IEnumerator DropIn(List<Vector2Int> cells, float delay)
         {
+            // where the floating preview was when the finger let go: the new blocks start exactly there
+            Vector3? from = null; Vector2Int anchor = cells.Count > 0 ? cells[0] : Vector2Int.zero;
+            if (slamPlate) { from = slamPlate.transform.localPosition; Destroy(slamPlate); slamPlate = null; }
             RebuildAll();
             var list = new List<Vector2Int>();
             foreach (var p in cells) if (board.InBounds(p) && views[p.x, p.y]) list.Add(p);
-            // the island opens where they land (each block brings its own column) and they wait out of sight
-            foreach (var p in list) { Detach(p); holes.Add(p); views[p.x, p.y].transform.localPosition = CellPos(p) + Vector3.up * 30f; }
+            // the island opens where they land (each block brings its own column)
+            foreach (var p in list)
+            {
+                Detach(p); holes.Add(p);
+                views[p.x, p.y].transform.localPosition = from.HasValue ? from.Value + (CellPos(p) - CellPos(anchor)) : CellPos(p) + Vector3.up * 30f;
+            }
             RebuildTerrain();
-            for (int i = 0; i < list.Count; i++) StartCoroutine(FallInto(list[i], delay + i * 0.07f));
-            yield return new WaitForSeconds(delay + list.Count * 0.07f + 0.3f);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var p = list[i];
+                Vector3 start = from.HasValue ? from.Value + (CellPos(p) - CellPos(anchor)) : CellPos(p) + Vector3.up * 2.2f;
+                StartCoroutine(FallInto(p, from.HasValue ? delay : delay + i * 0.07f, start));
+            }
+            yield return new WaitForSeconds(delay + (from.HasValue ? 0f : list.Count * 0.07f) + 0.3f);
         }
 
-        IEnumerator FallInto(Vector2Int p, float delay)
+        IEnumerator FallInto(Vector2Int p, float delay, Vector3 start)
         {
             if (delay > 0f) yield return new WaitForSeconds(delay);
             var v = views[p.x, p.y];
             if (!v) yield break;
-            const float from = 2.2f;
+            var end = CellPos(p);
+            // falls under gravity: starts slow, lands fast
+            float dur = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0.05f, start.y - end.y)) * 0.17f, 0.16f, 0.3f);
             for (float k = 0f; k < 1f && v;)
             {
-                k = Mathf.Min(1f, k + Time.deltaTime / 0.24f);
-                v.transform.localPosition = CellPos(p) + Vector3.up * Mathf.Lerp(from, 0f, k * k);
+                k = Mathf.Min(1f, k + Time.deltaTime / dur);
+                var xz = Vector3.Lerp(start, end, Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, k * 1.6f)));   // settles over its cell early
+                v.transform.localPosition = new Vector3(xz.x, Mathf.Lerp(start.y, end.y, k * k), xz.z);
                 yield return null;
             }
             if (!v) yield break;
-            v.transform.localPosition = CellPos(p);
+            v.transform.localPosition = end;
             MergeBackCell(p);
             LandDust(p);
             StartCoroutine(LandSquash(v.transform));

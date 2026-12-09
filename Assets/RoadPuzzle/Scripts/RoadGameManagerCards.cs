@@ -175,7 +175,8 @@ namespace RoadPuzzle
             toolsUsedCount++;
             GameAnalytics.ToolUsed(LevelIndex, c.tool);
             SfxPlayer.Play(ToolSound(c.tool));
-            if (c.tool == ToolType.Destroy) view.KeepPreviewForSlam();   // the bomb plate slams down onto the tiles
+            // the bomb plate slams down; a road piece / copy drops on from exactly where it was floating (no jump)
+            if (c.tool == ToolType.Destroy || c.tool == ToolType.Insert || c.tool == ToolType.Copy) view.KeepPreviewForSlam();
             view.ClearCardPreview();
             view.DropArea(true);
             aimAt = null; pickA = null;

@@ -399,14 +399,14 @@ namespace RoadPuzzle
                     var pos = c + Quaternion.Euler(0f, ang, 0f) * (rel * (1f + 1.6f * kk)) + Vector3.up * (2.2f * kk);
                     t.localPosition = pos;
                     t.localRotation = Quaternion.Euler(0f, ang * 0.5f, 0f);
-                    t.localScale = Vector3.one * Mathf.Max(0f, 1f - kk);
+                    t.localScale = Vector3.one * Mathf.Max(0f, leaving ? 1f - kk : ArriveScale(kk));
                     break;
                 }
                 case TransitionStyle.Wave:
                 {
                     // k < 0 is the small overshoot above home while settling
                     t.localPosition = pc.home + Vector3.up * (-WaveDepth * k);
-                    t.localScale = Vector3.one * Mathf.Clamp01(1f - Mathf.Max(0f, k));
+                    t.localScale = Vector3.one * (leaving ? Mathf.Clamp01(1f - Mathf.Max(0f, k)) : ArriveScale(Mathf.Max(0f, k)));
                     t.localRotation = Quaternion.identity;
                     break;
                 }
@@ -449,7 +449,7 @@ namespace RoadPuzzle
                     {
                         float u = Mathf.Clamp01(1f - k);
                         y = sgn * 1.4f * (1f - u) * (1f - u);
-                        sc = u < 0.7f ? 0.8f * Mathf.SmoothStep(0f, 1f, u / 0.7f) : 0.8f + 0.2f * EaseOutBack((u - 0.7f) / 0.3f);   // closes the gaps with a pop
+                        sc = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.55f));   // full size well before it lands: no gaps closing at the end
                     }
                     t.localPosition = pc.home + Vector3.up * y;
                     t.localRotation = Quaternion.identity;
@@ -487,12 +487,16 @@ namespace RoadPuzzle
                     t.localPosition = pc.home + Vector3.up * y;
                     // leaving tiles tip over a little and shrink away; arriving tiles fall straight and grow in
                     t.localRotation = leaving ? Quaternion.Euler(pc.spin.x * 35f * kk, 0f, pc.spin.z * 35f * kk) : Quaternion.identity;
-                    t.localScale = Vector3.one * (1f - kk);   // grows in from nothing instead of popping in at 40 %
+                    t.localScale = Vector3.one * (leaving ? 1f - kk : ArriveScale(kk));   // grows in early, full size before it lands
                     if (!leaving && k < 0f) { float q = -k; t.localScale = new Vector3(1f + 0.9f * q, 1f - 1.6f * q, 1f + 0.9f * q); }   // landing squash
                     break;
                 }
             }
         }
+
+        /// <summary>Arriving pieces are full size for the last part of their move (k below 0.35), so neighbours are
+        /// already touching when they settle instead of gaps closing up at the end.</summary>
+        static float ArriveScale(float k) => 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((k - 0.35f) / 0.65f));
 
         static float EaseOutCubic(float t) { t = 1f - t; return 1f - t * t * t; }
 

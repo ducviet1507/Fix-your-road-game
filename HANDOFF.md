@@ -382,3 +382,6 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
   - ▶ Play: saves, enters Play mode straight on that level (`SessionState RoadPuzzle.TestLevel`, read in RoadGameManager.Start, ignores the unlock).
   - Export / Import JSON (JsonUtility; enums as numbers), Reset from classic.
 - Tools/levels2.py + ClassicLevels.cs are now only the fallback / original source.
+
+## Undo / Redo buttons hidden (logic kept)
+- `GameUI.ShowUndoRedo = false`: Btn_Undo / Btn_Redo and the left separator are built but inactive, and the card row starts at the left edge (`BarLeft` = 0 when hidden, `BarLeftFull` = 236 otherwise). `RoadGameManager.Undo/Redo` are untouched. Set it to true to bring them back.

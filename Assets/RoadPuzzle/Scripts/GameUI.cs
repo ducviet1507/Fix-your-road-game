@@ -17,7 +17,10 @@ namespace RoadPuzzle
         // room above the cards for the uses-left dots (the selected card pops up), so they never touch the bar's top edge
         const float BarTopPad = 26f;
         const float BarSide = 150f;   // width reserved for Restart (right) in the tool bar
-        const float BarLeft = 236f;   // Undo + Redo (left)
+        const float BarLeftFull = 236f;   // Undo + Redo (left)
+        /// <summary>Undo / Redo buttons in the bar. Hidden for now (the cards get the room); GameManager.Undo / Redo still work.</summary>
+        const bool ShowUndoRedo = false;
+        static float BarLeft => ShowUndoRedo ? BarLeftFull : 0f;
 
         RoadGameManager gm;
         UiSkin skin;
@@ -200,14 +203,17 @@ namespace RoadPuzzle
             line.rectTransform.pivot = new Vector2(0.5f, 1); line.rectTransform.sizeDelta = new Vector2(0, 3); line.rectTransform.anchoredPosition = Vector2.zero;
 
             // undo + redo (left) and restart (right), flat white icons like the original's bar
-            BarButton(bar, "Btn_Undo", skin.iconUndo, "UNDO", 0f, () => gm.Undo(), BarLeft * 0.5f, 0f);
-            var redo = BarButton(bar, "Btn_Redo", skin.iconUndo, "REDO", 0f, () => gm.Redo(), BarLeft * 0.5f, BarLeft * 0.5f);
+            var undo = BarButton(bar, "Btn_Undo", skin.iconUndo, "UNDO", 0f, () => gm.Undo(), BarLeftFull * 0.5f, 0f);
+            var redo = BarButton(bar, "Btn_Redo", skin.iconUndo, "REDO", 0f, () => gm.Redo(), BarLeftFull * 0.5f, BarLeftFull * 0.5f);
             redo.Find("Icon").localScale = new Vector3(-1, 1, 1);   // mirrored undo arrow
+            undo.gameObject.SetActive(ShowUndoRedo);
+            redo.gameObject.SetActive(ShowUndoRedo);
             BarButton(bar, "Btn_Restart", skin.iconRestart, "RESTART", 1f, () => gm.Restart(), BarSide, 0f);
             for (int i = 0; i < 2; i++)
             {
                 var sep = Img("Sep" + i, bar, null, new Color(1f, 1f, 1f, 0.12f));
                 sep.raycastTarget = false;
+                if (i == 0 && !ShowUndoRedo) sep.gameObject.SetActive(false);
                 Anchor(sep.rectTransform, new Vector2(i, 0.5f), new Vector2(i, 0.5f), new Vector2(i == 0 ? BarLeft : -BarSide, -BarTopPad * 0.5f), new Vector2(3, (BarHeight - BarTopPad) * 0.55f));
             }
 

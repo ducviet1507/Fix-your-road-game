@@ -356,3 +356,8 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - New shader `Assets/RoadPuzzle/Resources/RoadPuzzleDissolve.shader` (`RoadPuzzle/Dissolve`): unlit white with light shading, cut out by 3D value noise (world position minus `_Origin`, so it doesn't swim while the piece glides), white edge at the dissolve front, polygon offset so it draws over the piece's own meshes.
 - `BoardViewCards.Materialize`: a dissolve shell on each of the piece's meshes. Build 0.2 s (piece hidden, `_Cut` 1 → 0 as 1-k², scale 0.94 → 1), then reveal 0.32 s (piece shown, `_Cut` 0.12 → 1.02 as k^0.8).
 - Play mode check uses `Time.captureFramerate = 30` and one screenshot per frame (the Editor runs at ~7 fps, so real-time captures skip most of it).
+
+## No automatic card switching
+- After a card is used: if it still has uses, it stays picked and its next piece/plate appears floating at once (`SetAim(DefaultAimCell())`, same as tapping it). If it is used up, nothing is picked (`activeCard = -1`) — the game no longer jumps to another card on its own.
+- Level start and undo/redo of a used-up card also leave nothing picked until a card is tapped.
+- Checked in Play mode: L2 (1-use card → nothing picked after use), L3 with a 2-use Insert card (next block appears at once after the drop).

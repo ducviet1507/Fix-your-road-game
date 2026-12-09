@@ -425,7 +425,7 @@ namespace RoadPuzzle
             ui.SetDifficulty(def.difficulty);
             ui.SetTimer(timeLeft);
             ui.BuildCards(cards);
-            activeCard = FirstAvailableCard(); cardPicked = false;
+            activeCard = -1; cardPicked = false;   // nothing picked until a card is tapped (like the original)
             ClearAim();
             RefreshUI();
         }

@@ -223,10 +223,14 @@ namespace RoadPuzzle
             UpdateCar();
             RefreshRoute();
             busy = false;
-            if (ActiveCard == null || ActiveCard.uses <= 0) { activeCard = FirstAvailableCard(); cardPicked = false; }
+            // the card stays picked only while it has uses left (then its next piece appears at once, as if it had
+            // been tapped again); a used-up card leaves nothing picked: no jumping to another card on its own
+            bool again = ActiveCard != null && ActiveCard.uses > 0;
+            if (!again) { activeCard = -1; cardPicked = false; }
             aimRot = 0; aimFlip = false; aimTurn = 0;
             RefreshUI();
             var path = Board.FindPath();
+            if (path == null && again) SetAim(DefaultAimCell());
             if (path != null) StartCoroutine(WinSequence(path));
             else if (FirstAvailableCard() < 0) { SfxPlayer.Play(Sfx.OutOfTools); ui.Toast("Out of cards! Undo or Restart", 2.4f); }
         }
@@ -256,7 +260,7 @@ namespace RoadPuzzle
             view.Build(Board);
             SpawnCar();
             RefreshRoute();
-            if (ActiveCard == null || ActiveCard.uses <= 0) { activeCard = FirstAvailableCard(); cardPicked = false; }
+            if (ActiveCard == null || ActiveCard.uses <= 0) { activeCard = -1; cardPicked = false; }
             ClearAim();
             RefreshUI();
         }

@@ -316,3 +316,8 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - **No jump when letting go:** Insert and Copy also hand their floating preview to the card animation (`KeepPreviewForSlam`). `DropIn` starts the real blocks exactly where the preview floated and drops them under gravity onto their cells (`FallInto(p, delay, start)`). Before, the preview vanished and the block reappeared 2.2 units above the cell.
 - **Arrivals without closing gaps:** arriving pieces reach full size early (`ArriveScale`: full size once k < 0.35) in Vortex, Wave and Rain. Checker no longer sits at 80 % and pops to 100 % at the end, so neighbouring tiles already touch while they settle.
 - **Road cards in the bar:** like the original, a road card shows ONE road block (the piece's first tile, rendered in 3D) on the left and the piece's footprint pattern as white tiles on the right, laid out like the bomb card. Before, it showed the whole multi-tile piece (`GameUI.DrawArt`).
+- **Arriving island = whole cells only** (`subdivideNow`, set from `startAtRest` in `Split`; `CanSubdivide` returns false when arriving).
+  - The 2×2 small blocks were scaled copies of the cell mesh with their own bevels: they showed seams while settling and snapped when the island mesh took over.
+  - A whole cell's block is built exactly like its part of the island mesh, so neighbours fit edge to edge and the hand-over is invisible. A leaving island still breaks into small blocks.
+  - The Wave arrival no longer overshoots (ease-out cubic instead of back).
+- Road cards: a one-tile piece shows only its block, full size; multi-tile pieces show a block plus the pattern.

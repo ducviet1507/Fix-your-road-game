@@ -59,8 +59,13 @@ namespace RoadPuzzle
         readonly List<MovedDecor> movedDecor = new List<MovedDecor>();
         const float RippleAccel = 0.35f;   // the wave front speeds up over this long instead of starting at full speed
 
+        bool subdivideNow;
+
         bool CanSubdivide(Vector2Int p)
         {
+            // an ARRIVING island moves whole cells only: each cell's block is built exactly like its part of the island
+            // mesh, so neighbours fit edge to edge while they settle and nothing changes when the mesh takes over
+            if (!subdivideNow) return false;
             if (!shown.InBounds(p)) return true;   // forest border
             var c = shown[p];
             return !(c.HasRoad || c.isRamp || c.isStart || c.isGoal || c.locked);
@@ -105,6 +110,7 @@ namespace RoadPuzzle
             foreach (var p in new List<Vector2Int>(detached)) MergeBack(p);   // drop any standalone ground blocks
             kickLift.Clear(); keepDip.Clear();
             splitStyle = style;
+            subdivideNow = startAtRest;   // only a leaving island breaks into small blocks
             var rnd = new System.Random(levelSeed * 31 + (int)style);
             var cars = new List<Transform>();
             foreach (Transform ch in transform) if (ch.name == "Car") cars.Add(ch);
@@ -524,7 +530,7 @@ namespace RoadPuzzle
                     // fall with gravity, then one small hop
                     if (t01 < 0.8f) { float u = t01 / 0.8f; return 1f - u * u; }
                     return -0.1f * Mathf.Sin((t01 - 0.8f) / 0.2f * Mathf.PI);
-                case TransitionStyle.Wave: return 1f - EaseOutBack(t01);
+                case TransitionStyle.Wave: return 1f - EaseOutCubic(t01);   // no overshoot: tiles settle flush with their neighbours
                 default: { float u = 1f - t01; return u * u * u * u; }   // ease-out quart: a long, soft settle
             }
         }

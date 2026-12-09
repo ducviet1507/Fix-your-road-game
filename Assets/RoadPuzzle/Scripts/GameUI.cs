@@ -708,8 +708,14 @@ namespace RoadPuzzle
                 var raw = new GameObject("Piece", typeof(RectTransform)).AddComponent<RawImage>();
                 raw.transform.SetParent(s.art, false);
                 raw.texture = thumb; raw.raycastTarget = false;
-                Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-tileSize * 0.17f, 0f), Vector2.one * tileSize * 0.6f);
-                DrawPattern(s.art, turned.shape, new Vector2(tileSize * 0.24f, 0f), tileSize * 0.34f, Color.white);
+                bool single = turned.shape.Length <= 1;   // a one-tile piece: just the block, full size
+                if (single)
+                    Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * tileSize * 0.86f);
+                else
+                {
+                    Anchor(raw.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-tileSize * 0.17f, 0f), Vector2.one * tileSize * 0.6f);
+                    DrawPattern(s.art, turned.shape, new Vector2(tileSize * 0.24f, 0f), tileSize * 0.34f, Color.white);
+                }
             }
             else if (t == ToolType.Insert)
             {

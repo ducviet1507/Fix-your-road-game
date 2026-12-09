@@ -350,3 +350,9 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Tapping a card shows its piece/plate floating over the map at once: `SetAim(DefaultAimCell())` (nearest valid cell to the middle; else the middle). Re-tapping the card with no aim does the same.
 - Copy "follows sometimes" fix: drags keep moving the piece when the touch began just off the island (`downCell` null but `aimAt` set), and a drag released on a valid cell uses the card even if it started off the island.
 - Tested in Play mode: L12 (copy: plate → slam → flash → floating copy → moved to the gap) and L1 (card tap → shards + flash → floating road block).
+
+## Appear effect redone as a noise dissolve (checked frame by frame against the video at 1:01.69–1:01.89)
+- The original: glowing white patches appear on the piece and join into a white block, then the white breaks up in patches and shows the real colours (~0.2–0.3 s). No flying shards.
+- New shader `Assets/RoadPuzzle/Resources/RoadPuzzleDissolve.shader` (`RoadPuzzle/Dissolve`): unlit white with light shading, cut out by 3D value noise (world position minus `_Origin`, so it doesn't swim while the piece glides), white edge at the dissolve front, polygon offset so it draws over the piece's own meshes.
+- `BoardViewCards.Materialize`: a dissolve shell on each of the piece's meshes. Build 0.2 s (piece hidden, `_Cut` 1 → 0 as 1-k², scale 0.94 → 1), then reveal 0.32 s (piece shown, `_Cut` 0.12 → 1.02 as k^0.8).
+- Play mode check uses `Time.captureFramerate = 30` and one screenshot per frame (the Editor runs at ~7 fps, so real-time captures skip most of it).

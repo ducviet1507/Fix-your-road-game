@@ -306,77 +306,68 @@ namespace RoadPuzzle
             TickCardPreview();
         }
 
-        static Material flashMat;
+        static Material dissolveMat;
 
         /// <summary>
-        /// The original's "appear": white, glowing shards fly in and snap together into the piece, which glows white
-        /// for a moment and then shows its own colours.
+        /// The original's "appear" (video 1:01.7): the piece builds up out of glowing white patches until it is a white
+        /// block, then the white breaks up in patches and shows the piece's own colours. A noise-dissolve shell
+        /// (RoadPuzzle/Dissolve) drawn on the piece's own meshes.
         /// </summary>
         IEnumerator Materialize(Transform piece)
         {
             if (!piece) yield break;
-            if (!flashMat) flashMat = new Material(Shader.Find("Sprites/Default")) { color = Color.white };
-            var bounds = new Bounds(piece.position, Vector3.zero);
-            var rends = new List<Renderer>(piece.GetComponentsInChildren<Renderer>());
-            foreach (var r in rends) bounds.Encapsulate(r.bounds);
-            var centre = piece.InverseTransformPoint(bounds.center);
-            // white silhouette: a copy of every mesh in plain white, fading out
-            var shells = new List<(GameObject g, Material m)>();
+            if (!dissolveMat)
+            {
+                var sh = Shader.Find("RoadPuzzle/Dissolve");
+                if (!sh) yield break;
+                dissolveMat = new Material(sh);
+            }
+            var rends = new List<Renderer>();
+            foreach (var r in piece.GetComponentsInChildren<Renderer>()) if (r.enabled) rends.Add(r);
+            var m = new Material(dissolveMat);
+            var shells = new List<GameObject>();
             foreach (var r in rends)
             {
                 var mf = r.GetComponent<MeshFilter>();
                 if (!mf || !mf.sharedMesh) continue;
-                var sh = new GameObject("Flash", typeof(MeshFilter), typeof(MeshRenderer));
-                sh.transform.SetParent(r.transform, false);
-                sh.transform.localScale = Vector3.one * 1.015f;
-                sh.GetComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                var m = new Material(flashMat);
-                var mr = sh.GetComponent<MeshRenderer>();
+                var go = new GameObject("Materialize", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(r.transform, false);
+                go.GetComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var mr = go.GetComponent<MeshRenderer>();
                 var mats = new Material[mf.sharedMesh.subMeshCount];
                 for (int i = 0; i < mats.Length; i++) mats[i] = m;
                 mr.sharedMaterials = mats;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                shells.Add((sh, m));
+                mr.receiveShadows = false;
+                shells.Add(go);
             }
-            // shards that fly in from around it
-            var rnd = new System.Random(piece.GetInstanceID());
-            var shards = new List<(Transform t, Vector3 from, Quaternion r0)>();
-            for (int i = 0; i < 12; i++)
-            {
-                var go = new GameObject("InShard", typeof(MeshFilter), typeof(MeshRenderer));
-                go.transform.SetParent(piece, false);
-                go.GetComponent<MeshFilter>().sharedMesh = ShardMesh(rnd.Next(ShardVariants));
-                go.GetComponent<MeshRenderer>().sharedMaterial = flashMat;
-                float ang = (float)rnd.NextDouble() * Mathf.PI * 2f;
-                var from = centre + new Vector3(Mathf.Cos(ang), (float)rnd.NextDouble() * 0.8f - 0.2f, Mathf.Sin(ang)) * (0.9f + (float)rnd.NextDouble() * 0.5f);
-                go.transform.localPosition = from;
-                go.transform.localScale = new Vector3(0.32f, 0.06f, 0.32f);
-                var r0 = Quaternion.Euler((float)rnd.NextDouble() * 360f, (float)rnd.NextDouble() * 360f, 0f);
-                go.transform.localRotation = r0;
-                shards.Add((go.transform, from, r0));
-            }
+            // build up: only white patches, growing into the whole piece
+            foreach (var r in rends) if (r) r.enabled = false;
             var baseScale = piece.localScale;
-            const float fly = 0.14f, glow = 0.26f;
-            for (float t = 0f; t < fly + glow && piece;)
+            const float buildT = 0.2f, revealT = 0.32f;
+            for (float t = 0f; t < buildT && piece;)
             {
                 t += Time.deltaTime;
-                float k = Mathf.Clamp01(t / fly);
-                float e = k * k;
-                foreach (var s in shards)
-                    if (s.t)
-                    {
-                        s.t.localPosition = Vector3.Lerp(s.from, centre, e);
-                        s.t.localRotation = Quaternion.Slerp(s.r0, Quaternion.identity, e);
-                        if (k >= 1f) s.t.gameObject.SetActive(false);
-                    }
-                float g01 = Mathf.Clamp01((t - fly * 0.6f) / glow);   // the white shell fades as the piece settles
-                piece.localScale = baseScale * Mathf.Lerp(0.88f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / (fly + 0.08f))));
-                foreach (var sh in shells) if (sh.m) { var c = sh.m.color; c.a = 1f - g01; sh.m.color = c; }
+                float k = Mathf.Clamp01(t / buildT);
+                m.SetVector("_Origin", piece.position);
+                m.SetFloat("_Cut", 1f - k * k);   // a few patches first, then they grow and join
+                piece.localScale = baseScale * Mathf.Lerp(0.94f, 1f, k);
                 yield return null;
             }
+            // the piece shows through as the white breaks up
+            foreach (var r in rends) if (r) r.enabled = true;
             if (piece) piece.localScale = baseScale;
-            foreach (var s in shards) if (s.t) Destroy(s.t.gameObject);
-            foreach (var sh in shells) { if (sh.g) Destroy(sh.g); if (sh.m) Destroy(sh.m); }
+            for (float t = 0f; t < revealT && piece;)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / revealT);
+                m.SetVector("_Origin", piece.position);
+                m.SetFloat("_Cut", 0.12f + 0.9f * Mathf.Pow(k, 0.8f));   // breaks up at once, the last bits linger
+                yield return null;
+            }
+            foreach (var go in shells) if (go) Destroy(go);
+            Destroy(m);
+            foreach (var r in rends) if (r) r.enabled = true;
         }
 
         /// <summary>Real blocks for a set of tiles (cell → tile), floating rise above the board's base: the island's ground

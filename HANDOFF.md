@@ -402,3 +402,17 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 ## Softer placing / level-complete sounds
 - New synthesized clips (Tools/gen_soft_sounds.py, numpy: soft mallet/marimba tones, low-passed at 5 kHz, small room): `Audio/sfx_place_soft_00/01.wav` (two rising notes + a soft wooden knock), `sfx_done_soft_00/01.wav` (gentle two-note plink), `win_soft_00.wav` (C-E-G-C arpeggio + chord, 2 s), `all_complete_soft_00.wav` (3 s).
 - SoundSet_Kenney: Copy (also used by Insert drops, stars, the car's final leap) → place_soft (vol 0.5); ToolDone → done_soft (vol 0.3, replaces the bright Kenney confirmation chimes); Win → win_soft (0.55); AllComplete → all_complete_soft (0.58). Old clips stay in Audio/ (unused) to switch back.
+
+## Level transitions rebuilt: 8 new styles (old 12 removed)
+- `TransitionStyle` (BoardViewTransition.cs, rewritten): CubeDisassembly, RollAway, Folding, Vortex, SpinningTiles, Flipping, Floating, Reassembly. Each one takes the old island out and brings the new one in (arriving = the same motion played back into place, except CubeDisassembly which arrives as Reassembly).
+  - CubeDisassembly: cubes break off (outer first), fly outward in a low arc tumbling, shrink away.
+  - RollAway (row slabs): a roll front runs from the near edge; rolled rows sit on a tightening spiral; past the far edge the finished roll keeps rolling and shrinks. New island unrolls (reverse).
+  - Folding (row slabs): rows fold over towards the middle row like paper, outermost first, each fold carrying the rows already on it (composed hinge rotations), then the stack collapses into the middle. New island unfolds.
+  - Vortex: tiles spiral into the centre (radius shrinks, angle grows), turning and shrinking; new tiles spiral out (inner first).
+  - SpinningTiles: every tile spins about its own slightly tilted vertical axis (random direction, 1.5–2.5 turns), staggered diagonally, rising and shrinking.
+  - Flipping: tiles tumble over an edge forward or sideways (random per tile) and roll off the board.
+  - Floating: tiles drift up and apart with per-tile sine sway, small rotations, varied speeds.
+  - Reassembly: tiles fly off on quadratic Bezier curves; new tiles fly in on curves and settle with a damped spring (bounce + squash).
+- Shared machinery kept: per-cell blocks / row slabs, resting cells drawn by the island mesh (rebuilt ≤ every 0.09 s), MaxStep clamp, shadow fade. Removed: sub-cell blocks, shared sweep / ripple / scroll fronts (RoadGameManager no longer calls SetSweep / SetRipple).
+- RoadGameManager: `StyleOrder` = the 8 styles in order (level i uses style i % 8); overlap old→new 0.38 s (Floating 0.5, Vortex 0.45, RollAway / Folding 0.95), colour/camera blend 1.5 s (2.0 for the row styles).
+- Checked all 8 in Play mode (30 fps captures, levels 17–24).

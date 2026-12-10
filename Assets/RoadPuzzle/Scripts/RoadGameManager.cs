@@ -194,9 +194,8 @@ namespace RoadPuzzle
         /// <summary>Each level arrives in one of the original's transition styles, cycling so consecutive levels differ.</summary>
         static readonly TransitionStyle[] StyleOrder =
         {
-            TransitionStyle.Rows, TransitionStyle.Corner, TransitionStyle.Ripple, TransitionStyle.Wave, TransitionStyle.Scroll,
-            TransitionStyle.Corner, TransitionStyle.Tilt, TransitionStyle.Rain, TransitionStyle.Fold, TransitionStyle.Vortex,
-            TransitionStyle.Shuffle, TransitionStyle.Checker, TransitionStyle.Spin,
+            TransitionStyle.CubeDisassembly, TransitionStyle.RollAway, TransitionStyle.Folding, TransitionStyle.Vortex,
+            TransitionStyle.SpinningTiles, TransitionStyle.Flipping, TransitionStyle.Floating, TransitionStyle.Reassembly,
         };
 
         // (with only a few demo levels, the original's corner hand-over comes up early and twice)
@@ -253,51 +252,20 @@ namespace RoadPuzzle
             shift = new Vector3(Mathf.Round(shift.x), 0f, Mathf.Round(shift.z));
             oldView.transform.position += shift;
             cam0.pos += shift;
-            // one shared sweep start for both islands: each old tile hands over to the new tile on the same spot
-            float sweep = Mathf.Min(oldView.SweepMin(), view.SweepMin());
-            oldView.SetSweep(sweep); view.SetSweep(sweep);
             ApplyLook(look0);
             ApplyCamera(cam0);
 
-            bool ripple = style == TransitionStyle.Ripple;
-            if (ripple)
-            {
-                // one wave for both islands: each old tile flips away at the crest exactly where its new tile flips in
-                Vector2 r0 = oldView.RippleRange(), r1 = view.RippleRange();
-                float lo = Mathf.Min(r0.x, r1.x), hi = Mathf.Max(r0.y, r1.y);
-                float speed = (hi - lo + 8.1f) / 1.75f;
-                // start a full wave-width before the island so the first tiles rise from rest instead of popping up
-                oldView.SetRipple(lo - 2.6f, speed);
-                view.SetRipple(lo - 2.6f, speed);
-            }
-
-            bool scroll = style == TransitionStyle.Scroll;
-            if (scroll)
-            {
-                // one roll front for both: the old island rolls up and the new one unrolls a roll's length behind it
-                Vector2 s0 = oldView.ScrollSpan(), s1 = view.ScrollSpan();
-                float lo = Mathf.Min(s0.x, s1.x), hi = Mathf.Max(s0.y, s1.y);
-                float speed = (hi - lo) / 1.75f;
-                oldView.SetRipple(lo, speed);
-                view.SetRipple(lo, speed);
-            }
-
-            // the new island follows right behind the leaving sweep instead of piling on top of it
+            // the new island starts arriving while the old one is still on its way out
             float overlap;
             switch (style)
             {
-                case TransitionStyle.Ripple: case TransitionStyle.Scroll: overlap = 0f; break;
-                case TransitionStyle.Rows: overlap = 0.3f; break;
-                case TransitionStyle.Tilt: overlap = 0.48f; break;
-                case TransitionStyle.Fold: overlap = 0.42f; break;
-                case TransitionStyle.Shuffle: overlap = 0.3f; break;
-                case TransitionStyle.Checker: overlap = 0.28f; break;
-                case TransitionStyle.Wave: overlap = 0.22f; break;
-                case TransitionStyle.Rain: overlap = 0.2f; break;
-                case TransitionStyle.Spin: overlap = 0.4f; break;
-                default: overlap = 0.35f; break;
+                case TransitionStyle.RollAway: overlap = 0.95f; break;   // after the roll has passed most of the map
+                case TransitionStyle.Folding: overlap = 0.95f; break;    // after the fold has collapsed
+                case TransitionStyle.Floating: overlap = 0.5f; break;
+                case TransitionStyle.Vortex: overlap = 0.45f; break;
+                default: overlap = 0.38f; break;
             }
-            float blend = ripple ? 1.8f : scroll ? 2.0f : style == TransitionStyle.Fold ? 1.5f : 1.4f;
+            float blend = style == TransitionStyle.RollAway || style == TransitionStyle.Folding ? 2.0f : 1.5f;
             yield return null;                             // the first animated frame gets a normal delta time
             var blending = StartCoroutine(Blend(blend, k =>
             {

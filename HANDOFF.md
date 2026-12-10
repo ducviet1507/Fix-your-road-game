@@ -398,3 +398,7 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 ## Rocks are scenery, not a bomb marker
 - Rock (`O`) and locked (`L`) tiles now look like any other ground (trees, undergrowth); they still can't be built on, and the bomb still clears them. Grey boulders are scattered as scenery on ~12% of plain tiles at least 2 cells from a road (own RNG from decorSeed, so tree layouts don't change). Card-made (bare) tiles never get any.
 - L5 note changed (LevelSet asset) to "Something is in the way: bomb it, then lay road in the holes." The Level Editor still draws `O` as a grey dot so the designer sees it.
+
+## Softer placing / level-complete sounds
+- New synthesized clips (Tools/gen_soft_sounds.py, numpy: soft mallet/marimba tones, low-passed at 5 kHz, small room): `Audio/sfx_place_soft_00/01.wav` (two rising notes + a soft wooden knock), `sfx_done_soft_00/01.wav` (gentle two-note plink), `win_soft_00.wav` (C-E-G-C arpeggio + chord, 2 s), `all_complete_soft_00.wav` (3 s).
+- SoundSet_Kenney: Copy (also used by Insert drops, stars, the car's final leap) → place_soft (vol 0.5); ToolDone → done_soft (vol 0.3, replaces the bright Kenney confirmation chimes); Win → win_soft (0.55); AllComplete → all_complete_soft (0.58). Old clips stay in Audio/ (unused) to switch back.

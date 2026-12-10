@@ -422,3 +422,6 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Trees, rocks, houses, flags, vehicles ride rigidly at their foot point (rotated with the sheet) and shrink away once they are 1.5–2.4 rad round the roll (inside it).
 - Timing (1.35 s): the roll front crosses the island in 80 %, then the finished roll keeps rolling 3.5 units and shrinks to nothing. Arriving = the same played backwards (unrolls). Terrain renderer off while rolling; everything restored in `RestoreCarpet` (called from Join).
 - Fix during testing: once the front passes the far edge every vertex counts as rolled (the far edge's lip vertices used to stay behind and stretch a huge triangle across the screen).
+
+## No sound while moving a tool
+- `SetAim` no longer plays the UIButton tick each time the floating piece / plate moves to another cell (RoadGameManagerCards.cs). Picking a card, using it, invalid moves etc. still have their sounds.

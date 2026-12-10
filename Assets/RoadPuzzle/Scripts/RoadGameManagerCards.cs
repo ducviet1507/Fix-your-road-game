@@ -530,7 +530,7 @@ namespace RoadPuzzle
         {
             if (q == aimAt) return;
             aimAt = q;
-            if (q.HasValue) SfxPlayer.Play(Sfx.UIButton, 1.05f);
+            // (silent: no tick each time the piece / plate moves to another cell)
             UpdatePreview();
             RefreshUI();
         }

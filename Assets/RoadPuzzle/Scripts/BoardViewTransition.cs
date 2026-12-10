@@ -8,7 +8,7 @@ namespace RoadPuzzle
     public enum TransitionStyle
     {
         CubeDisassembly, // the map breaks into its cubes, which scatter outward tumbling and vanish (the new one reassembles)
-        RollAway,        // the map rolls up like a carpet from its near edge and rolls out of view (the new one unrolls)
+        RollAway,        // the map rolls up like a carpet (one continuous bent sheet) and rolls out of view (the new one unrolls)
         Folding,         // the map folds in like paper, row over row towards its middle, and collapses (the new one unfolds)
         Vortex,          // the tiles spiral into the middle, turning and shrinking (the new ones spiral out into place)
         SpinningTiles,   // every tile spins about its own axes, staggered, and shrinks away (the new ones spin in)
@@ -53,7 +53,7 @@ namespace RoadPuzzle
 
         public Vector3 WorldCenter => transform.TransformPoint(BoardCenter);
 
-        static bool IsRowStyle(TransitionStyle s) => s == TransitionStyle.RollAway || s == TransitionStyle.Folding;
+        static bool IsRowStyle(TransitionStyle s) => s == TransitionStyle.Folding;
 
         IEnumerable<Vector2Int> DrawnCells()
         {
@@ -71,6 +71,7 @@ namespace RoadPuzzle
             foreach (var p in new List<Vector2Int>(detached)) MergeBack(p);   // drop any standalone ground blocks
             kickLift.Clear(); keepDip.Clear();
             splitStyle = style;
+            if (style == TransitionStyle.RollAway) { SplitCarpet(); return; }   // one continuous bent sheet (BoardViewCarpet.cs)
             var rnd = new System.Random(levelSeed * 31 + (int)style + (startAtRest ? 0 : 7));
             System.Func<float> R = () => (float)rnd.NextDouble();
             var cars = new List<Transform>();
@@ -219,6 +220,7 @@ namespace RoadPuzzle
         /// <summary>Puts every view back in place and shows the whole island mesh again.</summary>
         void Join()
         {
+            RestoreCarpet();
             if (pieces.Count == 0 && rowSlabs.Count == 0) return;
             foreach (var car in FindCars()) car.SetParent(transform, true);
             moving.Clear();
@@ -392,6 +394,7 @@ namespace RoadPuzzle
 
         IEnumerator Run(bool leaving)
         {
+            if (splitStyle == TransitionStyle.RollAway) { yield return RunCarpet(leaving); yield break; }
             if (IsRowStyle(splitStyle)) { yield return RunRows(leaving); yield break; }
             float dur = PieceTime(leaving), end = 0f;
             foreach (var pc in pieces) end = Mathf.Max(end, pc.delay + dur * pc.speed);
@@ -541,6 +544,8 @@ namespace RoadPuzzle
             if (waterMat) Destroy(waterMat);
             if (islandShadowMat) Destroy(islandShadowMat);
             foreach (var m in recolor.Values) if (m) Destroy(m);
+            foreach (var cp in carpetParts) if (cp.mesh) Destroy(cp.mesh);
+            if (carpetGround != null && carpetGround.mesh) Destroy(carpetGround.mesh);
         }
 
         /// <summary>Puts a freshly built island's pieces in their "away" pose so the first rendered frame is already empty.</summary>
@@ -548,12 +553,13 @@ namespace RoadPuzzle
         {
             Split(style, false);
             foreach (var pc in pieces) pc.t.gameObject.SetActive(false);
-            if (IsRowStyle(style) && islandShadowMat) { var sc = islandShadowMat.color; sc.a = 0f; islandShadowMat.color = sc; }
+            if (style == TransitionStyle.RollAway) PoseCarpet(1f);   // rolled up and gone: it unrolls from there
+            if ((IsRowStyle(style) || style == TransitionStyle.RollAway) && islandShadowMat) { var sc = islandShadowMat.color; sc.a = 0f; islandShadowMat.color = sc; }
         }
 
         public IEnumerator AnimateIn()
         {
-            if (pieces.Count == 0) PrepareIntro(TransitionStyle.Reassembly);
+            if (pieces.Count == 0 && !carpetOn) PrepareIntro(TransitionStyle.Reassembly);
             yield return Run(false);
             Join();
         }

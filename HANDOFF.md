@@ -416,3 +416,9 @@ _Last updated: 2026-12-03 (50 levels after the original, 4 new worlds)_ · dev m
 - Shared machinery kept: per-cell blocks / row slabs, resting cells drawn by the island mesh (rebuilt ≤ every 0.09 s), MaxStep clamp, shadow fade. Removed: sub-cell blocks, shared sweep / ripple / scroll fronts (RoadGameManager no longer calls SetSweep / SetRipple).
 - RoadGameManager: `StyleOrder` = the 8 styles in order (level i uses style i % 8); overlap old→new 0.38 s (Floating 0.5, Vortex 0.45, RollAway / Folding 0.95), colour/camera blend 1.5 s (2.0 for the row styles).
 - Checked all 8 in Play mode (30 fps captures, levels 17–24).
+
+## Roll Away is one continuous bent sheet (BoardViewCarpet.cs)
+- No more rigid row slabs. `SplitCarpet`: the island ground is built as one mesh and sliced into 0.125-wide strips across the roll (`SliceZ` clips every triangle at constant-z planes, keeping normals / uv / colours); every flat object on a cell (roads, trails, rails, grass blades — all its meshes < 0.3 tall and ≥ 0.45 wide) is sliced the same way. Each frame `Bend` maps every vertex onto an Archimedean spiral (inner radius 0.42, one turn = sheet thickness + 0.06, deeper vertices further out) and rotates its normal, so the rolled part is a single curved surface with no gaps.
+- Trees, rocks, houses, flags, vehicles ride rigidly at their foot point (rotated with the sheet) and shrink away once they are 1.5–2.4 rad round the roll (inside it).
+- Timing (1.35 s): the roll front crosses the island in 80 %, then the finished roll keeps rolling 3.5 units and shrinks to nothing. Arriving = the same played backwards (unrolls). Terrain renderer off while rolling; everything restored in `RestoreCarpet` (called from Join).
+- Fix during testing: once the front passes the far edge every vertex counts as rolled (the far edge's lip vertices used to stay behind and stretch a huge triangle across the screen).
